@@ -22,6 +22,7 @@ export function nightlyVersion(base, run, last = null) {
   const [major, minor, patch] = parseVersion(base.version);
   if (!Number.isSafeInteger(run) || run <= base.run) throw new Error('Nightly run must follow the stable run');
   const prior = last && last.run > base.run ? last : null;
+  if (prior && prior.run >= run) throw new Error('This or a newer nightly has already been published');
   const previous = prior ? parseVersion(prior.version) : null;
   if (previous && (previous[0] !== major || previous[1] !== minor || previous[2] <= patch))
     throw new Error('Nightly does not follow the stable version');
