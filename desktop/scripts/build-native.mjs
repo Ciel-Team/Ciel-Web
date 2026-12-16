@@ -111,7 +111,7 @@ async function buildWindows(force) {
       if (!response.ok) throw new Error("Node headers download failed: " + response.status);
       const archive = join(cache, "headers.tar.gz");
       writeFileSync(archive, Buffer.from(await response.arrayBuffer()));
-      execFileSync("tar", ["-xzf", archive, "-C", cache]);
+      execFileSync("tar", ["-xzf", "headers.tar.gz"], { cwd: cache, stdio: "inherit" });
       rmSync(archive);
     }
     if (!existsSync(join(libDir, "node.lib"))) {
