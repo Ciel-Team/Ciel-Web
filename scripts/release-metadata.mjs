@@ -18,19 +18,22 @@ export function marker(body) {
       Number.isSafeInteger(m.run) && m.run >= 0 ? m : null;
   } catch { return null; }
 }
-export function nightlyVersion(base, run) {
+export function nightlyVersion(base, run, last = null) {
   const [major, minor, patch] = parseVersion(base.version);
   if (!Number.isSafeInteger(run) || run <= base.run) throw new Error('Nightly run must follow the stable run');
-  const delta = run - base.run;
-  const version = [major, minor, patch + delta].join('.');
-  const meta = { code: base.code + delta, channel: 'nightly', version, run };
+  const prior = last && last.run > base.run ? last : null;
+  const previous = prior ? parseVersion(prior.version) : null;
+  if (previous && (previous[0] !== major || previous[1] !== minor || previous[2] <= patch))
+    throw new Error('Nightly does not follow the stable version');
+  const version = [major, minor, (previous?.[2] ?? patch) + 1].join('.');
+  const meta = { code: Math.max(base.code, prior?.code ?? 0) + 1, channel: 'nightly', version, run };
   return { version, tag: 'v' + version + '-nightly.' + run, meta };
 }
-export function stableVersion(tag, previous, lastNightlyRun) {
+export function stableVersion(tag, previous, lastNightly = null) {
   const version = parseVersion(tag).join('.');
   if (!previous) return { code: 1, channel: 'stable', version, run: 0 };
-  const run = Math.max(previous.run, lastNightlyRun);
-  return { code: previous.code + Math.max(1, run - previous.run), channel: 'stable', version, run };
+  const run = Math.max(previous.run, lastNightly?.run ?? 0);
+  return { code: Math.max(previous.code, lastNightly?.code ?? 0) + 1, channel: 'stable', version, run };
 }
 export function stamp(body, meta) {
   const clean = (body ?? '').replace(/\n?<!-- ciel-release \{[^\n]*?\} -->/g, '').trimEnd();
@@ -51,13 +54,21 @@ function stableMeta(release) {
   const existing = marker(release.body);
   return existing?.channel === 'stable' && existing.version === version ? existing : { code: 1, channel: 'stable', version, run: 0 };
 }
+function latestNightly(releases, base) {
+  return releases.flatMap((r) => {
+    const m = marker(r.body);
+    return r.prerelease && !r.draft && m?.channel === 'nightly' && m.run > base.run &&
+      r.tag_name === 'v' + m.version + '-nightly.' + m.run ? [m] : [];
+  }).sort((a,b) => b.code - a.code)[0] ?? null;
+}
 async function main() {
   const [mode, tag] = process.argv.slice(2);
   const run = Number(process.env.GITHUB_RUN_NUMBER);
   if (mode === 'nightly') {
     const latest = await api('releases/latest', true);
     const base = stableMeta(latest) ?? { code: 1, channel: 'stable', version: readPackageVersion(), run: 0 };
-    const result = nightlyVersion(base, run);
+    const releases = await api('releases?per_page=100');
+    const result = nightlyVersion(base, run, latestNightly(releases, base));
     const lines = 'version=' + result.version + '\ntag=' + result.tag + '\nbase=' + JSON.stringify(base) + '\nmeta=' + JSON.stringify(result.meta) + '\n';
     if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, lines);
     else process.stdout.write(lines);
@@ -72,13 +83,9 @@ async function main() {
       .flatMap((r) => { try { return [stableMeta(r)]; } catch { return []; } })
       .filter((m) => compare(m.version, parseVersion(tag).join('.')) < 0)
       .sort((a,b) => compare(b.version, a.version))[0] ?? null;
-    const nightly = releases.flatMap((r) => {
-      const m = marker(r.body);
-      return r.prerelease && !r.draft && m?.channel === 'nightly' ? [m.run] : [];
-    });
     const bootstrap = { code: 1, channel: 'stable', version: readPackageVersion(), run: 0 };
-    const lastNightly = Math.max(0, ...nightly);
-    const base = previous ?? (compare(parseVersion(tag).join('.'), bootstrap.version) > 0 || lastNightly > 0 ? bootstrap : null);
+    const lastNightly = latestNightly(releases, previous ?? bootstrap);
+    const base = previous ?? (compare(parseVersion(tag).join('.'), bootstrap.version) > 0 || lastNightly ? bootstrap : null);
     const meta = stableVersion(tag, base, lastNightly);
     process.stdout.write(JSON.stringify(meta));
   } else if (mode === 'verify-nightly') {

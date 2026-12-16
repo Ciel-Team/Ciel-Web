@@ -20,8 +20,8 @@ and retain it after installing a stable release. Release codes order updates
 across channels when a promotion has a lower displayed version.
 
 For example, from stable 2.0.0, successive runs can produce nightly 2.0.1 and
-2.0.2. Promoting to stable 2.0.1 makes the next nightly 2.0.2. Run numbers can
-skip when builds fail or are rerun. Tags include the run number to remain unique.
+2.0.2. Promoting to stable 2.0.1 makes the next nightly 2.0.2. Failed builds do not advance the displayed version. Tags include the workflow
+run number to remain unique.
 
 The web archive can be deployed to a static host. Configure the host to serve
 `index.html` for application routes. A hosted stable or nightly site follows
