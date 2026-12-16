@@ -12,5 +12,6 @@ export function previousNightlies(releases) {
   return nightlies.slice(1).map((r) => r.tag);
 }
 if (process.argv[1]?.endsWith('prune-nightlies.mjs')) {
-  process.stdout.write(previousNightlies(JSON.parse(readFileSync(0, 'utf8'))).join('\n'));
+  const tags = previousNightlies(JSON.parse(readFileSync(0, 'utf8')));
+  if (tags.length) process.stdout.write(tags.join('\n') + '\n');
 }

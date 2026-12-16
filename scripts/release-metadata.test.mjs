@@ -1,3 +1,5 @@
+import { fileURLToPath } from 'node:url';
+import { spawnSync } from 'node:child_process';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { marker, nightlyVersion, stableVersion, stamp } from './release-metadata.mjs';
@@ -34,4 +36,16 @@ test('pruning only removes older marked prereleases', () => {
   assert.deepEqual(previousNightlies([[release(1), stable], [release(3), release(2), unrelated]]), [
     'v2.0.1-nightly.2', 'v2.0.1-nightly.1',
   ]);
+});
+
+test('prune CLI emits a complete line for a shell read loop', () => {
+  const releases = [1, 2].map(n => {
+    const { tag, meta } = nightlyVersion(base, n);
+    return { tag_name: tag, prerelease: true, draft: false, body: stamp('', meta) };
+  });
+  const result = spawnSync(process.execPath, [fileURLToPath(new URL('./prune-nightlies.mjs', import.meta.url))], {
+    input: JSON.stringify([releases]), encoding: 'utf8'
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout, 'v2.0.1-nightly.1\n');
 });
