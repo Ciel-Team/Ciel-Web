@@ -2,6 +2,8 @@ import { useGuestLibrary } from '@/data/music/guestLibrary';
 import type { MusicItem, Track } from '@/data/music/types';
 import { getPlayhead, usePlayer } from '@/state/player';
 import { useParty } from '@/party/listenTogether';
+import { downloadedTracks, syncDownloads } from '@/playback/downloadIndex';
+import { downloadTrack } from '@/playback/download';
 
 interface LinkApi {
   snapshot(): Promise<LinkSnapshot>;
@@ -11,12 +13,13 @@ interface LinkApi {
   pair(host: string, port: number, code: string): Promise<LinkSnapshot>;
   forget(id: string): Promise<LinkSnapshot>;
   sharing(value: boolean): Promise<LinkSnapshot>;
+  relay(value: boolean): Promise<LinkSnapshot>;
   call(id: string, method: string, path: string, body?: unknown): Promise<unknown>;
   respond(id: string, value: unknown, error?: string): Promise<void>;
   onRequest(cb: (request: { id: string; path: string; body: unknown }) => void): () => void;
 }
 export interface LinkSnapshot {
-  id: string; name: string; sharing: boolean;
+  id: string; name: string; sharing: boolean; relay: boolean;
   pairing: { code: string; host: string | null; port: number } | null;
   devices: { id: string; name: string; kind: string; host: string | null; port: number; at: number }[];
   nearby: { id: string; name: string; kind: string; host: string; port: number }[];
@@ -66,18 +69,20 @@ function saveLists(lists: LocalList[]) {
     useGuestLibrary.getState().setItem(item, true);
   }
 }
-export function exportLibrary() {
+export async function exportLibrary() {
   const { tracks, items } = useGuestLibrary.getState();
   const shelf = (i: MusicItem) => ({ browseId: i.id, title: i.title, subtitle: i.subtitle, thumbnailUrl: i.thumbnail });
   return {
     playlists: [{ id: 'liked', title: 'Liked songs', songs: tracks.map(wireSong) },
       ...localLists().map((l) => ({ id: l.id, title: l.title, songs: l.songs.map(wireSong) }))],
     saved: items.filter((i) => i.kind === 'album' || i.kind === 'playlist' && !i.id.startsWith('local:offline:')).map(shelf),
-    followed: items.filter((i) => i.kind === 'artist').map(shelf), downloads: [],
+    followed: items.filter((i) => i.kind === 'artist').map(shelf), downloads: (await downloadedTracks()).map(wireSong),
   };
 }
 export function mergeLibrary(raw: unknown): void {
   const v = obj(raw);
+  const downloads = array(v.downloads).map(readSong).filter((t): t is Track => t !== null);
+  void syncDownloads(downloads, downloadTrack).catch(() => undefined);
   const store = useGuestLibrary.getState();
   const lists = localLists();
   for (const row of array(v.playlists).map(obj)) {
@@ -156,7 +161,9 @@ function handle(path: string, raw: unknown): unknown {
 export function startLinkRenderer() {
   if (!linkApi) return;
   linkApi.onRequest(({ id, path, body }) => {
-    try { void linkApi.respond(id, handle(path, body)); }
-    catch (e) { void linkApi.respond(id, null, e instanceof Error ? e.message : 'Link request failed.'); }
+    void Promise.resolve().then(() => handle(path, body)).then(
+      (value) => linkApi.respond(id, value),
+      (error: unknown) => linkApi.respond(id, null, error instanceof Error ? error.message : 'Link request failed.'),
+    );
   });
 }

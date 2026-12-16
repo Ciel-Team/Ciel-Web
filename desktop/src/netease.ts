@@ -68,15 +68,21 @@ export function parseStream(value: unknown): NeteaseStream | null {
   return { url: url.href, codec, kbps: number(row.br) > 0 ? Math.round(number(row.br) / 1000) : null };
 }
 
-async function post(url: string, form: Record<string, string>): Promise<unknown> {
+/** Requests are restricted to the provider endpoints chosen by the caller. */
+export async function neteaseRequest(url: string, form: Record<string, string>, cookie = '') {
   const response = await fetch(url, {
     method: 'POST', body: new URLSearchParams(form), redirect: 'error', signal: AbortSignal.timeout(15000),
-    headers: { 'User-Agent': UA, Referer: 'https://music.163.com/' },
+    headers: { 'User-Agent': UA, Referer: 'https://music.163.com/', ...(cookie && { Cookie: cookie }) },
   });
-  if (!response.ok) throw new Error(`NetEase returned HTTP ${response.status}`);
+  if (!response.ok) throw new Error('NetEase returned HTTP ' + response.status);
   const result: unknown = await response.json();
+  return { result, cookies: response.headers.getSetCookie?.() ?? [] };
+}
+
+async function post(url: string, form: Record<string, string>, cookie = ''): Promise<unknown> {
+  const { result } = await neteaseRequest(url, form, cookie);
   const code = number(object(result).code);
-  if (code !== 200) throw new Error(`NetEase request failed (${code || 'unknown'})`);
+  if (code !== 200) throw new Error('NetEase request failed (' + (code || 'unknown') + ')');
   return result;
 }
 
@@ -98,10 +104,10 @@ export async function searchNetease(query: unknown): Promise<NeteaseSong[]> {
   }
 }
 
-export async function streamNetease(id: unknown): Promise<NeteaseStream | null> {
+export async function streamNetease(id: unknown, cookie = ''): Promise<NeteaseStream | null> {
   if (typeof id !== 'string' || !/^[1-9]\d{0,15}$/.test(id)) return null;
   const path = '/api/song/enhance/player/url/v1';
   const body = JSON.stringify({ ids: `[${id}]`, level: 'standard', encodeType: 'flac',
     header: { os: 'pc', appver: '3.1.17.204416', requestId: String(Date.now()) } });
-  return parseStream(await post('https://interface.music.163.com/eapi/song/enhance/player/url/v1', eapi(path, body)));
+  return parseStream(await post('https://interface.music.163.com/eapi/song/enhance/player/url/v1', eapi(path, body), cookie));
 }

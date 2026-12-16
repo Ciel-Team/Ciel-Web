@@ -6,6 +6,7 @@ import { LoadError, LoadMoreError, NeedsExtension } from '@/components/music/Sta
 import { useHome, useLibrary, useYouTubeReady } from '@/data/music/queries';
 import type { Track } from '@/data/music/types';
 import { HomeSkeleton } from '@/skeletons/PageSkeletons';
+import { NeteaseDaily } from '@/netease/daily';
 import { ShelfSkeleton } from '@/skeletons/ShelfSkeleton';
 
 const RECENT_TITLE = 'Recently Played';
@@ -50,6 +51,7 @@ export default function HomePage() {
     return (
       <>
         <PageHeader title="Home" />
+        <NeteaseDaily />
         <NeedsExtension />
       </>
     );
@@ -74,6 +76,7 @@ export default function HomePage() {
       <PageHeader title="Home" />
       <PrefetchLink to="/radio" className="mx-4 mb-4 inline-flex text-key type-callout-emphasized">Your radio</PrefetchLink>
       {recent.length > 0 && <TrackShelf title={RECENT_TITLE} to="/library/recent" tracks={recent} source={RECENT_SOURCE} />}
+      <NeteaseDaily />
       <Shelves shelves={shelves} />
       <div ref={sentinel} />
       {home.isFetchingNextPage && <ShelfSkeleton kind="square" />}

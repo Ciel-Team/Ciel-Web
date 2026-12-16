@@ -20,7 +20,7 @@ describe('Android Link library format', () => {
     expect(readSong({ videoId: 'https://example.com' })).toBeNull();
   });
 
-  it('merges likes, playlists and saved cards additively and idempotently', () => {
+  it('merges likes, playlists and saved cards additively and idempotently', async () => {
     const library = {
       playlists: [{ id: 'liked', title: 'Liked songs', songs: [song] },
         { id: 'p1', title: 'Road', songs: [song] }],
@@ -32,8 +32,9 @@ describe('Android Link library format', () => {
     expect(useGuestLibrary.getState().items.map((i) => i.kind).sort()).toEqual(['album', 'artist', 'playlist']);
     expect(localLists()).toHaveLength(1);
     expect(localLists()[0]?.songs).toHaveLength(1);
-    expect(exportLibrary().playlists.map((p) => p.id)).toEqual(['liked', 'p1']);
-    expect(exportLibrary().saved.map((p) => p.browseId)).toEqual(['MPREb_album']);
-    expect(exportLibrary().followed.map((p) => p.browseId)).toEqual(['UCartist']);
+    const exported = await exportLibrary();
+    expect(exported.playlists.map((p) => p.id)).toEqual(['liked', 'p1']);
+    expect(exported.saved.map((p) => p.browseId)).toEqual(['MPREb_album']);
+    expect(exported.followed.map((p) => p.browseId)).toEqual(['UCartist']);
   });
 });

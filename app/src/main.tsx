@@ -7,6 +7,7 @@ import { routes } from '@/routes';
 import { applyGlassMode } from '@/lib/glass';
 import { startWebProfileSync } from '@/customization/profile';
 import { startLinkRenderer } from '@/link/renderer';
+import { startNeteaseScrobble } from '@/netease/scrobble';
 import '@/styles/global.css';
 
 const router = createBrowserRouter(routes);
@@ -14,6 +15,7 @@ const router = createBrowserRouter(routes);
 applyGlassMode();
 startWebProfileSync();
 startLinkRenderer();
+startNeteaseScrobble();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

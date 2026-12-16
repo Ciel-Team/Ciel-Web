@@ -53,3 +53,17 @@ export function revealDownload(path: unknown): boolean {
   void shell.openPath(dir);
   return false;
 }
+
+
+/** Verify indexed files still exist inside the app's download folder. */
+export function existingDownloads(paths: unknown): boolean[] {
+  if (!Array.isArray(paths) || paths.length > 5000) return [];
+  const dir = downloadsDir();
+  return paths.map((path: unknown) => {
+    if (typeof path !== 'string') return false;
+    const target = normalize(path);
+    const rel = relative(dir, target);
+    return !!rel && !rel.startsWith('..') && !rel.includes(':' ) &&
+      AUDIO_EXTENSIONS.has(extname(target).toLowerCase()) && existsSync(target);
+  });
+}

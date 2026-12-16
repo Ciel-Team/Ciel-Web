@@ -9,6 +9,7 @@ import { openUpdateDialog, useSoftwareUpdate } from '@/shell/softwareUpdate';
 import { settingsUi } from './settingsStyles';
 import { applyPortableSettings } from '@/onboarding/backup';
 import { LinkSettings } from '@/link/LinkSettings';
+import { NetEaseAccountPanel } from '@/netease/AccountPanel';
 
 function displayTime(ms: number): string {
   const minutes = Math.floor(ms / 60_000);
@@ -199,6 +200,7 @@ export default function DesktopSettingsPage() {
 
       <div className={settingsUi.body}>
         <LinkSettings />
+        <NetEaseAccountPanel />
         <section className={settingsUi.group}>
           <Toggle
             label={mac ? 'Keep in Menu Bar When Closed' : 'Keep in System Tray When Closed'}

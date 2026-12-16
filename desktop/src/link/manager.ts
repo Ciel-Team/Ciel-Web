@@ -7,9 +7,10 @@ import { isIPv4 } from 'node:net';
 import { networkInterfaces, hostname } from 'node:os';
 import { join } from 'node:path';
 import { AuthVerifier, authHeader, equal, newPair, sharedKey } from './crypto';
+import { LinkRelay } from './relay';
 
 interface Device { id: string; name: string; kind: string; key: string; host: string | null; port: number; at: number }
-interface Stored { id: string; devices: Device[]; sharing: boolean }
+interface Stored { id: string; devices: Device[]; sharing: boolean; relay?: boolean; relaySecret?: string }
 export interface Nearby { id: string; name: string; host: string; port: number; kind: string }
 type RendererCall = (path: string, body: unknown) => Promise<unknown>;
 const PAIR_PORT = 47802;
@@ -72,6 +73,7 @@ export class LinkManager {
   private browser: Bonjour.Browser | null = null;
   private nearby = new Map<string, Nearby>();
   private verifier = new AuthVerifier();
+  private readonly relay = new LinkRelay((method, target, auth, body) => this.routeRemote(method, target, auth, body));
   private expiry: ReturnType<typeof setTimeout> | null = null;
   private wrong = 0;
   private starting: Promise<void> | null = null;
@@ -86,6 +88,7 @@ export class LinkManager {
       } catch { /* An unreadable keychain entry cannot authorize a device. */ }
     }
     if (this.stored.devices.length) void this.ensureRemote().catch(() => undefined);
+    if (this.stored.relay && this.stored.relaySecret) this.relay.start(this.stored.id, this.stored.relaySecret);
   }
   private save() {
     if (!safeStorage.isEncryptionAvailable()) throw new Error('Secure storage is unavailable on this computer.');
@@ -95,7 +98,7 @@ export class LinkManager {
     renameSync(file + '.tmp', file);
   }
   snapshot() {
-    return { id: this.stored.id, name: this.name, sharing: this.stored.sharing, pairing: this.pairing,
+    return { id: this.stored.id, name: this.name, sharing: this.stored.sharing, relay: this.stored.relay ?? false, pairing: this.pairing,
       devices: this.stored.devices.map(({ key: _key, ...d }) => d), nearby: [...this.nearby.values()] };
   }
   private saveDevice(device: Device) {
@@ -107,6 +110,15 @@ export class LinkManager {
   setSharing(value: boolean) {
     const old = this.stored.sharing; this.stored.sharing = value;
     try { this.save(); } catch (e) { this.stored.sharing = old; throw e; }
+    return this.snapshot();
+  }
+  setRelay(value: boolean) {
+    const old = { relay: this.stored.relay, relaySecret: this.stored.relaySecret };
+    this.stored.relay = value;
+    if (value && !this.stored.relaySecret) this.stored.relaySecret = randomUUID() + randomUUID();
+    try { this.save(); } catch (e) { Object.assign(this.stored, old); throw e; }
+    if (value) this.relay.start(this.stored.id, this.stored.relaySecret!);
+    else this.relay.stop();
     return this.snapshot();
   }
   forget(id: string) {
@@ -134,6 +146,7 @@ export class LinkManager {
   }
   scan() { this.discovery(); return this.snapshot(); }
   stop() {
+    this.relay.stop();
     this.stopDiscovery();
     this.remoteServer?.close(); this.remoteServer = null;
   }
@@ -224,31 +237,48 @@ export class LinkManager {
       throw error;
     }
   }
+  private async routeRemote(method: string, target: string, auth: string | undefined, body: Buffer) {
+    const reply = (code: number, value: unknown) => ({ code, text: JSON.stringify(value) ?? '{}' });
+    const path = target.split('?')[0]!;
+    if (!allowed.has(path)) return reply(404, '');
+    if (method !== (readRoutes.has(path) ? 'GET' : 'POST')) return reply(405, '');
+    const caller = this.verifier.verify(method, target, auth, body,
+      (id) => this.stored.devices.find((d) => d.id === id)?.key);
+    if (!caller) return reply(401, 'unknown');
+    if (path === '/hello') return reply(200, { id: this.stored.id, name: this.name, kind: 'desktop', protocol: 2 });
+    if ((path === '/library' || path === '/library.json') && !this.stored.sharing) return reply(403, 'library sharing is off');
+    try {
+      const data: unknown = body.length ? JSON.parse(body.toString()) : null;
+      return reply(200, await this.renderer(path, data));
+    } catch (e) { return reply(409, e instanceof Error ? e.message : 'Link request failed'); }
+  }
   private async serveRemote(req: IncomingMessage, res: ServerResponse) {
     try {
       if (!localPeer(req)) return json(res, 403, 'Local network only');
-      const target = req.url ?? '/'; const path = target.split('?')[0]!;
-      if (!allowed.has(path)) return json(res, 404, '');
-      if (req.method !== (readRoutes.has(path) ? 'GET' : 'POST')) return json(res, 405, '');
       const body = await bodyOf(req, 4_000_000);
-      const caller = this.verifier.verify(req.method ?? '', target, req.headers['x-ciel-auth'] as string | undefined, body,
-        (id) => this.stored.devices.find((d) => d.id === id)?.key);
-      if (!caller) return json(res, 401, 'unknown');
-      if (path === '/hello') return json(res, 200, { id: this.stored.id, name: this.name, kind: 'desktop', protocol: 2 });
-      if ((path === '/library' || path === '/library.json') && !this.stored.sharing) return json(res, 403, 'library sharing is off');
-      const data: unknown = body.length ? JSON.parse(body.toString()) : null;
-      return json(res, 200, await this.renderer(path, data));
-    } catch (e) { json(res, 409, e instanceof Error ? e.message : 'Link request failed'); }
+      const reply = await this.routeRemote(req.method ?? '', req.url ?? '/', req.headers['x-ciel-auth'] as string | undefined, body);
+      if (!res.destroyed) {
+        res.writeHead(reply.code, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+        res.end(reply.text);
+      }
+    } catch { json(res, 400, 'Invalid request'); }
   }
   async call(id: string, method: string, path: string, data?: unknown): Promise<unknown> {
     const device = this.stored.devices.find((d) => d.id === id);
-    if (!device || !device.host || !privateAddress(device.host) || !validPort(device.port) || !allowed.has(path) ||
-        method !== (readRoutes.has(path) ? 'GET' : 'POST')) throw new Error('Device is unavailable.');
+    if (!device || !allowed.has(path) || method !== (readRoutes.has(path) ? 'GET' : 'POST'))
+      throw new Error('Device is unavailable.');
     const body = data === undefined ? Buffer.alloc(0) : Buffer.from(JSON.stringify(data));
-    const response = await fetch(`http://${device.host}:${device.port}${path}`, { method,
-      headers: { 'x-ciel-auth': authHeader(this.stored.id, device.key, method, path, body), 'content-type': 'application/json' },
-      ...(body.length && { body: body.toString() }), signal: AbortSignal.timeout(7000), redirect: 'error' });
-    if (!response.ok) throw new Error(`Device returned HTTP ${response.status}.`);
-    return response.json();
+    const auth = authHeader(this.stored.id, device.key, method, path, body);
+    try {
+      if (!device.host || !privateAddress(device.host) || !validPort(device.port)) throw new Error('No local address.');
+      const response = await fetch('http://' + device.host + ':' + device.port + path, { method,
+        headers: { 'x-ciel-auth': auth, 'content-type': 'application/json' },
+        ...(body.length && { body: body.toString() }), signal: AbortSignal.timeout(7000), redirect: 'error' });
+      if (!response.ok) throw new Error('Device returned HTTP ' + response.status + '.');
+      return await response.json();
+    } catch (error) {
+      if (!this.stored.relay) throw error;
+      return this.relay.call(id, method, path, auth, body);
+    }
   }
 }

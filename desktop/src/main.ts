@@ -1,7 +1,7 @@
 // First: the `browser` global the extension's lib code expects.
 import { chromeUserAgent, EXTENSION_ORIGIN, extensionStorage, setTabsHost } from './browserShim';
 
-import { app, BrowserWindow, ipcMain, net, protocol, session } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, net, protocol, session } from 'electron';
 import { existsSync, statSync } from 'node:fs';
 import { join, normalize, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -16,7 +16,7 @@ import { releaseMemoryWhileHidden } from './memory';
 import { closeToTray, flushDesktopSettings, onSessionEnd, settingsNow, setUpTray } from './tray';
 import { setUpThumbar, type ThumbarController } from './thumbar';
 import { ensureAppFolders } from './appPaths';
-import { revealDownload, saveDownload } from './downloads';
+import { existingDownloads, revealDownload, saveDownload } from './downloads';
 import { configFlush, configGet, configSet } from './configStore';
 import { playbackFlush, playbackGet, playbackSaveNow, playbackSet } from './playbackStore';
 import { exportReplayBackup, importReplayBackup, replayGet, replaySave, replaySaveNow } from './replayStore';
@@ -25,7 +25,8 @@ import { serveUpdates } from './updates';
 import { disposeExclusiveSync, getExclusiveCapabilities, getExclusivePlaybackState, listExclusiveDevices, onExclusiveState, pauseExclusivePlayback, resumeExclusivePlayback, seekExclusivePlayback, startExclusivePlayback, stopExclusivePlayback } from './exclusiveAudio';
 import { accountForget, accountSession, accountSignIn, accountSignOut, accountUpdateUser } from './cielAccount';
 import { serveLink } from './link/ipc';
-import { searchNetease, streamNetease } from './netease';
+import { searchNetease } from './netease';
+import { NeteaseAccount } from './neteaseAccount';
 import { browserWindows, closeBrowserWindow, openBrowserWindow, openExternally, opensInApp } from './windows';
 
 
@@ -318,8 +319,24 @@ app.on('second-instance', showMainWindow);
 async function serveDesktopSettings(): Promise<void> {
   serveUpdates(() => mainWindow, fromPage);
   serveLink(() => mainWindow, fromPage);
+  const neteaseAccount = new NeteaseAccount();
+  ipcMain.handle('ciel-netease:account', (event) => fromPage(event) ? neteaseAccount.status() : null);
+  ipcMain.handle('ciel-netease:start', (event) => fromPage(event) ? neteaseAccount.start() : null);
+  ipcMain.handle('ciel-netease:poll', (event) => fromPage(event) ? neteaseAccount.poll() : null);
+  ipcMain.handle('ciel-netease:cancel', (event) => { if (fromPage(event)) neteaseAccount.cancel(); });
+  ipcMain.handle('ciel-netease:signout', (event) => fromPage(event) ? neteaseAccount.signOut() : null);
+  ipcMain.handle('ciel-netease:upload', async (event) => {
+    if (!fromPage(event) || !neteaseAccount.status().signedIn) return false;
+    const chosen = await dialog.showOpenDialog({ properties: ['openFile'],
+      filters: [{ name: 'Audio', extensions: ['mp3', 'flac', 'm4a', 'aac', 'wav', 'ogg', 'alac'] }] });
+    if (chosen.canceled || !chosen.filePaths[0]) return false;
+    await neteaseAccount.upload(chosen.filePaths[0]);
+    return true;
+  });
+  ipcMain.handle('ciel-netease:daily', (event) => fromPage(event) ? neteaseAccount.daily() : []);
+  ipcMain.handle('ciel-netease:scrobble', (event, id: unknown, seconds: unknown) => fromPage(event) ? neteaseAccount.scrobble(id, seconds) : null);
   ipcMain.handle('ciel-netease:search', (event, query: unknown) => fromPage(event) ? searchNetease(query) : []);
-  ipcMain.handle('ciel-netease:stream', (event, id: unknown) => fromPage(event) ? streamNetease(id) : null);
+  ipcMain.handle('ciel-netease:stream', (event, id: unknown) => fromPage(event) ? neteaseAccount.stream(id) : null);
   onExclusiveState((state) => {
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('ciel-exclusive:state', state);
   });
@@ -364,6 +381,7 @@ app.whenReady().then(async () => {
   ipcMain.handle('ciel-downloads:save', (event, name: unknown, extension: unknown, bytes: unknown) =>
     fromPage(event) ? saveDownload(name, extension, bytes) : null,
   );
+  ipcMain.handle('ciel-downloads:existing', (event, paths: unknown) => fromPage(event) ? existingDownloads(paths) : []);
   ipcMain.handle('ciel-downloads:reveal', (event, path: unknown) => (fromPage(event) ? revealDownload(path) : false));
   ipcMain.handle('ciel-config:get', (event) => (fromPage(event) ? configGet() : null));
   ipcMain.handle('ciel-config:set', (event, patch: unknown) => {

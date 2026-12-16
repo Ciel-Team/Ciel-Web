@@ -8,6 +8,7 @@ import { desktop } from '@/desktop';
 import { fetchTrackAudio } from '@/playback/automix/fetchAudio';
 import { premiumRouteActive } from '@/playback/youtube/premium';
 import { trackLog } from '@/playback/trackLog';
+import { recordDownload } from '@/playback/downloadIndex';
 import { toast } from '@/state/toast';
 
 /**
@@ -126,12 +127,12 @@ async function addonCopy(track: Track, quality: DownloadQuality): Promise<Resolv
   return quality === 'lossless' && isLossless(stream.format) !== true ? null : stream;
 }
 
-async function save(name: string, ext: string, bytes: Uint8Array): Promise<void> {
+async function save(name: string, ext: string, bytes: Uint8Array): Promise<string | null> {
   if (desktop?.downloads) {
     const path = await desktop.downloads.save(name, ext, bytes);
     if (!path) throw new Error('the app refused the file');
     toast(`Downloaded “${name}”`, { label: 'Show', run: () => void desktop!.downloads!.reveal(path) }, 5000);
-    return;
+    return path;
   }
   const url = URL.createObjectURL(new Blob([bytes as BlobPart]));
   const link = document.createElement('a');
@@ -140,6 +141,7 @@ async function save(name: string, ext: string, bytes: Uint8Array): Promise<void>
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
   toast(`Downloaded “${name}”`);
+  return null;
 }
 
 export async function downloadTrack(track: Track): Promise<void> {
@@ -173,7 +175,8 @@ export async function downloadTrack(track: Track): Promise<void> {
       });
       file = { bytes: new Uint8Array(audio.bytes), ext: extensionFor(audio.mime, null) };
     }
-    await save(name, file.ext, file.bytes);
+    const path = await save(name, file.ext, file.bytes);
+    if (path) recordDownload(track, path);
     trackLog.i(`download: saved ${(file.bytes.byteLength / 1048576).toFixed(1)} MB .${file.ext}`, id);
   } catch (error) {
     trackLog.e(`download failed: ${String(error)}`, id);

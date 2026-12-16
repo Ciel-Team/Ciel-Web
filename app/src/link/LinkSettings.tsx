@@ -4,6 +4,7 @@ import { settingsUi } from '@/pages/settingsStyles';
 import { Toggle } from '@/pages/IntegrationSettings';
 import { exportLibrary, linkApi, mergeLibrary, wireSong, type LinkSnapshot } from './renderer';
 import { useGuestLibrary } from '@/data/music/guestLibrary';
+import { setSyncDownloads, syncDownloadsEnabled } from '@/playback/downloadIndex';
 
 type RemoteState = { playing?: boolean; song?: { title?: string; artists?: { name?: string }[] }; position?: number;
   duration?: number; shuffle?: boolean; repeat?: number; volume?: number };
@@ -18,6 +19,7 @@ export function LinkSettings() {
   const [remote, setRemote] = useState<RemoteState | null>(null);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  const [syncFiles, setSyncFiles] = useState(syncDownloadsEnabled);
   const liked = useGuestLibrary((s) => s.tracks);
   const api = linkApi;
   useEffect(() => {
@@ -80,8 +82,12 @@ export function LinkSettings() {
             <button className={settingsUi.primaryButton} disabled={busy}>Pair</button>
           </form>
         </div>
+        <Toggle label="Internet relay" detail="Allow paired devices to connect through link.ciel.party when the local network is unavailable. Enable it on both devices."
+          checked={snapshot?.relay ?? false} onChange={(v) => void run(async () => setSnapshot(await api.relay(v)))} />
         <Toggle label="Share library" detail="Allow paired devices to read and add to local favorites and playlists." checked={snapshot?.sharing ?? false}
           onChange={(v) => void run(async () => setSnapshot(await api.sharing(v)))} />
+        <Toggle label="Download synced songs" detail="Fetch missing songs from your own sources when a paired device shares its downloads."
+          checked={syncFiles} onChange={(v) => { setSyncDownloads(v); setSyncFiles(v); }} />
         {snapshot?.devices.map((device) => (
           <div key={device.id} className="space-y-2 border-t border-white/10 px-4 py-3">
             <div className="flex items-center justify-between gap-2">
@@ -99,7 +105,7 @@ export function LinkSettings() {
                 <button className={settingsUi.secondaryButton} disabled={busy || !snapshot.sharing} onClick={() => void run(async () => {
                   const incoming = await api.call(device.id, 'GET', '/library.json');
                   mergeLibrary(incoming);
-                  await api.call(device.id, 'POST', '/library', exportLibrary());
+                  await api.call(device.id, 'POST', '/library', await exportLibrary());
                   setMessage('Libraries merged.');
                 })}>Sync library</button>
               </div>

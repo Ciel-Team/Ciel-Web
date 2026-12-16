@@ -32,6 +32,7 @@ contextBridge.exposeInMainWorld('cielDesktop', {
     pair: (host: string, port: number, code: string) => ipcRenderer.invoke('ciel-link:pair', host, port, code),
     forget: (id: string) => ipcRenderer.invoke('ciel-link:forget', id),
     sharing: (value: boolean) => ipcRenderer.invoke('ciel-link:sharing', value),
+    relay: (value: boolean) => ipcRenderer.invoke('ciel-link:relay', value),
     call: (id: string, method: string, path: string, body?: unknown) => ipcRenderer.invoke('ciel-link:call', id, method, path, body),
     respond: (id: string, value: unknown, error?: string) => ipcRenderer.invoke('ciel-link:respond', id, value, error),
     onRequest: (callback: (request: { id: string; path: string; body: unknown }) => void) => {
@@ -41,6 +42,14 @@ contextBridge.exposeInMainWorld('cielDesktop', {
     },
   },
   netease: {
+    account: () => ipcRenderer.invoke('ciel-netease:account'),
+    start: () => ipcRenderer.invoke('ciel-netease:start'),
+    poll: () => ipcRenderer.invoke('ciel-netease:poll'),
+    cancel: () => ipcRenderer.invoke('ciel-netease:cancel'),
+    signOut: () => ipcRenderer.invoke('ciel-netease:signout'),
+    daily: () => ipcRenderer.invoke('ciel-netease:daily'),
+    upload: () => ipcRenderer.invoke('ciel-netease:upload'),
+    scrobble: (id: string, seconds: number) => ipcRenderer.invoke('ciel-netease:scrobble', id, seconds),
     search: (query: string) => ipcRenderer.invoke('ciel-netease:search', query),
     stream: (id: string) => ipcRenderer.invoke('ciel-netease:stream', id),
   },
@@ -55,6 +64,7 @@ contextBridge.exposeInMainWorld('cielDesktop', {
     save: (name: string, extension: string, bytes: Uint8Array) =>
       ipcRenderer.invoke('ciel-downloads:save', name, extension, bytes),
     reveal: (path: string | null) => ipcRenderer.invoke('ciel-downloads:reveal', path),
+    existing: (paths: string[]) => ipcRenderer.invoke('ciel-downloads:existing', paths),
   },
   config: {
     get: () => ipcRenderer.invoke('ciel-config:get'),

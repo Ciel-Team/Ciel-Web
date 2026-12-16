@@ -63,6 +63,14 @@ export interface ThumbarState {
 interface DesktopApi {
   platform: string;
   netease?: {
+    account(): Promise<{ signedIn: boolean; available: boolean; profile: { nickname: string; vip: boolean } | null }>;
+    start(): Promise<string>;
+    poll(): Promise<'waiting' | 'scanned' | 'expired' | 'signed-in'>;
+    cancel(): Promise<void>;
+    signOut(): Promise<void>;
+    daily(): Promise<import('@/netease/types').NeteaseSong[]>;
+    upload(): Promise<boolean>;
+    scrobble(id: string, seconds: number): Promise<void>;
     search(query: string): Promise<import('@/netease/types').NeteaseSong[]>;
     stream(id: string): Promise<import('@/netease/types').NeteaseStream | null>;
   };
@@ -78,6 +86,7 @@ interface DesktopApi {
     save(name: string, extension: string, bytes: Uint8Array): Promise<string | null>;
     /** Shows a saved file in the file manager (the folder, given null). */
     reveal(path: string | null): Promise<boolean>;
+    existing(paths: string[]): Promise<boolean[]>;
   };
   config?: {
     get(): Promise<Record<string, unknown>>;

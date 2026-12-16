@@ -25,6 +25,7 @@ export function serveLink(window: () => BrowserWindow | null, fromPage: PageChec
     return manager.pair(host, port, code);
   });
   ipcMain.handle('ciel-link:forget', (event, id: unknown) => fromPage(event) && typeof id === 'string' ? manager.forget(id) : null);
+  ipcMain.handle('ciel-link:relay', (event, value: unknown) => fromPage(event) && typeof value === 'boolean' ? manager.setRelay(value) : null);
   ipcMain.handle('ciel-link:sharing', (event, value: unknown) => fromPage(event) && typeof value === 'boolean' ? manager.setSharing(value) : null);
   ipcMain.handle('ciel-link:call', (event, id: unknown, method: unknown, path: unknown, body: unknown) => {
     if (!fromPage(event) || typeof id !== 'string' || typeof method !== 'string' || typeof path !== 'string') return null;
