@@ -1,0 +1,159 @@
+name: Nightly desktop
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+      base: ${{ steps.version.outputs.base }}
+      meta: ${{ steps.version.outputs.meta }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - run: node --test scripts/release-metadata.test.mjs
+      - id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release-metadata.mjs nightly
+
+  build:
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            name: Windows
+          - os: macos-latest
+            name: macOS
+          - os: ubuntu-latest
+            name: Linux
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - name: Set desktop version
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: npm pkg set "version=$VERSION" --prefix desktop
+      - name: Build Windows audio engine
+        if: runner.os == 'Windows'
+        run: node desktop/scripts/build-native.mjs
+      - name: Build app
+        env:
+          CIEL_RELEASE_META: ${{ needs.version.outputs.meta }}
+          VITE_PARTY_SERVER_URL: ${{ secrets.VITE_PARTY_SERVER_URL || vars.VITE_PARTY_SERVER_URL || 'https://listen.ciel.party' }}
+          CIEL_ADDON_AUTH_URL: ${{ secrets.CIEL_ADDON_AUTH_URL }}
+        run: pnpm --filter @ciel/desktop build:app
+      - name: Package
+        working-directory: desktop
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: pnpm exec electron-builder --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nightly-${{ matrix.name }}
+          path: |
+            desktop/release/*.exe
+            desktop/release/*.dmg
+            desktop/release/*.AppImage
+            desktop/release/*.deb
+          if-no-files-found: error
+
+  web:
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - name: Build web and extensions
+        env:
+          VITE_PARTY_SERVER_URL: ${{ secrets.VITE_PARTY_SERVER_URL || vars.VITE_PARTY_SERVER_URL || 'https://listen.ciel.party' }}
+          TAG: ${{ needs.version.outputs.tag }}
+        run: |
+          pnpm build:site
+          cd app/dist
+          zip -qr "$GITHUB_WORKSPACE/Ciel-Web-$TAG.zip" .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nightly-web
+          path: Ciel-Web-*.zip
+          if-no-files-found: error
+
+  publish:
+    needs: [version, build, web]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: nightly-*
+          merge-multiple: true
+          path: artifacts
+      - name: Publish prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.version.outputs.tag }}
+          BASE: ${{ needs.version.outputs.base }}
+          META: ${{ needs.version.outputs.meta }}
+        run: |
+          set -euo pipefail
+          head=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [ "$head" != "$GITHUB_SHA" ]; then
+            echo "::notice::main advanced while building; skipping this nightly."
+            exit 0
+          fi
+          node scripts/release-metadata.mjs verify-nightly "$BASE"
+          printf 'Nightly build of %s\n\n<!-- ciel-release %s -->\n' "$GITHUB_SHA" "$META" > "$RUNNER_TEMP/notes.txt"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            test "$(gh release view "$TAG" --json isPrerelease --jq .isPrerelease)" = true
+            test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)" = "$GITHUB_SHA"
+            gh release upload "$TAG" artifacts/* --clobber
+          else
+            gh release create "$TAG" artifacts/* --prerelease --latest=false --target "$GITHUB_SHA" --title "Nightly $TAG" --notes-file "$RUNNER_TEMP/notes.txt"
+          fi
+      - name: Prune previous nightlies
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" |
+            node scripts/prune-nightlies.mjs > "$RUNNER_TEMP/prune.txt"
+          while IFS= read -r tag; do
+            [ -z "$tag" ] || gh release delete "$tag" --cleanup-tag --yes
+          done < "$RUNNER_TEMP/prune.txt"
