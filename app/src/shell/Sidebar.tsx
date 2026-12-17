@@ -67,13 +67,13 @@ const LIBRARY: NavItem[] = (Object.keys(LIBRARY_ICONS) as (keyof typeof LIBRARY_
 
 // A sidebar row; NavLink sets aria-current on the page's own row.
 const item =
-  'group flex h-9 items-center gap-2.5 mb-0.5 px-2.5 py-1 rounded-[11px] type-body-reduced text-primary transition-[background-color] duration-150 hover:bg-quinary aria-[current=page]:bg-[color-mix(in_srgb,var(--systemPrimary)_10%,transparent)]';
+  'group mb-1 flex h-10 items-center gap-3 rounded-[10px] px-3 py-1 type-body-reduced text-primary transition-[background-color] duration-150 hover:bg-quinary aria-[current=page]:bg-[color-mix(in_srgb,var(--keyColor)_14%,transparent)]';
 // Apple's glyphs, drawn at 24px (their 24-unit box), which the user preferred to Apple's own 28px.
 const icon =
   'inline-grid size-6 flex-none place-items-center transition-colors duration-200 [color:var(--artist-icon,var(--systemPrimary))] group-aria-[current=page]:[color:var(--artist-icon,var(--keyColor))]';
 const navLabel = 'min-w-0 truncate';
 // "Library", "Playlists" (report §1: 12px/15px 600, secondary, padding 4px 8px).
-const sectionHeader = 'mt-4 px-2 py-1 type-callout-emphasized text-secondary';
+const sectionHeader = 'mt-6 mb-2 px-3 py-1 type-callout-emphasized text-secondary';
 const list = 'flex flex-col';
 
 function SectionNavLink({
@@ -234,7 +234,7 @@ export function Sidebar() {
         data-open={drawerOpen}
         aria-label="Main"
       >
-        <div className="relative z-1 mt-1 flex h-15 items-center px-4.5">
+        <div className="relative z-1 mt-2 flex h-16 items-center px-6">
           <PrefetchLink
             to="/home"
             state={{ restoreScroll: true }}
@@ -253,7 +253,7 @@ export function Sidebar() {
             <span className="type-[700_19px/24px] tracking-[-0.01em]">Ciel</span>
           </PrefetchLink>
         </div>
-        <div className="relative z-1 min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-1 [mask-image:linear-gradient(180deg,transparent_0%,#000_10px,#000_calc(100%-12px),transparent_100%)] [scrollbar-width:none]">
+        <div className="relative z-1 min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-2 [mask-image:linear-gradient(180deg,transparent_0%,#000_10px,#000_calc(100%-12px),transparent_100%)] [scrollbar-width:none]">
           <NavList items={PRIMARY} onNavigate={close} />
           <LibraryNav onNavigate={close} />
           {spotifySignedIn && <SpotifyNav onNavigate={close} />}

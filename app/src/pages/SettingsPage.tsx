@@ -1,5 +1,5 @@
 import { useEffect, useState, type ComponentType, type ReactNode } from 'react';
-import { ChevronRight, Download, LockKeyhole, Monitor, Palette, PlayCircle, Puzzle, Search, User, Users, Video, X } from 'lucide-react';
+import { ChevronRight, Download, LockKeyhole, Monitor, Palette, PlayCircle, Puzzle, Search, Sparkles, User, Users, Video, X } from 'lucide-react';
 import { ensureAddonsLoaded, useAddons } from '@/addons/store';
 import { config } from '@/config';
 import { desktop } from '@/desktop';
@@ -55,6 +55,7 @@ export default function SettingsPage() {
   const accountMatch = match('Accounts') || match('Accounts and services');
   const addonsMatch = match('Addons') || match('Sources');
   const desktopMatch = config.desktop && (match('Desktop') || match('Tray') || match('Menu Bar'));
+  const intelligenceMatch = match('Ciel Intelligence') || match('Playlist Studio') || match('Year by Year');
   const generalMatch =
     addonsMatch || desktopMatch || ['Downloads', 'Playback', 'App lock', 'What you see', 'Appearance'].some((title) => match(title));
 
@@ -105,6 +106,15 @@ export default function SettingsPage() {
 
 
         {/* General settings */}
+        {intelligenceMatch && (
+          <>
+            <h2 className={settingsUi.sectionHeader}>Ciel Intelligence</h2>
+            <Card>
+              <LinkRow to="/settings/intelligence" icon={<span className="grid size-6 place-items-center text-key"><Sparkles size={20} /></span>}
+                title="Ciel Intelligence" value="Playlist Studio" />
+            </Card>
+          </>
+        )}
         {generalMatch && (
           <Card>
             {addonsMatch && <AddonsLinkRow />}
@@ -121,7 +131,7 @@ export default function SettingsPage() {
               <LinkRow to="/settings/content" icon={<Video size={20} />} title="What you see" value="Music-only playback" />
             )}
             {match('Appearance') && (
-              <LinkRow to="/settings/appearance" icon={<Palette size={20} />} title="Appearance" value="Theme and artwork" />
+              <LinkRow to="/settings/appearance" icon={<Palette size={20} />} title="Appearance" value="Theme, accent and background" />
             )}
             {desktopMatch && (
               <LinkRow to="/settings/desktop" icon={<Monitor size={20} />} title="Desktop" value={DESKTOP_DETAIL} />

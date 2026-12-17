@@ -15,6 +15,7 @@ import { useLyricsSettings } from '@/lyrics/settings';
 import { AppleMusicToggles, LyricSourcesAccess, Toggle } from './IntegrationSettings';
 import { settingsUi } from './settingsStyles';
 import { useUi, type FullScreenTheme, type ThemePreference } from '@/state/ui';
+import { AppearanceControls } from './AppearanceControls';
 
 const LyricsSettings = lazy(() => import('@/shell/LyricsSettings').then((m) => ({ default: m.LyricsSettings })));
 
@@ -187,6 +188,8 @@ export default function AppearanceSettingsPage() {
   const [lyrics, setLyrics] = useState(false);
   const motionBackground = useUi((s) => s.motionBackground);
   const setMotionBackground = useUi((s) => s.setMotionBackground);
+  const accent = useUi((s) => s.accent);
+  const setAccent = useUi((s) => s.setAccent);
   const theme = useUi((s) => s.theme);
   const setTheme = useUi((s) => s.setTheme);
   const fullScreenTheme = useUi((s) => s.fullScreenTheme);
@@ -206,13 +209,7 @@ export default function AppearanceSettingsPage() {
             <span className={settingsUi.rowLabel}>Theme</span>
             <SegmentedPills label="Theme" value={theme} options={THEME_OPTIONS} onChange={setTheme} />
           </div>
-          <Toggle
-            label="Motion background"
-            detail="Play an animated background behind the app."
-            icon={<Layers size={18} />}
-            checked={motionBackground}
-            onChange={setMotionBackground}
-          />
+          <AppearanceControls accent={accent} setAccent={setAccent} motion={motionBackground} setMotion={setMotionBackground} />
         </section>
 
         <section className={`${settingsUi.group} mt-3`}>

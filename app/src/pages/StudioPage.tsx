@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { PrefetchLink } from '@/components/PrefetchLink';
-import { ArrowDown, ArrowUp, CalendarDays, Lock, Play, Radio, Unlock, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, CalendarDays, ChevronRight, Lock, Play, Radio, Unlock, X } from 'lucide-react';
 import { formUi } from '@/components/FormStyles';
+import { StudioTrackRow } from '@/components/StudioTrackRow';
 import { PageHeader } from '@/components/PageHeader';
 import { NeedsExtension } from '@/components/music/States';
 import { playList } from '@/components/music/play';
@@ -134,26 +135,27 @@ export default function StudioPage() {
   return (
     <>
       <PageHeader title="Playlist Studio" />
-      <main className="mx-(--body-gutter) flex max-w-3xl flex-col gap-4 py-5">
+      <div className={formUi.content}>
         <p className="type-body-tall text-secondary">Describe a mix, review the search terms, then edit and save your playlist.</p>
         <section className={formUi.panel}>
-        <label className={formUi.label}>
-          Your request
-          <textarea className={field} rows={3} value={draft.prompt} disabled={busy || saving}
-            placeholder="20 chill jazz tracks like Miles Davis, avoid pop"
-            onChange={(e) => setDraft((d) => ({ ...d, prompt: e.target.value, brief: null }))} />
-        </label>
-        <div className="flex flex-wrap gap-2">
+          <label className={formUi.label}>
+            Your request
+            <textarea className={field} rows={3} value={draft.prompt} disabled={busy || saving}
+              placeholder="20 chill jazz tracks like Miles Davis, avoid pop"
+              onChange={(e) => setDraft((d) => ({ ...d, prompt: e.target.value, brief: null }))} />
+          </label>
+          <div className="flex flex-wrap gap-2">
           <button className={button} disabled={!draft.prompt.trim() || busy || saving} onClick={interpret}>Read request</button>
           {busy ? <button className={button} onClick={cancel}>Stop</button> :
             <button className={primary} disabled={!ready || !draft.prompt.trim() || saving} onClick={() => void generate(false)}>
               {draft.tracks.length ? 'Regenerate' : 'Generate'}
             </button>}
-        </div>
+          </div>
         </section>
-        <PrefetchLink to="/studio/year-by-year" className="flex items-center gap-3 rounded-[12px] bg-quinary p-4 ring-1 ring-white/10 hover:bg-quaternary">
-          <CalendarDays size={22} className="text-key" />
-          <span><span className="block type-body-emphasized">Year by Year</span><span className="type-callout text-secondary">Build a playlist one year at a time.</span></span>
+        <PrefetchLink to="/studio/year-by-year" className="flex items-center gap-4 rounded-[16px] bg-quinary px-5 py-4 ring-1 ring-divider hover:bg-quaternary">
+          <span className="grid size-10 flex-none place-items-center rounded-[10px] bg-key-bg text-white"><CalendarDays size={21} /></span>
+          <span className="min-w-0 flex-1"><span className="block type-body-emphasized">Year by Year</span><span className="block type-callout text-secondary">Build a playlist one year at a time.</span></span>
+          <ChevronRight size={18} className="text-tertiary" />
         </PrefetchLink>
         {(draft.prompt || draft.tracks.length > 0) && !busy && !saving && <div className="flex items-center gap-2">
           <button className={button} onClick={() => {
@@ -163,20 +165,20 @@ export default function StudioPage() {
           {confirmReset && <button className={button} onClick={() => setConfirmReset(false)}>Cancel</button>}
         </div>}
         {missing && <NeedsExtension what="Playlist Studio" />}
-        {brief && <section className="grid gap-3 rounded-2xl bg-surface-raised p-4" aria-label="Playlist brief">
+        {brief && <section className={formUi.panel} aria-label="Playlist brief">
           <h2 className="type-title-2-emphasized">Playlist brief</h2>
-          <label className="flex flex-col gap-1">Title
+          <label className={formUi.label}>Title
             <input className={field} value={brief.title} maxLength={80} disabled={busy || saving} onChange={(e) => briefChange({ title: e.target.value })} />
           </label>
-          <label className="flex flex-col gap-1">Search terms, separated by commas
+          <label className={formUi.label}>Search terms, separated by commas
             <input className={field} value={brief.terms.join(',')} disabled={busy || saving}
               onChange={(e) => briefChange({ terms: e.target.value.split(',') })} />
           </label>
-          <label className="flex flex-col gap-1">Reference artists
+          <label className={formUi.label}>Reference artists
             <input className={field} value={brief.seeds.join(',')} disabled={busy || saving}
               onChange={(e) => briefChange({ seeds: e.target.value.split(',') })} />
           </label>
-          <label className="flex flex-col gap-1">Avoid
+          <label className={formUi.label}>Avoid
             <input className={field} value={brief.avoid.join(',')} disabled={busy || saving}
               onChange={(e) => briefChange({ avoid: e.target.value.split(',') })} />
           </label>
@@ -206,11 +208,7 @@ export default function StudioPage() {
             <button className={primary} disabled={!signedIn || !ready || busy || saving || !brief?.title.trim()} onClick={() => void save()}>Save private playlist</button>
           </div>
           {!signedIn && <p className="type-callout text-secondary">Sign in to YouTube Music to save a playlist.</p>}
-          {draft.tracks.map(({ track, locked }, index) => <div key={track.videoId} className="flex flex-wrap items-center gap-2 rounded-xl bg-quinary p-3">
-            <div className="min-w-32 flex-1">
-              <div className="type-body-emphasized">{track.title}</div>
-              <div className="type-callout text-secondary">{track.artists.map((a) => a.name).join(', ')}</div>
-            </div>
+          <ul className={formUi.list}>{draft.tracks.map(({ track, locked }, index) => <StudioTrackRow key={track.videoId} track={track}>
             <button className={button} aria-label={locked ? 'Unlock song' : 'Lock song'} title={locked ? 'Unlock' : 'Lock'}
               disabled={busy || saving} onClick={() => setDraft((d) => ({ ...d, tracks: d.tracks.map((t) => t.track.videoId === track.videoId ? { ...t, locked: !t.locked } : t) }))}>
               {locked ? <Lock size={16} /> : <Unlock size={16} />}
@@ -220,9 +218,9 @@ export default function StudioPage() {
             <button className={button} disabled={busy || saving || !ready} onClick={() => void moreLike(track)}><Radio size={16} className="inline" /> More like this</button>
             <button className={button} disabled={busy || saving} onClick={() => remove(track.videoId, true)}>Less like this</button>
             <button className={button} aria-label="Remove song" disabled={busy || saving} onClick={() => remove(track.videoId, false)}><X size={16} /></button>
-          </div>)}
+          </StudioTrackRow>)}</ul>
         </section>}
-      </main>
+      </div>
     </>
   );
 }

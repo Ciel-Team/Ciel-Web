@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Check, ChevronRight } from 'lucide-react';
 import { PageHeader } from '@/components/PageHeader';
 import { PrefetchLink } from '@/components/PrefetchLink';
 import { playList } from '@/components/music/play';
@@ -8,6 +9,7 @@ import type { Track } from '@/data/music/types';
 import { localLists, putLocalList, removeLocalList } from '@/link/renderer';
 import { chooseYear, nextYear, readYears, writeYears, yearPlaylist, type YearSession } from '@/studio/yearByYear';
 import { formUi } from '@/components/FormStyles';
+import { StudioTrackRow } from '@/components/StudioTrackRow';
 
 const button = formUi.button;
 const field = formUi.field;
@@ -24,10 +26,17 @@ export default function YearByYearPage() {
   const [status, setStatus] = useState('');
   const [retry, setRetry] = useState(0);
   const [syncing, setSyncing] = useState(false);
+  const candidatesRef = useRef<HTMLElement>(null);
+  const yearsRef = useRef<HTMLUListElement>(null);
   const signedIn = useSignedIn();
   const { ready } = useYouTubeReady();
   const session = sessions.find((s) => s.id === open);
   const hasCandidates = !!(session && year !== null && session.candidates[year]?.length);
+  useEffect(() => {
+    const list = yearsRef.current;
+    const current = list?.querySelector<HTMLElement>('[aria-current="step"]');
+    if (list && current) list.scrollTop = Math.max(0, current.offsetTop - list.clientHeight / 2 + current.offsetHeight / 2);
+  }, [year, open]);
   function update(next: YearSession) {
     setSessions((all) => { const result = all.map((s) => s.id === next.id ? next : s); writeYears(result); return result; });
   }
@@ -87,12 +96,12 @@ export default function YearByYearPage() {
   const candidates = session && year !== null ? session.candidates[year] ?? [] : [];
   return <>
     <PageHeader title="Year by Year" back fallback="/studio" />
-    <main className="mx-(--body-gutter) flex max-w-3xl flex-col gap-4 py-5">
+    <div className={formUi.content}>
       {!session ? <>
         <p className="type-body text-secondary">Pick your favourite song from every year. Each winner goes straight into the challenge’s playlist, in year order.</p>
         <section className={formUi.panel}>
           <h2 className="type-title-3-emphasized">Challenge settings</h2>
-          <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
+          <div className="grid grid-cols-2 gap-4 max-sm:grid-cols-1">
           <label className={formUi.label}>Starting year <input className={field} type="number" min={1950} max={end} value={start} onChange={(e) => setStart(Number(e.target.value))} /></label>
           <label className={formUi.label}>Ending year <input className={field} type="number" min={start} max={yearNow} value={end} onChange={(e) => setEnd(Number(e.target.value))} /></label>
           </div>
@@ -100,31 +109,54 @@ export default function YearByYearPage() {
           <label className={formUi.label}>Genre, language or artist (optional) <input className={field} maxLength={40} value={genre} onChange={(e) => setGenre(e.target.value)} /></label>
           <button className={`justify-self-start ${formUi.primary}`} disabled={!Number.isInteger(start) || !Number.isInteger(end) || start < 1950 || end > yearNow || start > end || perYear < 3 || perYear > 20} onClick={create}>Start challenge</button>
         </section>
-        {sessions.map((s) => <button className={button} key={s.id} onClick={() => { setOpen(s.id); setYear(nextYear(s)); setStatus(''); }}>{s.title} · {Object.keys(s.winners).length}/{s.end - s.start + 1}</button>)}
+        {!!sessions.length && <section className="space-y-3">
+          <h2 className="type-title-2-emphasized">Your challenges</h2>
+          <ul className={formUi.list}>{sessions.map((s) => <li key={s.id} className={formUi.listRow}>
+            <button className="flex w-full items-center gap-3 px-4 py-3 text-start hover:bg-quaternary" onClick={() => { setOpen(s.id); setYear(nextYear(s)); setStatus(''); }}>
+              <span className="min-w-0 flex-1"><span className="block type-body-emphasized">{s.title}</span>
+                <span className="block type-callout text-secondary">{Object.keys(s.winners).length} of {s.end - s.start + 1} years</span></span>
+              <ChevronRight size={18} className="text-tertiary" />
+            </button>
+          </li>)}</ul>
+        </section>}
       </> : <>
         <div className="flex flex-wrap gap-2">
           <button className={button} onClick={() => { setOpen(null); setYear(null); setStatus(''); }}>Challenges</button>
           <button className={button} disabled={!list.length} onClick={() => playList(list, 0, { source: { title: session.title, type: 'playlist', id: session.id } })}>Play playlist</button>
           <PrefetchLink className={button} to={'/playlist/' + encodeURIComponent('local:offline:' + session.id)}>Open playlist</PrefetchLink>
         </div>
-        <h2 className="type-title-2-emphasized">{session.title}</h2>
-        <p className="type-body text-secondary">{Object.keys(session.winners).length} of {session.end - session.start + 1} years</p>
-        {year !== null && <section className="grid gap-2">
-          <h3 className="type-body-emphasized">Choose your song of {year}</h3>
-          {!ready && <p>Connect YouTube Music to load candidates.</p>}
-          {candidates.map((t) => <div key={t.videoId} className="flex flex-wrap items-center gap-2 rounded-xl bg-quinary p-3">
-            <span className="mr-auto">{t.title} · {t.artists.map((a) => a.name).join(', ')}</span>
+        <div className="space-y-1">
+          <h2 className="type-title-2-emphasized">{session.title}</h2>
+          <p className="type-body text-secondary">{Object.keys(session.winners).length} of {session.end - session.start + 1} years</p>
+        </div>
+        {year !== null && <section ref={candidatesRef} className="grid scroll-mt-5 gap-3">
+          <h3 className="type-title-3-emphasized">Choose your song of {year}</h3>
+          {!ready && !candidates.length && <p className="type-body text-secondary">Connect YouTube Music to load candidates.</p>}
+          {!!candidates.length && <ul className={formUi.list}>{candidates.map((t) => <StudioTrackRow key={t.videoId} track={t}>
             <button className={button} onClick={() => playList(candidates, candidates.indexOf(t), { source: { title: String(year), type: 'other' } })}>Play</button>
             <button className={button} disabled={syncing || session.winners[year]?.videoId === t.videoId} onClick={() => pick(t)}>Pick</button>
-          </div>)}
-          {!candidates.length && <button className={button} onClick={() => setRetry((n) => n + 1)}>Retry</button>}
+          </StudioTrackRow>)}</ul>}
+          {!candidates.length && <button className={`justify-self-start ${button}`} onClick={() => setRetry((n) => n + 1)}>Retry</button>}
         </section>}
         {nextYear(session) === null && <button className={button} disabled={!signedIn || syncing || !!session.remoteId} onClick={() => void sync()}>{session.remoteId ? 'Saved to YouTube Music' : 'Save to YouTube Music'}</button>}
-        {Array.from({ length: session.end - session.start + 1 }, (_, i) => session.start + i).map((y) =>
-          <button key={y} className={button} disabled={!session.winners[y] && y !== nextYear(session)} onClick={() => { setYear(y); setStatus(''); }}>{y} · {session.winners[y]?.title ?? 'Not selected yet'}</button>)}
-        <button className={button} onClick={remove}>Delete challenge</button>
+        <section className="grid gap-3">
+          <h3 className="type-title-3-emphasized">Years</h3>
+          <ul ref={yearsRef} className={`${formUi.list} relative max-h-80 overflow-y-auto`} aria-label="Challenge years">
+            {Array.from({ length: session.end - session.start + 1 }, (_, i) => session.start + i).map((y) =>
+              <li key={y} className={formUi.listRow}>
+                <button className={`flex w-full items-center gap-3 px-4 py-3 text-start type-body ${year === y ? 'bg-quaternary' : 'enabled:hover:bg-quaternary'} disabled:text-tertiary`}
+                  aria-current={year === y ? 'step' : undefined} disabled={!session.winners[y] && y !== nextYear(session)}
+                  onClick={() => { setYear(y); setStatus(''); requestAnimationFrame(() => candidatesRef.current?.scrollIntoView({ block: 'start' })); }}>
+                  <span className="w-12 flex-none type-body-emphasized">{y}</span>
+                  <span className="min-w-0 flex-1 truncate text-secondary">{session.winners[y]?.title ?? 'Not selected yet'}</span>
+                  {session.winners[y] ? <Check size={16} className="text-key" /> : year === y ? <ChevronRight size={16} className="text-secondary" /> : null}
+                </button>
+              </li>)}
+          </ul>
+        </section>
+        <button className={`self-start ${button}`} onClick={remove}>Delete challenge</button>
       </>}
       {status && <p role="status" className="type-body text-secondary">{status}</p>}
-    </main>
+    </div>
   </>;
 }

@@ -332,3 +332,25 @@
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
+
+/* Accent choices are applied before the app mounts and persist on this device. */
+:root[data-accent] {
+  --keyColor: var(--accent-base);
+  --keyColor-rgb: var(--accent-rgb);
+  --keyColor-rollover: color-mix(in srgb, var(--accent-base) 88%, black);
+  --keyColor-pressed: color-mix(in srgb, var(--accent-base) 76%, black);
+  --keyColorBG: var(--accent-base);
+  --keyGradient: linear-gradient(135deg, color-mix(in srgb, var(--accent-base) 48%, white), var(--accent-base) 50%, color-mix(in srgb, var(--accent-base) 60%, black));
+  --keyFlow-1: color-mix(in srgb, var(--accent-base) 18%, white);
+  --keyFlow-2: color-mix(in srgb, var(--accent-base) 48%, white);
+  --keyFlow-3: var(--accent-base);
+  --keyFlow-4: color-mix(in srgb, var(--accent-base) 60%, black);
+  --keyFlow-5: color-mix(in srgb, var(--accent-base) 30%, black);
+  --selectionColor: var(--accent-base);
+}
+
+:root[data-theme='dark'][data-accent] {
+  --keyColor: color-mix(in srgb, var(--accent-base) 58%, white);
+  --keyColor-rollover: color-mix(in srgb, var(--accent-base) 46%, white);
+  --keyColor-pressed: color-mix(in srgb, var(--accent-base) 75%, white);
+}

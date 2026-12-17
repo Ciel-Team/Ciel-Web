@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { readMotionBackground, writeMotionBackground } from './motionBackground';
+import { applyAccent, readAccent, writeAccent, type Accent } from './accent';
 
 export type SidePanel = 'up-next' | 'lyrics' | null;
 export type FullScreenPanel = 'lyrics' | 'queue' | null;
@@ -33,6 +34,8 @@ interface UiState {
   /** Appearance: follows the OS ('system'), or forced 'light' / 'dark'. */
   motionBackground: boolean;
   setMotionBackground: (enabled: boolean) => void;
+  accent: Accent;
+  setAccent: (accent: Accent) => void;
   theme: ThemePreference;
   setTheme: (theme: ThemePreference) => void;
   /** Open modals that push the underlying surface back. */
@@ -88,7 +91,12 @@ function readInitialTheme(): ThemePreference {
   return pref;
 }
 
+const initialAccent = readAccent();
+applyAccent(initialAccent);
+
 export const useUi = create<UiState>()((set) => ({
+  accent: initialAccent,
+  setAccent: (accent) => { writeAccent(accent); set({ accent }); },
   motionBackground: readMotionBackground(),
   setMotionBackground: (enabled) => {
     writeMotionBackground(enabled);
