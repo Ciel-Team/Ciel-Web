@@ -1,25 +1,73 @@
-# Ciel
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/ciel-mark-black.svg">
+    <img src="docs/assets/ciel-mark-white.svg" width="144" height="144" alt="Ciel wave mark">
+  </picture>
 
-Music player for desktop and web, with a companion browser extension. Maintained by haze.
+  <h1>Ciel</h1>
 
-## Development
+  <p>A music player for Windows, macOS, Linux, and the web.</p>
 
-Install Node.js 22 or later and pnpm 12.11.2, then run pnpm install.
+  <p>
+    <a href="https://github.com/diimhaze/Ciel-Desktop/releases"><img src="https://img.shields.io/github/downloads/diimhaze/Ciel-Desktop/total?style=for-the-badge&amp;label=Downloads" alt="Desktop downloads"></a>
+    <a href="https://listen.ciel.party/api/stats/live"><img src="https://listen.ciel.party/api/stats/live/badge.svg" alt="Listening now"></a>
+    <a href="https://github.com/diimhaze/Ciel-Desktop/stargazers"><img src="https://img.shields.io/github/stars/diimhaze/Ciel-Desktop?style=for-the-badge&amp;label=Stars" alt="GitHub stars"></a>
+  </p>
 
-- Web player: pnpm dev
-- Browser extension: pnpm --filter @ciel/extension build
-- Desktop: pnpm --filter @ciel/desktop dist
-- Tests: pnpm test
+  <p>
+    <a href="https://github.com/diimhaze/Ciel-Desktop/releases">Releases</a> ·
+    <a href="https://ciel.party">Website</a> ·
+    <a href="#build-from-source">Build from source</a>
+  </p>
+</div>
 
-The extension connects to localhost:5173 by default. Set CIEL_SITE_ORIGINS to the origins of your hosted player when building the extension. Set VITE_PUBLIC_SITE_URL for shareable invite links and VITE_PARTY_SERVER_URL for a Listen Together server. Set CIEL_UPDATE_REPO in the desktop runtime environment to enable release checks.
+## Explore Ciel
 
-Load the Chromium build from `extension/.output/chrome-mv3` using the browser's Load unpacked option. Firefox can load `extension/.output/firefox-mv3/manifest.json` as a temporary add-on. For a hosted player, set CIEL_SITE_ORIGINS before building the extension and set VITE_EXTENSION_ID_CHROMIUM if the store assigns a different ID.
+- Discover music through Home, Explore, Radio, Search, and Library.
+- Tailor recommendations to one or more countries.
+- Play local music and manage downloads, playlists, albums, and artists.
+- Adjust sound with the equalizer, 8D, reverb, and spatial controls.
+- Listen together, share Ciel links, and connect supported devices.
+- Customize the appearance, sidebar, and player background.
 
-The supplied looping video is in `app/src/assets/ciel-background.mp4`. The welcome screen always uses it. The in-app setting is under Settings → Appearance → Live background. The video respects the operating system's reduced-motion preference.
+## Get Ciel
 
-Discord presence uses application ID 1582195030787887228. Configure the corresponding application assets in Discord for rich artwork.
+Download Ciel Desktop from [GitHub Releases](https://github.com/diimhaze/Ciel-Desktop/releases). Choose the Windows installer, macOS DMG, or Linux AppImage or Debian package for your architecture. Release downloads include SHA-256 checksums.
 
-The project is distributed under GPLv3. Files under app/src/playback/automix retain their applicable AGPL notices. See LICENSE and the notices alongside the source.
-# Feed countries
+Use [Ciel Web](https://web.ciel.party) in your browser. The companion extension supplies browser playback and connected features where required.
 
-In Settings → Content Preference, choose one or more feed countries or use the device's language region automatically. Home and Explore mix the selected regions. Automatic mode uses the device locale and falls back to US when the locale has no region. Some regions may return no content or be unavailable.
+## Build from source
+
+Install Node.js 22 or later and pnpm 12.11.2, then run
+
+```sh
+git clone https://github.com/diimhaze/Ciel-Desktop.git
+cd Ciel-Desktop
+pnpm install --frozen-lockfile
+pnpm dev
+```
+
+To build the desktop installer for your platform
+
+```sh
+pnpm --filter @ciel/desktop dist
+```
+
+To build the Chromium and Firefox extensions and run tests
+
+```sh
+pnpm --filter @ciel/extension build
+pnpm test
+```
+
+For hosted builds, configure the options in `app/.env.example`. Set `CIEL_SITE_ORIGINS` when packaging the extension for a hosted player. Windows exclusive audio requires the native build toolchain described in `desktop/scripts/build-native.mjs`.
+
+## Project links
+
+- [Ciel for Android and Android TV](https://github.com/diimhaze/Ciel) provides the mobile and TV apps.
+- [Ciel Website](https://github.com/diimhaze/Ciel-Website) hosts the website and its Cloudflare Worker.
+- [Ciel Backend](https://github.com/diimhaze/Ciel-Backend) supports Listen Together and connected features.
+
+## License
+
+Ciel uses [GNU GPL version 3](LICENSE). AutoMix components retain their [AGPLv3 license](app/src/playback/automix/LICENSE) and [attribution notices](app/src/playback/automix/NOTICE.md).
