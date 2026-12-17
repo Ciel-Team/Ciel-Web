@@ -1,4 +1,4 @@
-﻿import { ChevronDown, Maximize, Minimize } from 'lucide-react';
+﻿import { ChevronDown, Film, Image as ImageIcon, Maximize, Minimize } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
 import {
@@ -30,6 +30,8 @@ import { useLyrics } from '@/lyrics/useLyrics';
 import { Credits, PageLink, pageLink } from './Lcd';
 import { LyricsPanel, preloadLyricFont } from './LyricsPanel';
 import { CielBackdrop } from './CielBackdrop';
+import { ArtworkBackdrop } from './ArtworkBackdrop';
+import { usePlayerVisual } from './usePlayerVisual';
 import { useCielAppearance } from '@/state/cielAppearance';
 import { albumPageFor } from './nowPlayingLinks';
 import { UpNext } from './UpNext';
@@ -376,7 +378,8 @@ export function FullScreenPlayer() {
   const setFullScreen = useUi((s) => s.setFullScreen);
   const setFullScreenPhase = useUi((s) => s.setFullScreenPhase);
   const finishCloseFullScreen = useUi((s) => s.finishCloseFullScreen);
-  const video = useHasVideo(nowPlaying?.videoId);
+  const videoAvailable = useHasVideo(nowPlaying?.videoId);
+  const { showVideo: video, toggleVideo } = usePlayerVisual(nowPlaying?.videoId, videoAvailable);
   const [idle, setIdle] = useState(false);
   const [volumeOpen, setVolumeOpen] = useState(false);
   const [settled, setSettled] = useState(false);
@@ -822,6 +825,7 @@ export function FullScreenPlayer() {
       >
       <div className="absolute inset-0 -z-1 bg-[#121212]">
         {liveBackground && settled && !theater && <CielBackdrop />}
+        {!theater && <ArtworkBackdrop url={nowPlaying.artworkUrl} animate={liveBackground} />}
       </div>
       {theater && (
         <div className="pointer-events-none absolute inset-0 animate-fade-in bg-black">
@@ -848,6 +852,17 @@ export function FullScreenPlayer() {
       <button ref={close} data-fs-corner className={`${corner} top-4 left-5`} aria-label="Close" onClick={() => setFullScreen(false)}>
         <ChevronDown size={22} />
       </button>
+      {videoAvailable && (
+        <button
+          data-fs-corner
+          className={`${corner} top-4 left-16`}
+          aria-label={video ? 'Show artwork' : 'Show music video'}
+          aria-pressed={video}
+          onClick={toggleVideo}
+        >
+          {video ? <ImageIcon size={18} /> : <Film size={18} />}
+        </button>
+      )}
       {/* The music video's quality, just inside the full-screen button. */}
       {video && (
         <div
