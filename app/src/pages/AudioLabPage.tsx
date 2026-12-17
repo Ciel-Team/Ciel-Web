@@ -1,6 +1,6 @@
 import { AudioLines, AudioWaveform, RotateCcw, SlidersHorizontal, Waves } from 'lucide-react';
 import { PageHeader } from '@/components/PageHeader';
-import { EQOrb } from '@/components/audio/EQOrb';
+import { EQCurve } from '@/components/audio/EQCurve';
 import { SPATIAL_MODES, useAudioLab, type AudioLabSettings } from '@/state/audioLab';
 import { usePlayer } from '@/state/player';
 import { Toggle } from './IntegrationSettings';
@@ -98,9 +98,9 @@ export default function AudioLabPage() {
         </section>
         <h2 className={settingsUi.sectionHeader}>Equalizer</h2>
         <section className={`${settingsUi.group} mb-4`}>
-          <Toggle label="Equalizer" detail="Shape five frequency bands with the interactive orb." icon={<SlidersHorizontal size={18} />}
+          <Toggle label="Equalizer" detail="Shape five frequency bands with the interactive curve." icon={<SlidersHorizontal size={18} />}
             checked={lab.equalizer} disabled={disabled} onChange={(equalizer) => lab.update({ equalizer })} />
-          {lab.equalizer && <EQOrb disabled={disabled} />}
+          {lab.equalizer && <EQCurve disabled={disabled} />}
         </section>
         <button type="button" className={settingsUi.secondaryButton} onClick={lab.reset}>
           <span className="inline-flex items-center gap-2"><RotateCcw size={15} /> Reset audio effects</span>
