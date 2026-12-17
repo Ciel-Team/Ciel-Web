@@ -64,7 +64,14 @@ describe('SettingsPage footer', () => {
     const footer = host.querySelector('footer');
     expect(footer).not.toBeNull();
     expect(footer!.textContent).toContain('Ciel · by haze');
-    expect(footer!.querySelectorAll('a')).toHaveLength(0);
+    expect(footer!.querySelector('a[href="https://github.com/diimhaze/Ciel-Desktop"]')?.textContent).toBe('Ciel');
+    expect(footer!.querySelector('a[href="https://github.com/diimhaze"]')?.textContent).toBe('haze');
+    act(() => {
+      footer!.querySelector<HTMLAnchorElement>('a[href="https://github.com/diimhaze/Ciel-Desktop"]')!.click();
+      footer!.querySelector<HTMLAnchorElement>('a[href="https://github.com/diimhaze"]')!.click();
+    });
+    expect(mockOpenExternal).toHaveBeenNthCalledWith(1, 'https://github.com/diimhaze/Ciel-Desktop');
+    expect(mockOpenExternal).toHaveBeenNthCalledWith(2, 'https://github.com/diimhaze');
 
     const input = host.querySelector('input[aria-label="Search settings"]') as HTMLInputElement;
     act(() => {

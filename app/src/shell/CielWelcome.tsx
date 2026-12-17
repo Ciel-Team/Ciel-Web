@@ -2,6 +2,7 @@ import { ArrowRight, AudioLines, Check, Sparkles } from 'lucide-react';
 import { useCielAppearance } from '@/state/cielAppearance';
 import { CielBackdrop } from './CielBackdrop';
 import { LogoMark } from '@/components/icons/LogoMark';
+import { CielCredit } from '@/components/CielCredit';
 
 export function CielWelcome() {
   const live = useCielAppearance((s) => s.liveBackground);
@@ -29,7 +30,7 @@ export function CielWelcome() {
         </div>
         <button className="ciel-enter" type="button" onClick={complete}>Enter Ciel <ArrowRight size={19} /></button>
       </section>
-      <div className="ciel-welcome-footer">Ciel <span>·</span> by haze</div>
+      <div className="ciel-welcome-footer"><CielCredit /></div>
     </main>
   );
 }

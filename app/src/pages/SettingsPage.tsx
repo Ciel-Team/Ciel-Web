@@ -4,6 +4,7 @@ import { ensureAddonsLoaded, useAddons } from '@/addons/store';
 import { config } from '@/config';
 import { desktop } from '@/desktop';
 import { PageHeader } from '@/components/PageHeader';
+import { CielCredit } from '@/components/CielCredit';
 import { PrefetchLink } from '@/components/PrefetchLink';
 import { useParty } from '@/party/useParty';
 import { useConnect } from '@/connect/session';
@@ -155,7 +156,7 @@ export default function SettingsPage() {
         )}
 
         {!q && (
-          <footer className="mt-6 mb-2 text-center type-caption-1 text-secondary">Ciel · by haze</footer>
+          <footer className="mt-6 mb-2 text-center type-caption-1 text-secondary"><CielCredit /></footer>
         )}
       </div>
     </div>
