@@ -7,8 +7,7 @@ name: Desktop
 # - Pushes to main and pull requests that touch web/: build all three and
 #   keep the installers as workflow artifacts (Actions → the run → Artifacts).
 # - Run workflow (workflow_dispatch): the same, on any branch.
-# - A published GitHub release: the same, versioned from its tag (v1.10 →
-#   1.10.0), and the installers are attached to that release.
+# - A manual dispatch with a release tag attaches builds to that stable release.
 on:
   push:
     branches: [main]
@@ -20,8 +19,11 @@ on:
       - '**'
       - '.github/workflows/desktop.yml'
   workflow_dispatch:
-  release:
-    types: [published]
+    inputs:
+      release_tag:
+        description: Existing stable release tag to attach builds to (leave blank for build only)
+        type: string
+        required: false
 
 concurrency:
   group: desktop-${{ github.workflow }}-${{ github.ref }}
@@ -32,8 +34,6 @@ permissions:
 
 jobs:
   metadata:
-    # Nightly releases are published by nightly.yml and must never enter the stable release path.
-    if: github.event_name != 'release' || !github.event.release.prerelease
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -47,12 +47,15 @@ jobs:
       - id: meta
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.release.tag_name }}
+          TAG: ${{ inputs.release_tag }}
         run: |
-          if [ "$GITHUB_EVENT_NAME" != release ]; then
+          if [ "$GITHUB_EVENT_NAME" != workflow_dispatch ] || [ -z "$TAG" ]; then
             echo 'meta=null' >> "$GITHUB_OUTPUT"
             exit 0
           fi
+          [[ "$TAG" =~ ^v?[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]
+          test "$(gh release view "$TAG" --json isPrerelease,isDraft --jq '(.isPrerelease or .isDraft) | tostring')" = false
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)" = "$GITHUB_SHA"
           meta=$(node scripts/release-metadata.mjs stable "$TAG")
           echo "meta=$meta" >> "$GITHUB_OUTPUT"
           gh release view "$TAG" --json body --jq .body > "$RUNNER_TEMP/notes.txt"
@@ -104,10 +107,10 @@ jobs:
       # is optional and is reported by the desktop build when unconfigured.
 
       - name: Version from the release tag
-        if: github.event_name == 'release'
+        if: github.event_name == 'workflow_dispatch' && inputs.release_tag != ''
         working-directory: desktop
         env:
-          TAG: ${{ github.event.release.tag_name }}
+          TAG: ${{ inputs.release_tag }}
         run: |
           version="${TAG#v}"
           case "$version" in
@@ -151,17 +154,17 @@ jobs:
           if-no-files-found: error
 
       - name: Attach to the release
-        if: github.event_name == 'release'
+        if: github.event_name == 'workflow_dispatch' && inputs.release_tag != ''
         working-directory: desktop/release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.release.tag_name }}
+          TAG: ${{ inputs.release_tag }}
         run: |
           shopt -s nullglob
           gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber *.exe *.dmg *.AppImage *.deb
 
   web-release:
-    if: github.event_name == 'release' && !github.event.release.prerelease
+    if: github.event_name == 'workflow_dispatch' && inputs.release_tag != ''
     needs: metadata
     runs-on: ubuntu-latest
     permissions:
@@ -180,7 +183,7 @@ jobs:
       - name: Build web and extensions
         env:
           VITE_PARTY_SERVER_URL: ${{ secrets.VITE_PARTY_SERVER_URL || vars.VITE_PARTY_SERVER_URL || 'https://listen.ciel.party' }}
-          TAG: ${{ github.event.release.tag_name }}
+          TAG: ${{ inputs.release_tag }}
         run: |
           pnpm build:site
           cd app/dist
@@ -188,5 +191,5 @@ jobs:
       - name: Attach web build
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.release.tag_name }}
+          TAG: ${{ inputs.release_tag }}
         run: gh release upload "$TAG" Ciel-Web-*.zip --repo "$GITHUB_REPOSITORY" --clobber

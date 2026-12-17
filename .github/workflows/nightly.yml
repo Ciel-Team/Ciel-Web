@@ -1,8 +1,6 @@
 name: Nightly desktop
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 concurrency:
