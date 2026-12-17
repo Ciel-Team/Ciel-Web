@@ -9,6 +9,7 @@
 // DRM content), and the non-null assertions strict TypeScript needs.
 
 import shaka from 'shaka-player/dist/shaka-player.compiled';
+import { createRequestRouter } from './requestRouter';
 
 import { FormatKeyUtils, type CacheManager, type RequestMetadataManager, isGoogleVideoURL } from 'googlevideo/utils';
 
@@ -38,11 +39,20 @@ interface ShakaResponseArgs {
   arrayBuffer?: Uint8Array | ArrayBuffer;
 }
 
+type SchemeArgs = Parameters<shaka.extern.SchemePlugin>;
+type SchemeResult = ReturnType<shaka.extern.SchemePlugin>;
+const transport = createRequestRouter<shaka.extern.Request, SchemeArgs, SchemeResult>(
+  (...args) => shaka.net.HttpFetchPlugin.parse(...args),
+  (_uri, request) => request,
+);
+
 export class ShakaPlayerAdapter implements SabrPlayerAdapter {
   protected player: shaka.Player | null = null;
   private requestMetadataManager?: RequestMetadataManager;
   private cacheManager?: CacheManager;
   private readonly abortControllers = new Set<AbortController>();
+  private readonly transportPlugin: shaka.extern.SchemePlugin = (...args) =>
+    this.player ? this.parseRequest(...args) : shaka.net.HttpFetchPlugin.parse(...args);
 
   private requestFilter?: (type: shaka.net.NetworkingEngine.RequestType, request: shaka.extern.Request, context?: shaka.extern.RequestContext) => Promise<void>;
   private responseFilter?: (type: shaka.net.NetworkingEngine.RequestType, response: shaka.extern.Response, context?: shaka.extern.RequestContext) => Promise<void>;
@@ -64,8 +74,8 @@ export class ShakaPlayerAdapter implements SabrPlayerAdapter {
 
     schemes.forEach((scheme) => {
       networkingEngine.registerScheme(
-        scheme, this.parseRequest.bind(this),
-        networkingEngine.PluginPriority.PREFERRED
+        scheme, transport.route,
+        networkingEngine.PluginPriority.PREFERRED, true
       );
     });
   }
@@ -409,6 +419,9 @@ export class ShakaPlayerAdapter implements SabrPlayerAdapter {
       return;
 
     this.requestFilter = async (type, request, context) => {
+      // Shaka passes this same request object to the scheme plugin after filters.
+      // Route it to this deck even if another deck starts or stops meanwhile.
+      transport.bind(request, this.transportPlugin);
       if (type !== shaka.net.NetworkingEngine.RequestType.SEGMENT || !isGoogleVideoURL(request.uris[0]!)) return;
 
       const modifiedRequest = await interceptor({
@@ -495,9 +508,6 @@ export class ShakaPlayerAdapter implements SabrPlayerAdapter {
         networkingEngine.unregisterRequestFilter(this.requestFilter);
         networkingEngine.unregisterResponseFilter(this.responseFilter);
       }
-
-      shaka.net.NetworkingEngine.unregisterScheme('http');
-      shaka.net.NetworkingEngine.unregisterScheme('https');
 
       this.requestFilter = undefined;
       this.responseFilter = undefined;

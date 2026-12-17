@@ -6,6 +6,7 @@ import { Constants, Utils, YT, type Innertube } from 'youtubei.js/web';
 import { timed, trackLog } from '../trackLog';
 import { resolveLocalDownload, type ResolvedLocalDownload } from '../downloadedStore';
 import { botguard } from './botguard';
+import { streamRetryParameters } from './streamRetries';
 import { config } from '@/config';
 import { desktop, type ExclusiveAudioState } from '@/desktop';
 import { ytAuthSnapshot } from '@/extension/useYtAuth';
@@ -380,11 +381,14 @@ export class YouTubeEngine {
         rebufferingGoal: 0.5,
         stallSkip: 0,
         bufferBehind: 30,
-        retryParameters: { maxAttempts: 1, baseDelay: 1000, backoffFactor: 1, fuzzFactor: 0.5, timeout: 30_000 },
+        retryParameters: streamRetryParameters(false),
         // A refusal is handled by moving to the next client (onShakaError);
         // retrying it would only collect more 403s.
         failureCallback: (error: shaka.util.Error) => {
-          if (!isRefusal(error)) player.retryStreaming(RETRY_STREAMING_SECONDS);
+          if (!isRefusal(error)) {
+            trackLog.d(`stream retry after Shaka error ${error.code}`, this.current?.videoId ?? null);
+            player.retryStreaming(this.adapter ? RETRY_STREAMING_SECONDS : .25);
+          }
         },
       },
     });
@@ -951,10 +955,11 @@ export class YouTubeEngine {
     await player.unload();
     this.adapter?.dispose();
     this.adapter = null;
+    player.configure({ streaming: { retryParameters: streamRetryParameters(false) } });
     this.current = null;
     this.direct = null;
-    // The SABR adapter's dispose() unregisters Shaka's http(s) schemes; the addon's go through ours too.
-    for (const scheme of ['http', 'https', MEDIA_SCHEME]) {
+    // Addon URLs use the desktop media proxy.
+    for (const scheme of [MEDIA_SCHEME]) {
       shaka.net.NetworkingEngine.registerScheme(scheme, shaka.net.HttpFetchPlugin.parse, shaka.net.NetworkingEngine.PluginPriority.FALLBACK);
     }
     this.proxyMedia = true;
@@ -1192,6 +1197,7 @@ export class YouTubeEngine {
     const manifest = direct ? await this.directManifest(resolved) : await this.sabrManifest(player, resolved);
     this.checkCurrent(generation);
     const mode = direct ? 'direct' : 'SABR';
+    player.configure({ streaming: { retryParameters: streamRetryParameters(!direct) } });
 
     await timed(`${client} ${mode} load`, videoId, () =>
       player.load(`data:application/dash+xml;base64,${btoa(manifest)}`, startSec, 'application/dash+xml'),
@@ -1238,15 +1244,6 @@ export class YouTubeEngine {
    * script while rendering the manifest.
    */
   private async directManifest({ videoId, client, info }: ResolvedPlayer): Promise<string> {
-    // The SABR adapter's dispose() unregisters Shaka's http(s) schemes
-    // outright; put Shaka's own fetch plugin back before a plain load.
-    for (const scheme of ['http', 'https']) {
-      shaka.net.NetworkingEngine.registerScheme(
-        scheme,
-        shaka.net.HttpFetchPlugin.parse,
-        shaka.net.NetworkingEngine.PluginPriority.FALLBACK,
-      );
-    }
     // BotGuard clients attach the streaming token to every media URL, as
     // InnerTubeX does on Android (`pot`, bound to the videoId).
     const pot = usesWebPo(client) ? await botguard.mint(videoId) : undefined;
@@ -1597,15 +1594,8 @@ export class YouTubeEngine {
     this.audio.muted = false;
     await this.player?.unload();
     this.clearLocalAudio();
-    const hadAdapter = this.adapter !== null;
     this.adapter?.dispose();
     this.adapter = null;
-    if (hadAdapter) {
-      // SabrStreamingAdapter.dispose() unregisters Shaka's global http/https schemes; restore them so another deck never loses network transport.
-      for (const scheme of ['http', 'https', MEDIA_SCHEME]) {
-        shaka.net.NetworkingEngine.registerScheme(scheme, shaka.net.HttpFetchPlugin.parse, shaka.net.NetworkingEngine.PluginPriority.FALLBACK);
-      }
-    }
     collectGarbage();
   }
 }

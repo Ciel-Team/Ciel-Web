@@ -8,6 +8,7 @@ The first public Ciel Desktop release.
 - Radio stations based on your selected countries.
 - Library views for playlists, albums, artists, downloads and local music.
 - Audio controls with equalizer presets, 8D, reverb, spatial effects and Windows exclusive output where supported.
+- A draggable equalizer curve and improved streaming recovery across playback decks.
 - A collapsible sidebar, customizable accents and the supplied motion background with a toggle.
 - Ciel links, desktop integration and update checks against this repository.
 
