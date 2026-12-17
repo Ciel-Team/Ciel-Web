@@ -88,12 +88,12 @@ export default function YearByYearPage() {
     <PageHeader title="Year by Year" back fallback="/studio" />
     <main className="mx-(--body-gutter) flex max-w-3xl flex-col gap-4 py-5">
       {!session ? <>
-        <p className="type-body text-secondary">Choose one song for each year and build a playlist in chronological order.</p>
+        <p className="type-body text-secondary">Pick your favourite song from every year. Each winner goes straight into the challenge’s playlist, in year order.</p>
         <section className="grid gap-3 rounded-2xl bg-surface-raised p-4">
-          <label>Start year <input className={field} type="number" min={1950} max={end} value={start} onChange={(e) => setStart(Number(e.target.value))} /></label>
-          <label>End year <input className={field} type="number" min={start} max={yearNow} value={end} onChange={(e) => setEnd(Number(e.target.value))} /></label>
-          <label>Choices per year <input className={field} type="number" min={3} max={20} value={perYear} onChange={(e) => setPerYear(Number(e.target.value))} /></label>
-          <label>Genre (optional) <input className={field} maxLength={40} value={genre} onChange={(e) => setGenre(e.target.value)} /></label>
+          <label>Starting year: {start} <input className={field} type="number" min={1950} max={end} value={start} onChange={(e) => setStart(Number(e.target.value))} /></label>
+          <label>Ending year: {end} <input className={field} type="number" min={start} max={yearNow} value={end} onChange={(e) => setEnd(Number(e.target.value))} /></label>
+          <label>Songs per year: {perYear} <input className={field} type="number" min={3} max={20} value={perYear} onChange={(e) => setPerYear(Number(e.target.value))} /></label>
+          <label>Genre, language or artist (optional) <input className={field} maxLength={40} value={genre} onChange={(e) => setGenre(e.target.value)} /></label>
           <button className={button} disabled={!Number.isInteger(start) || !Number.isInteger(end) || start < 1950 || end > yearNow || start > end || perYear < 3 || perYear > 20} onClick={create}>Start challenge</button>
         </section>
         {sessions.map((s) => <button className={button} key={s.id} onClick={() => { setOpen(s.id); setYear(nextYear(s)); setStatus(''); }}>{s.title} · {Object.keys(s.winners).length}/{s.end - s.start + 1}</button>)}
@@ -104,9 +104,9 @@ export default function YearByYearPage() {
           <PrefetchLink className={button} to={'/playlist/' + encodeURIComponent('local:offline:' + session.id)}>Open playlist</PrefetchLink>
         </div>
         <h2 className="type-title-2-emphasized">{session.title}</h2>
-        <p className="type-body text-secondary">{Object.keys(session.winners).length} of {session.end - session.start + 1} years selected</p>
+        <p className="type-body text-secondary">{Object.keys(session.winners).length} of {session.end - session.start + 1} years</p>
         {year !== null && <section className="grid gap-2">
-          <h3 className="type-body-emphasized">Pick a song for {year}</h3>
+          <h3 className="type-body-emphasized">Choose your song of {year}</h3>
           {!ready && <p>Connect YouTube Music to load candidates.</p>}
           {candidates.map((t) => <div key={t.videoId} className="flex flex-wrap items-center gap-2 rounded-xl bg-quinary p-3">
             <span className="mr-auto">{t.title} · {t.artists.map((a) => a.name).join(', ')}</span>
@@ -115,9 +115,9 @@ export default function YearByYearPage() {
           </div>)}
           {!candidates.length && <button className={button} onClick={() => setRetry((n) => n + 1)}>Retry</button>}
         </section>}
-        {nextYear(session) === null && <button className={button} disabled={!signedIn || syncing || !!session.remoteId} onClick={() => void sync()}>{session.remoteId ? 'Synced to YouTube Music' : 'Save private YouTube Music playlist'}</button>}
+        {nextYear(session) === null && <button className={button} disabled={!signedIn || syncing || !!session.remoteId} onClick={() => void sync()}>{session.remoteId ? 'Saved to YouTube Music' : 'Save to YouTube Music'}</button>}
         {Array.from({ length: session.end - session.start + 1 }, (_, i) => session.start + i).map((y) =>
-          <button key={y} className={button} disabled={!session.winners[y] && y !== nextYear(session)} onClick={() => { setYear(y); setStatus(''); }}>{y} · {session.winners[y]?.title ?? 'Not selected'}</button>)}
+          <button key={y} className={button} disabled={!session.winners[y] && y !== nextYear(session)} onClick={() => { setYear(y); setStatus(''); }}>{y} · {session.winners[y]?.title ?? 'Not selected yet'}</button>)}
         <button className={button} onClick={remove}>Delete challenge</button>
       </>}
       {status && <p role="status" className="type-body text-secondary">{status}</p>}

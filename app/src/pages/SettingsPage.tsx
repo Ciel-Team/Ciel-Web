@@ -41,7 +41,7 @@ function AddonsLinkRow() {
   useEffect(() => void ensureAddonsLoaded(), []);
   const on = sources.filter((s) => s.enabled).length;
   const value = !loaded ? null : sources.length === 0 ? 'None' : on === 1 ? '1 on' : `${on} on`;
-  return <LinkRow to="/settings/addons" icon={<Puzzle size={20} />} title="Addons" value={value} />;
+  return <LinkRow to="/settings/addons" icon={<Puzzle size={20} />} title="Sources" value={value} />;
 }
 
 const DESKTOP_DETAIL = desktop?.platform === 'darwin' ? 'Menu bar' : 'System tray';

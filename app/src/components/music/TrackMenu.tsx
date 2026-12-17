@@ -539,8 +539,8 @@ function TrackMenuItems({
       </MenuItem>
       {/^[A-Za-z0-9_-]{11}$/.test(track.videoId) && <MenuItem icon={<UpgradeIcon size={17} />} onSelect={() => {
         useAiMusic.getState().toggleReport(track.videoId); onClose();
-        toast(reported ? 'AI report removed' : 'Reported as AI music');
-      }}>{reported ? 'Undo AI report' : 'Report as AI music'}</MenuItem>}
+        toast(reported ? 'AI report removed' : 'Reported as AI');
+      }}>{reported ? 'Not AI after all' : 'Report as AI'}</MenuItem>}
 
       {nowPlaying && (
         <>

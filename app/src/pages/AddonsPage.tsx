@@ -47,7 +47,7 @@ export default function AddonsPage() {
   if (!config.desktop) {
     return (
       <div className={settingsUi.centered}>
-        <PageHeader title="Addons" back fallback="/settings" />
+        <PageHeader title="Sources" back fallback="/settings" />
         <p className={`${settingsUi.footer} mt-5`}>Addons work in Ciel for desktop and Android.</p>
       </div>
     );
@@ -55,7 +55,7 @@ export default function AddonsPage() {
 
   return (
     <div className={settingsUi.centered}>
-      <PageHeader title="Addons" back fallback="/settings" />
+      <PageHeader title="Sources" back fallback="/settings" />
       <div className={settingsUi.body}>
         <section className={settingsUi.group}>
           <Toggle
@@ -93,7 +93,7 @@ export default function AddonsPage() {
           Original in the song’s menu do it by hand.
         </p>
 
-        <h2 className={settingsUi.sectionHeader}>Your addons</h2>
+        <h2 className={settingsUi.sectionHeader}>Your sources</h2>
         <section className={settingsUi.group}>
           {loaded && sources.map((source, i) => <AddonRow key={source.id} source={source} first={i === 0} last={i === sources.length - 1} />)}
           <AddAddon />

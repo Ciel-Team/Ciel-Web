@@ -160,8 +160,8 @@ export default function OnboardingPage() {
   };
 
   const titles: Record<Step, string> = {
-    name: 'Welcome to Ciel', connect: 'Connect YouTube Music', downloads: 'Downloads',
-    playback: 'Playback', appLock: 'App lock', content: 'What you see', appearance: 'Appearance', import: 'Bring your settings',
+    name: 'All the music you love, on Ciel', connect: 'Link your YouTube account', downloads: 'Downloads',
+    playback: 'Playback', appLock: 'App lock', content: 'What you see', appearance: 'Appearance', import: 'Coming from another device?',
   };
   const card = 'overflow-hidden rounded-2xl border border-white/15 bg-black/35 backdrop-blur-xl';
   return (
@@ -185,12 +185,12 @@ export default function OnboardingPage() {
           <h1 className="mb-4 text-4xl font-bold tracking-tight">{titles[step]}</h1>
           {step === 'name' && (
             <form id="onboarding-name" onSubmit={(e) => { e.preventDefault(); void saveName(); }} className="space-y-4">
-              <p className="text-white/70">Choose the name and photo you’d like to use in Ciel.</p>
+              <p className="text-white/70">What's your name?</p>
               <button type="button" onClick={() => photoInput.current?.click()} className="flex items-center gap-3 text-sm">
                 <span className="relative grid size-20 place-items-center overflow-hidden rounded-full bg-white/15">
                   {avatar ? <img src={avatar} alt="" className="h-full w-full object-cover" referrerPolicy="no-referrer" /> : <UserRound size={32} />}
                 </span>
-                <Camera size={17} /> {avatar ? 'Change photo' : 'Add photo (optional)'}
+                <Camera size={17} /> {avatar ? 'Change photo' : 'Add a photo'}
               </button>
               <input ref={photoInput} type="file" accept="image/*" hidden onChange={(e) => {
                 const file = e.target.files?.[0]; e.target.value = '';
@@ -200,21 +200,21 @@ export default function OnboardingPage() {
               {avatar && <button type="button" className="text-sm text-white/70 underline" onClick={() => { setAvatar(null); setPhotoChanged(true); }}>Remove photo</button>}
               <label className="block space-y-2">
                 <span className="text-sm font-semibold">Your name</span>
-                <input className={field} value={name} maxLength={NAME_LIMIT} placeholder="Enter your name" autoComplete="nickname"
+                <input className={field} value={name} maxLength={NAME_LIMIT} placeholder="Your name" autoComplete="nickname"
                   onChange={(e) => setName(e.target.value.slice(0, NAME_LIMIT))} required />
               </label>
               {!account.session && <div className="space-y-2">
-                <p className="text-sm text-white/65">Have a Ciel account? Sign in to use its profile.</p>
+                <p className="text-sm text-white/65">Your name and photo go with your Ciel account, on every device you sign in to.</p>
                 {account.providers?.map((provider) => <button key={provider} type="button" disabled={account.busy}
                   className="mr-2 text-sm font-semibold underline" onClick={() => void account.signIn(provider)}>
-                  Continue with {provider === 'google' ? 'Google' : 'Discord'}
+                  Sign in with {provider === 'google' ? 'Google' : 'Discord'}
                 </button>)}
               </div>}
               {account.error && <p role="alert" className="text-sm text-red-300">{account.error}</p>}
             </form>
           )}
           {step === 'connect' && <div className="space-y-4 text-white/75">
-            <p>Connect your YouTube Music account for your library and recommendations. You can skip this step.</p>
+            <p>Bring over your library, playlists and mixes, and listen along with friends.</p>
             {yt.state === 'checking' ? <p>Checking your connection…</p> : yt.state === 'unavailable' ? (
               <p>Install the Ciel extension to connect YouTube Music in your browser.</p>
             ) : yt.auth.browserSignedIn && !yt.auth.connected ? (
@@ -265,7 +265,7 @@ export default function OnboardingPage() {
           {step === 'import' && <div className="space-y-4">
             <p className="text-white/75">Import a Ciel backup to bring supported settings over from another device.</p>
             <button type="button" className={secondary} disabled={busy} onClick={() => desktop?.replay ? void importDesktop() : backupInput.current?.click()}>
-              {busy ? 'Importing…' : 'Import backup'}
+              {busy ? 'Importing…' : 'Import settings'}
             </button>
             <input ref={backupInput} type="file" accept=".json,.gz,.ciel,.daze,application/json,application/gzip" hidden onChange={(e) => {
               const file = e.target.files?.[0]; e.target.value = ''; if (file) void readBackup(file);
@@ -274,13 +274,13 @@ export default function OnboardingPage() {
           {message && <p role="status" className="mt-4 text-sm text-white/85">{message}</p>}
         </div>
         <footer className="space-y-3 pt-4">
-          {step !== 'name' && step !== 'connect' && step !== 'import' && <p className="text-sm text-white/60">You can change these settings later.</p>}
+          {step !== 'name' && step !== 'connect' && step !== 'import' && <p className="text-sm text-white/60">Change these any time in Settings.</p>}
           {step === 'name' ? (
             <button type="submit" form="onboarding-name" disabled={!name.trim() || busy} className={`w-full ${primary}`}>{busy ? 'Saving…' : 'Next'}</button>
           ) : step === 'connect' ? (
-            <button type="button" className={`w-full ${secondary}`} onClick={() => go('downloads')}>Skip for now</button>
+            <button type="button" className={`w-full ${secondary}`} onClick={() => go('downloads')}>Not now</button>
           ) : step === 'import' ? (
-            <button type="button" className={`w-full ${primary}`} onClick={finish}><Check size={17} className="mr-2 inline" />Start using Ciel</button>
+            <button type="button" className={`w-full ${primary}`} onClick={finish}><Check size={17} className="mr-2 inline" />Start listening</button>
           ) : <button type="button" className={`w-full ${primary}`} onClick={next}>Next</button>}
         </footer>
       </main>
