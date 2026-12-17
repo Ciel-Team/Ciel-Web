@@ -319,7 +319,7 @@ export class YouTubeEngine {
       // (SourceResolver). A track put back on YouTube's own copy isn't.
       const lookup = meta && config.desktop && !youtubeOnly && !isVideo && !isPinned(videoId) ? this.lookUp(meta) : null;
       const builtin = useBuiltinSources.getState();
-      const direct = (useAddons.getState().directSourceStream || builtin.jiosaavn || builtin.netease || !builtin.youtube) && !inParty;
+      const direct = (useAddons.getState().directSourceStream || builtin.jiosaavn || !builtin.youtube) && !inParty;
       let addonFailed = false;
       if (lookup && meta && direct) {
         // Direct Source Stream: the addons are waited for, and YouTube is the fallback.

@@ -63,20 +63,8 @@ export interface ThumbarState {
 interface DesktopApi {
   platform: string;
   jiosaavn?: {
-    search(query: string): Promise<import('@/netease/types').NeteaseSong[]>;
+    search(query: string): Promise<import('@/jiosaavn/types').SaavnSong[]>;
     stream(id: string): Promise<{ url: string; kbps: number | null } | null>;
-  };
-  netease?: {
-    account(): Promise<{ signedIn: boolean; available: boolean; profile: { nickname: string; vip: boolean } | null }>;
-    start(): Promise<string>;
-    poll(): Promise<'waiting' | 'scanned' | 'expired' | 'signed-in'>;
-    cancel(): Promise<void>;
-    signOut(): Promise<void>;
-    daily(): Promise<import('@/netease/types').NeteaseSong[]>;
-    upload(): Promise<boolean>;
-    scrobble(id: string, seconds: number): Promise<void>;
-    search(query: string): Promise<import('@/netease/types').NeteaseSong[]>;
-    stream(id: string): Promise<import('@/netease/types').NeteaseStream | null>;
   };
   settings: {
     get(): Promise<DesktopSettings>;

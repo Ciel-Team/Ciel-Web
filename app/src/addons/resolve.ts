@@ -53,10 +53,6 @@ export function parseTrackKey(key: string): { configId: string; trackId: string 
 
 export const isAddonKey = (key: string) => key.startsWith(PREFIX);
 
-/** Reserved key for the built-in, anonymous NetEase search provider. */
-export const neteaseKey = (id: string) => trackKey('@netease', id);
-export const isNeteaseKey = (key: string) => parseTrackKey(key)?.configId === '@netease';
-
 /** Rows recently handed over, by key: their runtime and their own `streamURL`, needed after the fact. */
 const rows = new Map<string, AddonTrack>();
 function remember(configId: string, row: AddonTrack) {
@@ -262,16 +258,6 @@ export async function streamForKey(key: string, opts: { fresh?: boolean } = {}):
     return { url: 'ciel-local://audio/' + local[1], transport: null,
       format: { codec: local[2]!.toLowerCase(), kbps: null, sampleRateHz: null, bitDepth: null },
       durationSec: null, configId: '@local', sourceName: 'Local audio', trackId: parsed.trackId, belowRequest: false };
-  }
-  if (parsed?.configId === '@netease') {
-    if (!desktop?.netease || !/^[1-9]\d{0,15}$/.test(parsed.trackId)) return null;
-    const stream = await desktop.netease.stream(parsed.trackId);
-    if (!stream) return null;
-    return {
-      url: stream.url, transport: null,
-      format: { codec: stream.codec, kbps: stream.kbps, sampleRateHz: null, bitDepth: null },
-      durationSec: null, configId: '@netease', sourceName: 'NetEase', trackId: parsed.trackId, belowRequest: false,
-    };
   }
   await ensureAddonsLoaded();
   const source = parsed && addonById(parsed.configId);

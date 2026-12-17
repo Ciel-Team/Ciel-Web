@@ -92,8 +92,6 @@ export default function AddonsPage() {
             checked={builtin.youtube} onChange={(v) => builtin.set('youtube', v)} />
           <Toggle label="JioSaavn" detail="Find matching recordings in JioSaavn. Availability depends on the catalogue and region."
             checked={builtin.jiosaavn} onChange={(v) => builtin.set('jiosaavn', v)} />
-          <Toggle label="NetEase Cloud Music" detail="Find matching recordings in NetEase. Your account and regional availability may affect playback."
-            checked={builtin.netease} onChange={(v) => builtin.set('netease', v)} />
         </section></>}
         <h2 className={settingsUi.sectionHeader}>Addons</h2>
         <section className={settingsUi.group}>

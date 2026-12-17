@@ -11,6 +11,7 @@ import { LinkRelay } from './relay';
 import { LocalFileReceiver, safeFileName } from './files';
 import { listAudio, registerAudio } from './localAudio';
 import { SocketLinks } from './socket';
+import { lanAddresses } from './addresses';
 
 interface Device { id: string; name: string; kind: string; key: string; host: string | null; port: number; at: number }
 interface Stored { id: string; devices: Device[]; sharing: boolean; fileSharing?: boolean; relay?: boolean; relaySecret?: string }
@@ -25,9 +26,6 @@ export function privateAddress(host: string): boolean {
   if (!isIPv4(host)) return false;
   const [a, b] = host.split('.').map(Number);
   return a === 10 || a === 192 && b === 168 || a === 172 && b! >= 16 && b! <= 31 || a === 127;
-}
-function localHost(): string | null {
-  return Object.values(networkInterfaces()).flat().find((i) => i && !i.internal && i.family === 'IPv4' && privateAddress(i.address))?.address ?? null;
 }
 function validPort(port: unknown): port is number { return typeof port === 'number' && Number.isInteger(port) && port > 0 && port <= 65535; }
 function localPeer(req: IncomingMessage): boolean {
@@ -75,7 +73,7 @@ export class LinkManager {
   private stored: Stored = { id: randomUUID(), devices: [], sharing: false };
   private readonly sockets = new SocketLinks(() => this.stored.id, () => this.stored.devices, privateAddress,
     (method, path, auth, body) => this.routeRemote(method, path, auth, body));
-  private pairing: { code: string; port: number; host: string | null } | null = null;
+  private pairing: { code: string; port: number; host: string | null; hosts: string[] } | null = null;
   private pairServer: Server | null = null;
   private remoteServer: Server | null = null;
   private remotePort = REMOTE_PORT;
@@ -185,7 +183,8 @@ export class LinkManager {
     const server = createServer((req, res) => void this.servePair(req, res));
     const port = await listen(server, PAIR_PORT);
     this.pairServer = server;
-    this.pairing = { code: String(randomInt(100000, 1000000)), port, host: localHost() };
+    const hosts = lanAddresses(networkInterfaces(), privateAddress);
+    this.pairing = { code: String(randomInt(100000, 1000000)), port, host: hosts[0] ?? null, hosts };
     this.wrong = 0;
     this.discovery();
     try {

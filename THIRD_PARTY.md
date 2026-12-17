@@ -35,7 +35,3 @@ This inventory covers the canonical application and outside material integrated 
 - `ciel-clean.zip` is an additional comparison snapshot and has not been integrated.
 
 The full GPL-3.0 text is retained at repository-root `LICENSE`. The seven original ZIPs and their notices are preserved outside the repository alongside the extracted donor trees. The ZIP snapshots do not provide immutable upstream revisions. Components with missing upstream URLs, exact authorship or asset-specific terms are identified above and should be reviewed before external redistribution. This inventory does not grant rights beyond the applicable licenses and user permissions.
-
-### NetEase desktop client
-
-The anonymous desktop client in `desktop/src/netease.ts` follows the NetEase request protocol described by [NeteaseCloudMusicApiEnhanced](https://github.com/NeteaseCloudMusicApiEnhanced/api-enhanced). Its MIT notice is included in `app/public/licenses/NeteaseCloudMusicApiEnhanced-MIT.txt` and shipped with the renderer.

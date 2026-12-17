@@ -24,7 +24,7 @@ interface LinkApi {
 }
 export interface LinkSnapshot {
   id: string; name: string; sharing: boolean; fileSharing: boolean; audio: { id: string; name: string }[]; relay: boolean;
-  pairing: { code: string; host: string | null; port: number } | null;
+  pairing: { code: string; host: string | null; port: number; hosts: string[] } | null;
   devices: { id: string; name: string; kind: string; host: string | null; port: number; at: number; connected?: boolean }[];
   nearby: { id: string; name: string; kind: string; host: string; port: number }[];
 }

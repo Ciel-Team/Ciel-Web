@@ -27,9 +27,7 @@ import { disposeExclusiveSync, getExclusiveCapabilities, getExclusivePlaybackSta
 import { accountForget, accountSession, accountSignIn, accountSignOut, accountUpdateUser } from './cielAccount';
 import { serveLink } from './link/ipc';
 import { deepLinkArgument, deepLinkRoute } from './deepLink';
-import { searchNetease } from './netease';
 import { searchSaavn, streamSaavn } from './jiosaavn';
-import { NeteaseAccount } from './neteaseAccount';
 import { browserWindows, closeBrowserWindow, openBrowserWindow, openExternally, opensInApp } from './windows';
 
 
@@ -356,24 +354,6 @@ function showMainWindow(): void {
 async function serveDesktopSettings(): Promise<void> {
   serveUpdates(() => mainWindow, fromPage);
   serveLink(() => mainWindow, fromPage);
-  const neteaseAccount = new NeteaseAccount();
-  ipcMain.handle('ciel-netease:account', (event) => fromPage(event) ? neteaseAccount.status() : null);
-  ipcMain.handle('ciel-netease:start', (event) => fromPage(event) ? neteaseAccount.start() : null);
-  ipcMain.handle('ciel-netease:poll', (event) => fromPage(event) ? neteaseAccount.poll() : null);
-  ipcMain.handle('ciel-netease:cancel', (event) => { if (fromPage(event)) neteaseAccount.cancel(); });
-  ipcMain.handle('ciel-netease:signout', (event) => fromPage(event) ? neteaseAccount.signOut() : null);
-  ipcMain.handle('ciel-netease:upload', async (event) => {
-    if (!fromPage(event) || !neteaseAccount.status().signedIn) return false;
-    const chosen = await dialog.showOpenDialog({ properties: ['openFile'],
-      filters: [{ name: 'Audio', extensions: ['mp3', 'flac', 'm4a', 'aac', 'wav', 'ogg', 'alac'] }] });
-    if (chosen.canceled || !chosen.filePaths[0]) return false;
-    await neteaseAccount.upload(chosen.filePaths[0]);
-    return true;
-  });
-  ipcMain.handle('ciel-netease:daily', (event) => fromPage(event) ? neteaseAccount.daily() : []);
-  ipcMain.handle('ciel-netease:scrobble', (event, id: unknown, seconds: unknown) => fromPage(event) ? neteaseAccount.scrobble(id, seconds) : null);
-  ipcMain.handle('ciel-netease:search', (event, query: unknown) => fromPage(event) ? searchNetease(query) : []);
-  ipcMain.handle('ciel-netease:stream', (event, id: unknown) => fromPage(event) ? neteaseAccount.stream(id) : null);
   ipcMain.handle('ciel-jiosaavn:search', (event, query: unknown) => fromPage(event) ? searchSaavn(query) : []);
   ipcMain.handle('ciel-jiosaavn:stream', (event, id: unknown) => fromPage(event) ? streamSaavn(id) : null);
   onExclusiveState((state) => {

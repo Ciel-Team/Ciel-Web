@@ -1,5 +1,5 @@
 import { useEffect, useState, type ComponentType, type ReactNode } from 'react';
-import { ChevronRight, Download, LockKeyhole, Monitor, Palette, PlayCircle, Puzzle, Search, Sparkles, User, Users, Video, X } from 'lucide-react';
+import { ChevronRight, Download, Link2, LockKeyhole, Monitor, Palette, PlayCircle, Puzzle, Search, Sparkles, User, Users, Video, X } from 'lucide-react';
 import { ensureAddonsLoaded, useAddons } from '@/addons/store';
 import { config } from '@/config';
 import { desktop } from '@/desktop';
@@ -55,9 +55,10 @@ export default function SettingsPage() {
   const accountMatch = match('Accounts') || match('Accounts and services');
   const addonsMatch = match('Addons') || match('Sources');
   const desktopMatch = config.desktop && (match('Desktop') || match('Tray') || match('Menu Bar'));
+  const connectMatch = config.desktop && (match('Ciel Connect') || match('Devices') || match('Pairing'));
   const intelligenceMatch = match('Ciel Intelligence') || match('Playlist Studio') || match('Year by Year');
   const generalMatch =
-    addonsMatch || desktopMatch || ['Downloads', 'Playback', 'App lock', 'What you see', 'Appearance'].some((title) => match(title));
+    addonsMatch || desktopMatch || connectMatch || ['Downloads', 'Playback', 'App lock', 'What you see', 'Appearance'].some((title) => match(title));
 
   return (
     <div className={settingsUi.centered}>
@@ -135,6 +136,9 @@ export default function SettingsPage() {
             )}
             {desktopMatch && (
               <LinkRow to="/settings/desktop" icon={<Monitor size={20} />} title="Desktop" value={DESKTOP_DETAIL} />
+            )}
+            {connectMatch && (
+              <LinkRow to="/settings/connect" icon={<Link2 size={20} />} title="Ciel Connect" value="Pair and control devices" />
             )}
           </Card>
         )}

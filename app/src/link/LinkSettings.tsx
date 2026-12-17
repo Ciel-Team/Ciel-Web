@@ -6,11 +6,13 @@ import { exportLibrary, linkApi, mergeLibrary, wireSong, type LinkSnapshot } fro
 import { useGuestLibrary } from '@/data/music/guestLibrary';
 import { setSyncDownloads, syncDownloadsEnabled } from '@/playback/downloadIndex';
 import { Select } from '@/components/Select';
-import { playRemoteSong } from './handoff';
+import { playRemoteSong, sendCurrentPlayback } from './handoff';
 import { usePlayer } from '@/state/player';
 import type { Track } from '@/data/music/types';
+import { pairingUrl, parsePairingInvite } from './pairing';
+import { PairingCode } from './PairingCode';
 
-type RemoteState = { playing?: boolean; song?: { title?: string; artists?: { name?: string }[] }; position?: number;
+type RemoteState = { playing?: boolean; song?: { id?: string; videoId?: string; title?: string; artists?: { name?: string }[] }; position?: number;
   duration?: number; shuffle?: boolean; repeat?: number; volume?: number };
 
 /** Link is available in the desktop app on the local network. */
@@ -19,6 +21,9 @@ export function LinkSettings() {
   const [host, setHost] = useState('');
   const [port, setPort] = useState('47802');
   const [code, setCode] = useState('');
+  const [nearbyId, setNearbyId] = useState('');
+  const [invite, setInvite] = useState('');
+  const [pairHost, setPairHost] = useState('');
   const [selected, setSelected] = useState('');
   const [remote, setRemote] = useState<RemoteState | null>(null);
   const [message, setMessage] = useState('');
@@ -49,41 +54,61 @@ export function LinkSettings() {
     try { await action(); } catch (e) { setMessage(e instanceof Error ? e.message : 'Link request failed.'); }
     finally { setBusy(false); }
   };
+  const pairingHost = snapshot?.pairing?.hosts.includes(pairHost) ? pairHost : snapshot?.pairing?.host;
   const control = (action: string, value?: number | boolean, position?: number) => void run(async () => {
     await api.call(selected, 'POST', '/control', { action, value, position });
     setRemote(await api.call(selected, 'GET', '/now') as RemoteState);
   });
   return (
     <>
-      <h2 className={settingsUi.sectionHeader}>Ciel Connect</h2>
       <section className={settingsUi.group}>
         <div className="space-y-3 px-4 py-4">
           <p className="type-body text-secondary">Pair with Ciel on your local network to control playback and optionally sync your library. Paired phones reconnect automatically while Ciel is running.</p>
           {snapshot?.pairing ? (
             <div className="space-y-2">
-              <p>On the other device, enter <strong className="select-all text-xl tracking-widest">{snapshot.pairing.code}</strong></p>
-              <p className="select-all type-caption text-secondary">{snapshot.pairing.host ?? 'No local address'}:{snapshot.pairing.port}</p>
+              {pairingHost && <PairingCode value={pairingUrl({ ...snapshot.pairing, host: pairingHost }, snapshot.name)} />}
+              <p>Scan with Ciel on Android or enter <strong className="select-all text-xl tracking-widest">{snapshot.pairing.code}</strong></p>
+              <p className="select-all type-caption text-secondary">{pairingHost ?? 'No local address'}:{snapshot.pairing.port}</p>
+              {snapshot.pairing.hosts.length > 1 && <Select label="Network address" value={pairingHost ?? ''}
+                options={snapshot.pairing.hosts.map((host) => ({ value: host, label: host }))} onChange={setPairHost} />}
+              <p className="type-caption text-secondary">Keep both devices on the same Wi-Fi network. This code expires after 5 minutes.</p>
               <button className={settingsUi.secondaryButton} onClick={() => void run(async () => setSnapshot(await api.close()))}>Close pairing</button>
             </div>
           ) : <button className={settingsUi.primaryButton} disabled={busy} onClick={() => void run(async () => setSnapshot(await api.open()))}>Show pairing code</button>}
           <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => {
             e.preventDefault();
             void run(async () => {
-              setSnapshot(await api.pair(host.trim(), Number(port), code.trim())); setCode(''); setMessage('Devices paired.');
+              const result = await api.pair(host.trim(), Number(port), code.trim());
+              setSnapshot(result); setCode(''); setNearbyId(''); setInvite(''); setMessage('Devices paired. Select the device below to control playback.');
             });
           }}>
             <label className="w-full type-callout text-secondary">Pair with another device</label>
-            {!!snapshot?.nearby.length && <Select label="Nearby devices" value="" options={[
+            {!!snapshot?.nearby.length && <Select label="Nearby devices" value={nearbyId} options={[
               { value: '', label: 'Nearby devices' }, ...snapshot.nearby.map((d) => ({ value: d.id, label: d.name })),
             ]} onChange={(id) => {
               const device = snapshot.nearby.find((d) => d.id === id);
+              setNearbyId(id);
               if (device) { setHost(device.host); setPort(String(device.port)); }
             }} />}
-            <input aria-label="Local IP address" placeholder="Local IP address" className={settingsUi.inputWide} value={host} onChange={(e) => setHost(e.target.value)} required />
+            <input aria-label="Local IP address" placeholder="Local IP address" className={settingsUi.inputWide} value={host} onChange={(e) => { setHost(e.target.value); setNearbyId(''); }} required />
             <input aria-label="Port" placeholder="Port" className={`${settingsUi.input} w-20`} value={port} onChange={(e) => setPort(e.target.value)} required />
             <input aria-label="Pairing code" placeholder="6-digit code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} className={settingsUi.input} value={code} onChange={(e) => setCode(e.target.value)} required />
             <button className={settingsUi.primaryButton} disabled={busy}>Pair</button>
           </form>
+          <details className="type-callout text-secondary">
+            <summary className="cursor-pointer">Use an Android pairing link</summary>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <input aria-label="Android pairing link" placeholder="Paste https://ciel.party/pair…" className={settingsUi.inputWide}
+                value={invite} onChange={(e) => setInvite(e.target.value)} />
+              <button className={settingsUi.secondaryButton} disabled={!invite.trim()} onClick={() => {
+                const parsed = parsePairingInvite(invite);
+                if (!parsed) { setMessage('Enter a valid local Ciel pairing link.'); return; }
+                setHost(parsed.host); setPort(String(parsed.port)); setCode(parsed.code); setNearbyId('');
+                setMessage('Pairing details filled in. Select Pair to connect.');
+              }}>Use link</button>
+            </div>
+          </details>
+          {message && <p role="status" className="type-caption text-secondary">{message}</p>}
         </div>
         <Toggle label="Internet relay" detail="Allow paired devices to connect through link.ciel.party when the local network is unavailable. Enable it on both devices."
           checked={snapshot?.relay ?? false} onChange={(v) => void run(async () => setSnapshot(await api.relay(v)))} />
@@ -130,9 +155,18 @@ export function LinkSettings() {
                 <button className={settingsUi.secondaryButton} disabled={busy || !remote?.song} onClick={() => void run(async () => {
                   if (!remote?.song) return;
                   await playRemoteSong(remote.song, remote.position ?? 0);
-                  if (remote.playing) await api.call(selected, 'POST', '/control', { action: 'pause' }).catch(() => undefined);
+                  const latest = await api.call(selected, 'GET', '/now') as RemoteState;
+                  const songId = remote.song.id ?? remote.song.videoId;
+                  if (latest.playing && songId && (latest.song?.id ?? latest.song?.videoId) === songId) {
+                    await api.call(selected, 'POST', '/control', { action: 'pause' });
+                  }
                   setMessage('Playing on this device.');
                 })}>Play here</button>
+                <button className={settingsUi.secondaryButton} disabled={busy} onClick={() => void run(async () => {
+                  await sendCurrentPlayback((method, path, body) => api.call(selected, method, path, body));
+                  setRemote(await api.call(selected, 'GET', '/now') as RemoteState);
+                  setMessage('Playing on the paired device.');
+                })}>Play on device</button>
                 <button aria-label="Previous" className={settingsUi.secondaryButton} disabled={busy || !remote} onClick={() => control('previous')}><SkipBack size={16} /></button>
                 <button aria-label="Toggle playback" className={settingsUi.secondaryButton} disabled={busy || !remote} onClick={() => control('toggle')}>{remote?.playing ? <Pause size={16} /> : <Play size={16} />}</button>
                 <button aria-label="Next" className={settingsUi.secondaryButton} disabled={busy || !remote} onClick={() => control('next')}><SkipForward size={16} /></button>
@@ -158,7 +192,6 @@ export function LinkSettings() {
             </>}
           </div>
         ))}
-        {message && <p role="status" className="px-4 pb-3 type-caption text-secondary">{message}</p>}
       </section>
     </>
   );

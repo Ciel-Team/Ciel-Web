@@ -51,18 +51,6 @@ contextBridge.exposeInMainWorld('cielDesktop', {
       return () => ipcRenderer.removeListener('ciel-link:request', handler);
     },
   },
-  netease: {
-    account: () => ipcRenderer.invoke('ciel-netease:account'),
-    start: () => ipcRenderer.invoke('ciel-netease:start'),
-    poll: () => ipcRenderer.invoke('ciel-netease:poll'),
-    cancel: () => ipcRenderer.invoke('ciel-netease:cancel'),
-    signOut: () => ipcRenderer.invoke('ciel-netease:signout'),
-    daily: () => ipcRenderer.invoke('ciel-netease:daily'),
-    upload: () => ipcRenderer.invoke('ciel-netease:upload'),
-    scrobble: (id: string, seconds: number) => ipcRenderer.invoke('ciel-netease:scrobble', id, seconds),
-    search: (query: string) => ipcRenderer.invoke('ciel-netease:search', query),
-    stream: (id: string) => ipcRenderer.invoke('ciel-netease:stream', id),
-  },
   jiosaavn: {
     search: (query: string) => ipcRenderer.invoke('ciel-jiosaavn:search', query),
     stream: (id: string) => ipcRenderer.invoke('ciel-jiosaavn:stream', id),

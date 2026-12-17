@@ -6,22 +6,21 @@ import type { ResolvedAddonStream } from './resolve';
 interface BuiltinSources {
   youtube: boolean;
   jiosaavn: boolean;
-  netease: boolean;
-  set: (source: 'youtube' | 'jiosaavn' | 'netease', enabled: boolean) => void;
+  set: (source: 'youtube' | 'jiosaavn', enabled: boolean) => void;
 }
 const key = 'ciel:builtin-sources';
 function read() {
   try {
     const saved = JSON.parse(localStorage.getItem(key) ?? '{}') as Partial<BuiltinSources>;
-    return { youtube: saved.youtube !== false, jiosaavn: saved.jiosaavn === true, netease: saved.netease === true };
-  } catch { return { youtube: true, jiosaavn: false, netease: false }; }
+    return { youtube: saved.youtube !== false, jiosaavn: saved.jiosaavn === true };
+  } catch { return { youtube: true, jiosaavn: false }; }
 }
 export const useBuiltinSources = create<BuiltinSources>((set, get) => ({
   ...read(),
   set: (source, enabled) => {
     set({ [source]: enabled });
-    const { youtube, jiosaavn, netease } = get();
-    try { localStorage.setItem(key, JSON.stringify({ youtube, jiosaavn, netease })); } catch { /* Storage may be unavailable. */ }
+    const { youtube, jiosaavn } = get();
+    try { localStorage.setItem(key, JSON.stringify({ youtube, jiosaavn })); } catch { /* Storage may be unavailable. */ }
   },
 }));
 
@@ -30,7 +29,6 @@ export async function builtinStreamFor(target: MatchTarget, signal?: AbortSignal
   const prefs = useBuiltinSources.getState();
   const providers = [
     { id: '@jiosaavn', name: 'JioSaavn', enabled: prefs.jiosaavn, api: desktop?.jiosaavn },
-    { id: '@netease', name: 'NetEase Cloud Music', enabled: prefs.netease, api: desktop?.netease },
   ];
   if (!target.title || !target.artist || target.isVideo) return null;
   for (const provider of providers) {
