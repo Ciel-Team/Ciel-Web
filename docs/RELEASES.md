@@ -13,9 +13,8 @@ with a numeric version tag such as `v2.0.1` on the intended commit. Manually
 dispatch the Desktop workflow on that commit with `release_tag` set to the
 existing stable tag and approve its `release-approval` request. A blank tag builds only. The workflow checks the tag's
 commit and channel before stamping metadata and attaching installers. Configure
-`VITE_PARTY_SERVER_URL` and `CIEL_ADDON_AUTH_URL` repository secrets or variables
-as appropriate. The party URL defaults to `https://listen.ciel.party`; authenticated
-addons need the addon auth URL. Installers currently lack platform publisher
+`CIEL_ADDON_AUTH_URL` for authenticated addons. Listen Together defaults to
+`https://listen.ciel.party` on every platform. Installers currently lack platform publisher
 certificates.
 
 The updater defaults to stable. Turn on Nightly updates in Desktop Settings

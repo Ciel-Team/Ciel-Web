@@ -91,7 +91,6 @@ jobs:
       - name: Build app
         env:
           CIEL_RELEASE_META: ${{ needs.version.outputs.meta }}
-          VITE_PARTY_SERVER_URL: ${{ secrets.VITE_PARTY_SERVER_URL || vars.VITE_PARTY_SERVER_URL || 'https://listen.ciel.party' }}
           CIEL_ADDON_AUTH_URL: ${{ secrets.CIEL_ADDON_AUTH_URL }}
         run: pnpm --filter @ciel/desktop build:app
       - name: Package
@@ -125,7 +124,6 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Build web and extensions
         env:
-          VITE_PARTY_SERVER_URL: ${{ secrets.VITE_PARTY_SERVER_URL || vars.VITE_PARTY_SERVER_URL || 'https://listen.ciel.party' }}
           TAG: ${{ needs.version.outputs.tag }}
         run: |
           pnpm build:site

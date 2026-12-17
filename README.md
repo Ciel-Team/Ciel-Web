@@ -26,9 +26,9 @@ corepack pnpm test
 corepack pnpm build:site
 ```
 
-For the Electron app, run `corepack pnpm --filter @ciel/desktop dev` with the Vite server running. To package on the current operating system, set `VITE_PARTY_SERVER_URL` to the party service and run `corepack pnpm --filter @ciel/desktop dist`. Windows exclusive audio requires the Visual Studio C++ toolchain and Windows SDK.
+For the Electron app, run `corepack pnpm --filter @ciel/desktop dev` with the Vite server running. To package on the current operating system, run `corepack pnpm --filter @ciel/desktop dist`. Windows exclusive audio requires the Visual Studio C++ toolchain and Windows SDK.
 
-Set `CIEL_ADDON_AUTH_URL` at build time for addons that require Ciel authentication. The site can use `VITE_PARTY_SERVER_URL` for Listen Together. See [desktop development](desktop/README.md), [release channels](docs/RELEASES.md) and the [parity plan and Codex prompt](docs/CODEX_PARITY.md).
+Set `CIEL_ADDON_AUTH_URL` at build time for addons that require Ciel authentication. Listen Together defaults to `https://listen.ciel.party`. See [desktop development](desktop/README.md), [release channels](docs/RELEASES.md) and the [parity plan and Codex prompt](docs/CODEX_PARITY.md).
 
 ## Updates
 

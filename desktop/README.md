@@ -41,16 +41,15 @@ corepack pnpm --dir app dev        # the site on http://localhost:5173
 corepack pnpm --dir desktop dev    # the app, pointed at that server, with DevTools
 ```
 
-To run the built site without Vite, run `corepack pnpm --dir desktop build:app`, then `corepack pnpm --dir desktop exec electron .`. Set `VITE_PARTY_SERVER_URL` at build time to enable Listen Together; without it, the build passes and that feature stays unavailable.
+To run the built site without Vite, run `corepack pnpm --dir desktop build:app`, then `corepack pnpm --dir desktop exec electron .`. Listen Together defaults to `https://listen.ciel.party`.
 
 ## Package
 
 ```powershell
-$env:VITE_PARTY_SERVER_URL = "https://your-party-server.example"
 corepack pnpm --dir desktop dist
 ```
 
-The party-server variable is optional; leave it unset to package the player with Listen Together unavailable. `dist` regenerates the desktop and tray icon files from the supplied waves favicon before packaging.
+Users can choose a custom Listen Together server in settings. `dist` regenerates the desktop and tray icon files from the supplied waves favicon before packaging.
 
 This writes the installer for the current OS to `release/`. CI (`.github/workflows/desktop.yml`) builds all three OSes:
 
@@ -58,7 +57,7 @@ This writes the installer for the current OS to `release/`. CI (`.github/workflo
 - **macOS**: DMG (Apple silicon and Intel), ad-hoc signed
 - **Linux**: AppImage and .deb (x64)
 
-A push to `main` or a pull request that touches `` builds all three and keeps the installers as run artifacts. *Run workflow* does the same on any branch. When a GitHub release is published, the workflow builds with the version from the tag (`v1.10` becomes `1.10.0`) and attaches the installers to that release. A release build needs the repository variable `VITE_PARTY_SERVER_URL`.
+Pushes and pull requests build all three platforms and keep installers as run artifacts. Attaching builds to a stable release requires an explicit dispatch and owner approval. See [release channels](../docs/RELEASES.md).
 
 The icon is `build/icon.png`, rendered from `app/public/favicon.svg` by `corepack pnpm --dir desktop icon`. The `dist` command runs this generator automatically.
 

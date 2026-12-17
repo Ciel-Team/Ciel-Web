@@ -3,7 +3,7 @@
 // site (web/app) and copies it to renderer/, which is what the app serves.
 //
 //   node scripts/build.mjs              main + preload only
-//   node scripts/build.mjs --with-app   the site too (needs VITE_PARTY_SERVER_URL, as web/app's build does)
+//   node scripts/build.mjs --with-app   build the site too
 
 import { cpSync, existsSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
