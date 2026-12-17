@@ -39,7 +39,7 @@ jobs:
           - { runner: ubuntu-24.04, platform: linux, arch: x64, args: '--linux AppImage deb --x64' }
           - { runner: ubuntu-24.04-arm, platform: linux, arch: arm64, args: '--linux AppImage deb --arm64' }
           - { runner: macos-15-intel, platform: mac, arch: x64, args: '--mac dmg --x64' }
-          - { runner: macos-15, platform: mac, arch: arm64, args: '--mac dmg --arm64' }
+          - { runner: macos-15-intel, platform: mac, arch: arm64, args: '--mac dmg --arm64' }
     runs-on: ${{ matrix.runner }}
     env:
       CIEL_NATIVE_ARCH: ${{ matrix.arch }}
@@ -58,7 +58,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Check native runner architecture
-        if: matrix.platform != 'win'
+        if: matrix.platform == 'linux' || (matrix.platform == 'mac' && matrix.arch == 'x64')
         shell: bash
         run: test "$(node -p process.arch)" = "${{ matrix.arch }}"
       - name: Ensure ARM64 C++ tools are installed

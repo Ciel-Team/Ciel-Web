@@ -2,7 +2,7 @@
 
 **Goal:** Rebuild the first desktop release for Windows, Linux and macOS with version code 1.
 
-**Architecture:** Build on native GitHub Actions runners. Collect installers under predictable names, verify checksums, then update the existing release and tag after every platform succeeds.
+**Architecture:** Build on GitHub Actions runners, cross-packaging Windows and macOS ARM64 where needed. Collect installers under predictable names, verify checksums, then update the existing release and tag after every platform succeeds.
 
 **Tech stack:** Electron, electron-builder, pnpm, GitHub Actions.
 
@@ -15,7 +15,7 @@
 ## Tasks
 
 - [x] Add release asset staging and checksum verification, with tests.
-- [x] Add native platform builds and a gated release publishing job.
+- [x] Add platform builds and a gated release publishing job.
 - [x] Update architecture selection and release notes.
 - [ ] Run tests and the Windows build, then push main and dispatch the release workflow.
 - [ ] Verify the release tag, assets and checksums.
