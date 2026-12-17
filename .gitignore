@@ -7,3 +7,6 @@ dist/
 
 # Built extension zips (extension: pnpm package)
 app/public/downloads/
+
+# Staged desktop release installers
+/release-assets/

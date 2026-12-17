@@ -11,9 +11,15 @@ The first public Ciel Desktop release.
 - A collapsible sidebar, customizable accents and the supplied motion background with a toggle.
 - Ciel links, desktop integration and update checks against this repository.
 
-### Windows
+### Downloads
 
-Download Ciel-2.0.0-win-x64.exe to install on 64-bit Windows. The installer is unsigned.
+- Windows x64 and ARM64 — NSIS installers.
+- macOS Intel and Apple silicon — DMG images.
+- Linux x64 and ARM64 — AppImage and Debian packages.
+
+The Windows installers are unsigned. macOS builds use ad hoc signing and are not notarized. Linux AppImages may require executable permission.
+
+Verify downloads with `SHA256SUMS`.
 
 Version code 1
 

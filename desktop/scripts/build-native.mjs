@@ -3,13 +3,14 @@
 // macOS and Linux builds skip it; the app there keeps its shared Chromium output.
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const outDir = join(root, 'out');
+const nativeArch = process.env.CIEL_NATIVE_ARCH || process.arch;
 
 function newestDir(base, match = () => true) {
   if (!existsSync(base)) return null;
@@ -47,7 +48,7 @@ function findNodeIncludeDir(requireNodeLib = false) {
       .filter((d) => {
         if (!d.isDirectory()) return false;
         const inc = join(cache, d.name, 'include', 'node', 'node_api.h');
-        const lib = join(cache, d.name, 'x64', 'node.lib');
+        const lib = join(cache, d.name, nativeArch, 'node.lib');
         return existsSync(inc) && (!requireNodeLib || existsSync(lib));
       })
       .map((d) => d.name)
@@ -56,7 +57,7 @@ function findNodeIncludeDir(requireNodeLib = false) {
     if (versions.length > 0) {
       return {
         includeDir: join(cache, versions[0], 'include', 'node'),
-        libDir: join(cache, versions[0], 'x64'),
+        libDir: join(cache, versions[0], nativeArch),
       };
     }
   }
@@ -81,7 +82,7 @@ function findWindowsToolchain() {
     for (const year of readdirSync(vsRoot, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort().reverse()) {
       for (const edition of ['BuildTools', 'Community', 'Professional', 'Enterprise']) {
         const candidate = newestDir(join(vsRoot, year, edition, 'VC', 'Tools', 'MSVC'));
-        if (candidate && existsSync(join(candidate, 'bin', 'Hostx64', 'x64', 'cl.exe'))) {
+        if (candidate && existsSync(join(candidate, 'bin', 'Hostx64', nativeArch, 'cl.exe'))) {
           msvcTools = candidate;
           break;
         }
@@ -100,10 +101,13 @@ function findWindowsToolchain() {
 }
 
 function buildWindows(force) {
+  if (!['x64', 'arm64'].includes(nativeArch)) throw new Error('Unsupported Windows native architecture: ' + nativeArch);
   const srcPath = join(root, 'native', 'wasapi_exclusive.cpp');
   const outPath = join(outDir, 'wasapi_exclusive.node');
+  const archFile = join(outDir, 'wasapi_exclusive.arch');
   if (!existsSync(srcPath)) return false;
-  if (!force && existsSync(outPath) && statSync(outPath).mtimeMs >= statSync(srcPath).mtimeMs) return true;
+  if (!force && existsSync(outPath) && existsSync(archFile) && readFileSync(archFile, 'utf8') === nativeArch
+      && statSync(outPath).mtimeMs >= statSync(srcPath).mtimeMs) return true;
 
   const { msvcTools, sdkInc, sdkLib, node } = findWindowsToolchain();
   if (!msvcTools || !sdkInc || !sdkLib || !node.includeDir || !node.libDir) {
@@ -112,10 +116,10 @@ function buildWindows(force) {
   }
 
   mkdirSync(outDir, { recursive: true });
-  const cl = join(msvcTools, 'bin', 'Hostx64', 'x64', 'cl.exe');
-  const msvcBin = join(msvcTools, 'bin', 'Hostx64', 'x64');
+  const cl = join(msvcTools, 'bin', 'Hostx64', nativeArch, 'cl.exe');
+  const msvcBin = join(msvcTools, 'bin', 'Hostx64', nativeArch);
   const includes = [node.includeDir, join(msvcTools, 'include'), join(sdkInc, 'ucrt'), join(sdkInc, 'um'), join(sdkInc, 'shared')];
-  const libPaths = [node.libDir, join(msvcTools, 'lib', 'x64'), join(sdkLib, 'ucrt', 'x64'), join(sdkLib, 'um', 'x64')];
+  const libPaths = [node.libDir, join(msvcTools, 'lib', nativeArch), join(sdkLib, 'ucrt', nativeArch), join(sdkLib, 'um', nativeArch)];
   const libs = ['node.lib', 'delayimp.lib', 'ole32.lib', 'avrt.lib', 'mfplat.lib', 'mfreadwrite.lib', 'mfuuid.lib', 'shlwapi.lib', 'propsys.lib'];
 
   const objPath = join(outDir, 'wasapi_exclusive.obj');
@@ -146,6 +150,7 @@ function buildWindows(force) {
     stdio: 'inherit',
     env: { ...process.env, PATH: `${msvcBin};${process.env.PATH || ''}` },
   });
+  writeFileSync(archFile, nativeArch);
   for (const tempExt of ['obj', 'lib', 'exp']) {
     const tempFile = join(outDir, `wasapi_exclusive.${tempExt}`);
     if (existsSync(tempFile)) rmSync(tempFile, { force: true });

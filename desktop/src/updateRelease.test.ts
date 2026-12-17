@@ -12,10 +12,13 @@ const asset = (name: string, extra: Record<string, unknown> = {}) => ({
 
 const ASSETS = [
   asset('Ciel-1.12.0-win-x64.exe'),
+  asset('Ciel-1.12.0-win-arm64.exe'),
   asset('Ciel-1.12.0-mac-arm64.dmg'),
   asset('Ciel-1.12.0-mac-x64.dmg'),
   asset('Ciel-1.12.0-linux-x86_64.AppImage'),
   asset('Ciel-1.12.0-linux-amd64.deb'),
+  asset('Ciel-1.12.0-linux-aarch64.AppImage'),
+  asset('Ciel-1.12.0-linux-arm64.deb'),
   asset('SHA256SUMS'),
 ];
 
@@ -50,12 +53,13 @@ describe('updateRelease', () => {
 
   it("picks this machine's installer", () => {
     expect(pickAsset(ASSETS, 'nsis', 'x64')?.name).toBe('Ciel-1.12.0-win-x64.exe');
-    expect(pickAsset(ASSETS, 'nsis', 'arm64')?.name).toBe('Ciel-1.12.0-win-x64.exe');
+    expect(pickAsset(ASSETS, 'nsis', 'arm64')?.name).toBe('Ciel-1.12.0-win-arm64.exe');
     expect(pickAsset(ASSETS, 'dmg', 'arm64')?.name).toBe('Ciel-1.12.0-mac-arm64.dmg');
     expect(pickAsset(ASSETS, 'dmg', 'x64')?.name).toBe('Ciel-1.12.0-mac-x64.dmg');
     expect(pickAsset(ASSETS, 'appimage', 'x64')?.name).toBe('Ciel-1.12.0-linux-x86_64.AppImage');
     expect(pickAsset(ASSETS, 'deb', 'x64')?.name).toBe('Ciel-1.12.0-linux-amd64.deb');
-    expect(pickAsset(ASSETS, 'deb', 'arm64')).toBeNull();
+    expect(pickAsset(ASSETS, 'appimage', 'arm64')?.name).toBe('Ciel-1.12.0-linux-aarch64.AppImage');
+    expect(pickAsset(ASSETS, 'deb', 'arm64')?.name).toBe('Ciel-1.12.0-linux-arm64.deb');
   });
 
   it('lets Apple silicon fall back to the Intel build, but not the other way', () => {

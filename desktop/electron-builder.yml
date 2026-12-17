@@ -6,6 +6,7 @@ protocols:
   - name: Ciel links
     schemes: [ciel]
 productName: Ciel
+buildNumber: '1'
 copyright: Copyright © haze
 directories:
   output: release
@@ -30,7 +31,6 @@ win:
   icon: build/icon.png
   target:
     - target: nsis
-      arch: [x64]
 nsis:
   oneClick: false
   perMachine: false
@@ -42,7 +42,6 @@ mac:
   category: public.app-category.music
   target:
     - target: dmg
-      arch: [arm64, x64]
   # Ad-hoc signed by default, so Apple silicon runs it, but Gatekeeper asks
   # the user to allow it once. A release with the Developer ID secrets set
   # (Desktop workflow) overrides identity with the Apple team id and turns on
@@ -62,6 +61,4 @@ linux:
   synopsis: Music player for YouTube Music
   target:
     - target: AppImage
-      arch: [x64]
     - target: deb
-      arch: [x64]

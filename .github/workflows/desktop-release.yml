@@ -1,0 +1,138 @@
+name: Ciel desktop release
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Replace the existing v2.0.0 release and tag
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.11.2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: node --test desktop/scripts/release-assets.test.mjs
+
+  build:
+    needs: verify
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: windows-2025, platform: win, arch: x64, args: '--win nsis --x64' }
+          - { runner: windows-2025, platform: win, arch: arm64, args: '--win nsis --arm64' }
+          - { runner: ubuntu-24.04, platform: linux, arch: x64, args: '--linux AppImage deb --x64' }
+          - { runner: ubuntu-24.04-arm, platform: linux, arch: arm64, args: '--linux AppImage deb --arm64' }
+          - { runner: macos-15-intel, platform: mac, arch: x64, args: '--mac dmg --x64' }
+          - { runner: macos-15, platform: mac, arch: arm64, args: '--mac dmg --arm64' }
+    runs-on: ${{ matrix.runner }}
+    env:
+      CIEL_NATIVE_ARCH: ${{ matrix.arch }}
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      VITE_PUBLIC_SITE_URL: https://ciel.party
+      VITE_PARTY_SERVER_URL: ${{ vars.VITE_PARTY_SERVER_URL }}
+      CIEL_ADDON_AUTH_URL: ${{ vars.CIEL_ADDON_AUTH_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.11.2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Check native runner architecture
+        if: matrix.platform != 'win'
+        shell: bash
+        run: test "$(node -p process.arch)" = "${{ matrix.arch }}"
+      - name: Ensure ARM64 C++ tools are installed
+        if: matrix.platform == 'win' && matrix.arch == 'arm64'
+        shell: pwsh
+        run: |
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          $component = 'Microsoft.VisualStudio.Component.VC.Tools.ARM64'
+          $ready = & $vswhere -latest -products '*' -requires $component -property installationPath
+          if (!$ready) {
+            $installation = & $vswhere -latest -products '*' -property installationPath
+            if (!$installation) { throw 'Visual Studio was not found' }
+            $setup = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\setup.exe'
+            $arguments = @('modify', '--installPath', ('"' + $installation + '"'), '--add', $component, '--quiet', '--norestart', '--wait')
+            $process = Start-Process -FilePath $setup -ArgumentList $arguments -Wait -PassThru
+            if ($process.ExitCode -ne 0) { throw "Visual Studio installation failed: $($process.ExitCode)" }
+          }
+      - name: Prepare Windows native audio toolchain
+        if: matrix.platform == 'win'
+        shell: pwsh
+        run: |
+          $version = node -p "process.versions.node"
+          $cache = Join-Path $env:LOCALAPPDATA 'node-gyp\Cache'
+          npm exec --yes --package=node-gyp@11.5.0 -- node-gyp install --target=$version --arch=${{ matrix.arch }} --devdir=$cache
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node desktop/scripts/build-native.mjs --force
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Build desktop renderer and main process
+        run: pnpm --filter @ciel/desktop build:app
+      - name: Package installer
+        shell: bash
+        run: pnpm --dir desktop exec electron-builder ${{ matrix.args }} --publish never
+      - name: Stage installer
+        run: node desktop/scripts/release-assets.mjs stage ${{ matrix.platform }} ${{ matrix.arch }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ciel-${{ matrix.platform }}-${{ matrix.arch }}
+          path: release-assets/*
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    if: inputs.publish
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: ciel-*
+          merge-multiple: true
+          path: release-assets
+      - name: Verify all installers and write checksums
+        run: node desktop/scripts/release-assets.mjs checksums
+      - name: Replace release and tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = refs/heads/main
+          old_tag="$(git ls-remote --refs origin refs/tags/v2.0.0 | cut -f1)"
+          test -n "$old_tag"
+          gh release view v2.0.0 --repo "$GITHUB_REPOSITORY" >/dev/null
+          gh release upload v2.0.0 release-assets/* --clobber --repo "$GITHUB_REPOSITORY"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git tag -f -a v2.0.0 -m 'Ciel Desktop v2.0.0 (build 1)' "$GITHUB_SHA"
+          git push origin refs/tags/v2.0.0 "--force-with-lease=refs/tags/v2.0.0:$old_tag"
+          gh release edit v2.0.0 --title 'Ciel Desktop v2.0.0' --notes-file RELEASE-NOTES.md --repo "$GITHUB_REPOSITORY"

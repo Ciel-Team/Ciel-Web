@@ -64,15 +64,14 @@ export function isNewer(latest: string, current: string): boolean {
 function assetPatterns(kind: InstallKind, arch: string): RegExp[] {
   switch (kind) {
     case 'nsis':
-      // x64 only; Windows on Arm runs it emulated.
-      return [/-win-x64\.exe$/i];
+      return arch === 'arm64' ? [/-win-arm64\.exe$/i, /-win-x64\.exe$/i] : [/-win-x64\.exe$/i];
     case 'dmg':
       // Apple silicon takes its own build first, and runs the Intel one under Rosetta.
       return arch === 'arm64' ? [/-mac-arm64\.dmg$/i, /-mac-x64\.dmg$/i] : [/-mac-x64\.dmg$/i];
     case 'appimage':
-      return arch === 'x64' ? [/-linux-x86_64\.AppImage$/i] : [];
+      return arch === 'arm64' ? [/-linux-aarch64\.AppImage$/i] : arch === 'x64' ? [/-linux-x86_64\.AppImage$/i] : [];
     case 'deb':
-      return arch === 'x64' ? [/-linux-amd64\.deb$/i] : [];
+      return arch === 'arm64' ? [/-linux-arm64\.deb$/i] : arch === 'x64' ? [/-linux-amd64\.deb$/i] : [];
   }
 }
 
