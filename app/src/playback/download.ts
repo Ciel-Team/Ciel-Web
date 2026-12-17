@@ -127,11 +127,11 @@ async function addonCopy(track: Track, quality: DownloadQuality): Promise<Resolv
   return quality === 'lossless' && isLossless(stream.format) !== true ? null : stream;
 }
 
-async function save(name: string, ext: string, bytes: Uint8Array): Promise<string | null> {
+async function save(name: string, ext: string, bytes: Uint8Array, quiet = false): Promise<string | null> {
   if (desktop?.downloads) {
     const path = await desktop.downloads.save(name, ext, bytes);
     if (!path) throw new Error('the app refused the file');
-    toast(`Downloaded “${name}”`, { label: 'Show', run: () => void desktop!.downloads!.reveal(path) }, 5000);
+    if (!quiet) toast(`Downloaded “${name}”`, { label: 'Show', run: () => void desktop!.downloads!.reveal(path) }, 5000);
     return path;
   }
   const url = URL.createObjectURL(new Blob([bytes as BlobPart]));
@@ -140,21 +140,21 @@ async function save(name: string, ext: string, bytes: Uint8Array): Promise<strin
   link.download = `${name}.${ext}`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
-  toast(`Downloaded “${name}”`);
+  if (!quiet) toast(`Downloaded “${name}”`);
   return null;
 }
 
-export async function downloadTrack(track: Track): Promise<void> {
+async function saveTrack(track: Track, quiet: boolean): Promise<boolean> {
   const id = track.videoId;
   if (id in useDownloads.getState().active) {
-    toast('Already downloading');
-    return;
+    if (!quiet) toast('Already downloading');
+    return false;
   }
   const { quality } = useDownloadSettings.getState();
   const artists = track.artists.map((a) => a.name).join(', ');
   const name = artists ? `${artists} - ${track.title}` : track.title;
   setProgress(id, 0);
-  toast(`Downloading “${track.title}”…`);
+  if (!quiet) toast(`Downloading “${track.title}”…`);
   try {
     let file: { bytes: Uint8Array; ext: string } | null = null;
     const stream = await addonCopy(track, quality).catch((error: unknown) => {
@@ -175,13 +175,20 @@ export async function downloadTrack(track: Track): Promise<void> {
       });
       file = { bytes: new Uint8Array(audio.bytes), ext: extensionFor(audio.mime, null) };
     }
-    const path = await save(name, file.ext, file.bytes);
+    const path = await save(name, file.ext, file.bytes, quiet);
     if (path) recordDownload(track, path);
     trackLog.i(`download: saved ${(file.bytes.byteLength / 1048576).toFixed(1)} MB .${file.ext}`, id);
+    return true;
   } catch (error) {
     trackLog.e(`download failed: ${String(error)}`, id);
-    toast('Couldn’t download this song');
+    if (!quiet) toast('Couldn’t download this song');
+    return false;
   } finally {
     setProgress(id, null);
   }
 }
+
+export async function downloadTrack(track: Track): Promise<void> { await saveTrack(track, false); }
+
+/** Catalog downloads report progress and failures as a batch. */
+export async function downloadCatalogTrack(track: Track): Promise<boolean> { return saveTrack(track, true); }

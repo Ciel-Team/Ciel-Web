@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { ArrowLeft, Camera, Check, UserRound } from 'lucide-react';
-import { parseCielBackup, type PrefValue } from '@ciel/shared/replay';
+import type { PrefValue } from '@ciel/shared/replay';
+import { readPortableBackup } from './readBackup';
 import { useCielAccount } from '@/account/cielAccount';
 import { LogoMark } from '@/components/icons/LogoMark';
 import { LiquidSwitch } from '@/components/LiquidSwitch';
@@ -154,12 +155,7 @@ export default function OnboardingPage() {
   };
   const readBackup = async (file: File) => {
     try {
-      if (file.size > 100 * 1024 * 1024) throw new Error('That backup is too large.');
-      const raw = JSON.parse(await file.text()) as { app?: unknown };
-      if (raw.app !== 'ciel') throw new Error('Choose a Ciel backup.');
-      const { file: parsed } = parseCielBackup(raw);
-      if (!Object.keys(parsed.settings).length) throw new Error('This backup has no settings to import.');
-      setPending(parsed.settings);
+      setPending(await readPortableBackup(file));
     } catch (e) { setMessage(e instanceof Error ? e.message : 'Could not read that backup.'); }
   };
 
@@ -271,7 +267,7 @@ export default function OnboardingPage() {
             <button type="button" className={secondary} disabled={busy} onClick={() => desktop?.replay ? void importDesktop() : backupInput.current?.click()}>
               {busy ? 'Importing…' : 'Import backup'}
             </button>
-            <input ref={backupInput} type="file" accept=".json,application/json" hidden onChange={(e) => {
+            <input ref={backupInput} type="file" accept=".json,.gz,.ciel,.daze,application/json,application/gzip" hidden onChange={(e) => {
               const file = e.target.files?.[0]; e.target.value = ''; if (file) void readBackup(file);
             }} />
           </div>}

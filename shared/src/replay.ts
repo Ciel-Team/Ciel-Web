@@ -413,7 +413,7 @@ export function parseCielBackup(value: unknown): { file: CielBackup; buckets: St
   if (root.version !== undefined && (!Number.isInteger(root.version) || Number(root.version) > 1 || Number(root.version) < 0)) {
     throw new Error('That backup uses a newer or invalid schema');
   }
-  const listening = root.listening ?? root.replay;
+  const listening = root.listening ?? root.replay ?? (record(root.settings) ? [] : undefined);
   const buckets = normalizeStoredBuckets(listening);
   const undated = normalizeUndatedReplay([
     ...(root.undated === undefined ? [] : normalizeUndatedReplay(root.undated)),

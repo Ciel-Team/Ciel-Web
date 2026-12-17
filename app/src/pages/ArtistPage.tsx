@@ -5,6 +5,7 @@ import { PrefetchLink } from '@/components/PrefetchLink';
 import { BackButton } from '@/components/BackButton';
 import { PlayIcon } from '@/components/icons/Transport';
 import { Artwork } from '@/components/music/Artwork';
+import { ArtistDownloadButton } from '@/components/music/ArtistDownloadButton';
 import { ExplicitBadge } from '@/components/music/ExplicitBadge';
 import { TrackLockup } from '@/components/music/Lockups';
 import { MotionArtwork } from '@/components/music/MotionArtwork';
@@ -593,6 +594,7 @@ export default function ArtistPage() {
           >
             <PlayIcon size={26} />
           </button>
+          <ArtistDownloadButton key={id} id={id} name={data.name} />
           {!signedIn && <button type="button" className="rounded-full bg-black/55 px-4 py-2 text-sm font-semibold text-white"
             aria-pressed={savedArtist} onClick={() => useGuestLibrary.getState().setItem({
               kind: 'artist', id: data.id, title: data.name, subtitle: 'Artist', artists: [],
