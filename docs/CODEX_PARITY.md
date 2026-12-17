@@ -17,10 +17,11 @@ repositories before changing a shared feature.
 5. Run pnpm typecheck, pnpm test, pnpm build:site and the desktop build
    here. In Ciel run the shared, phone and TV Gradle tests and go test ./...
    in server.
-6. Review [release channels](RELEASES.md). Publish only the intended repository
-   changes, preserve concurrent commits, and verify the resulting Actions runs.
-   Delete only older marked nightlies. Android signing requires the existing
-   production keystore secrets in Ciel.
+6. Review [release channels](RELEASES.md). Push only the intended source changes,
+   preserve concurrent commits, and verify the resulting Actions runs. Require
+   explicit owner authorization for each release or nightly publication. Delete
+   only older marked nightlies after authorized publication. Android signing
+   requires the existing production keystore secrets in Ciel.
 
 ## Prompt for a Codex agent
 

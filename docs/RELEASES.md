@@ -1,14 +1,17 @@
 # Release channels
 
-Every push to `main` builds a desktop nightly for Windows, macOS and Linux. The
-nightly workflow publishes a GitHub prerelease after all platform builds finish.
-It also includes a static web build with browser extension downloads.
+Pushes to `main` run CI builds and tests. Publishing requires the owner's
+explicit approval for the specific release. The Nightly desktop workflow is
+disabled and supports manual dispatch only. Once explicitly authorized, enable
+and dispatch it on `main` to publish Windows, macOS, Linux and web artifacts.
 It removes older releases only when their nightly tag and Ciel release metadata
 match. Stable releases and unrelated prereleases are preserved.
 
-To publish a desktop stable release, create a GitHub release with a numeric
-version tag such as `v2.0.1` on the intended commit. The Desktop workflow stamps
-its metadata, builds installers and attaches them to the release. Configure
+For an explicitly authorized desktop stable release, create a GitHub release
+with a numeric version tag such as `v2.0.1` on the intended commit. Manually
+dispatch the Desktop workflow on that commit with `release_tag` set to the
+existing stable tag. A blank tag builds only. The workflow checks the tag's
+commit and channel before stamping metadata and attaching installers. Configure
 `VITE_PARTY_SERVER_URL` and `CIEL_ADDON_AUTH_URL` repository secrets or variables
 as appropriate. The party URL defaults to `https://listen.ciel.party`; authenticated
 addons need the addon auth URL. Installers currently lack platform publisher

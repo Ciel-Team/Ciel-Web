@@ -186,7 +186,7 @@ export default function DesktopSettingsPage() {
         <section className={settingsUi.group}>
           {update?.channel && <Toggle
             label="Nightly updates"
-            detail="Receive nightly builds after each main-branch update. Turn off to follow stable releases."
+            detail="Include published nightly builds when checking for updates. Turn off to follow stable releases."
             icon={<Download size={18} />}
             checked={update.channel === 'nightly'}
             onChange={(on) => void desktop?.updates?.setChannel(on ? 'nightly' : 'stable')}
