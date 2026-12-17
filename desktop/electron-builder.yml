@@ -57,7 +57,7 @@ linux:
   # The package name (@ciel/desktop) can't name a file; Linux programs are lowercase.
   executableName: ciel
   category: AudioVideo;Audio;Player
-  maintainer: haze
+  maintainer: haze <369184796+diimhaze@users.noreply.github.com>
   synopsis: Music player for YouTube Music
   target:
     - target: AppImage
