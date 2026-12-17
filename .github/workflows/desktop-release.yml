@@ -7,12 +7,17 @@ on:
         description: Replace the existing v2.0.0 release and tag
         type: boolean
         default: false
+      artifact_run_id:
+        description: Optional completed build run to publish without rebuilding
+        type: string
+        default: ''
 
 permissions:
   contents: read
 
 jobs:
   verify:
+    if: inputs.artifact_run_id == ''
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -29,6 +34,7 @@ jobs:
       - run: node --test desktop/scripts/release-assets.test.mjs
 
   build:
+    if: inputs.artifact_run_id == ''
     needs: verify
     strategy:
       fail-fast: false
@@ -101,11 +107,12 @@ jobs:
           retention-days: 14
 
   publish:
-    if: inputs.publish
-    needs: build
+    if: always() && inputs.publish && (needs.build.result == 'success' || inputs.artifact_run_id != '')
+    needs: [verify, build]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
+      actions: read
     steps:
       - uses: actions/checkout@v4
         with:
@@ -113,26 +120,57 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Verify source build
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN: ${{ inputs.artifact_run_id || github.run_id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = refs/heads/main
+          if [ "$SOURCE_RUN" = "$GITHUB_RUN_ID" ]; then
+            sha="$GITHUB_SHA"
+          else
+            metadata="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN")"
+            test "$(jq -r '.head_branch' <<< "$metadata")" = main
+            test "$(jq -r '.path' <<< "$metadata")" = .github/workflows/desktop-release.yml
+            test "$(jq -r '.status' <<< "$metadata")" = completed
+            jobs="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN/jobs")"
+            test "$(jq '[.jobs[]|select(.name|startswith("build ("))|select(.conclusion == "success")]|length' <<< "$jobs")" = 6
+            sha="$(jq -r '.head_sha' <<< "$metadata")"
+            git cat-file -e "$sha^{commit}"
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "run=$SOURCE_RUN" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v4
         with:
           pattern: ciel-*
           merge-multiple: true
           path: release-assets
+          run-id: ${{ steps.source.outputs.run }}
+          github-token: ${{ github.token }}
       - name: Verify all installers and write checksums
         run: node desktop/scripts/release-assets.mjs checksums
       - name: Replace release and tag
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_SHA: ${{ steps.source.outputs.sha }}
         shell: bash
         run: |
           set -euo pipefail
-          test "$GITHUB_REF" = refs/heads/main
           old_tag="$(git ls-remote --refs origin refs/tags/v2.0.0 | cut -f1)"
-          test -n "$old_tag"
-          gh release view v2.0.0 --repo "$GITHUB_REPOSITORY" >/dev/null
-          gh release upload v2.0.0 release-assets/* --clobber --repo "$GITHUB_REPOSITORY"
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git tag -f -a v2.0.0 -m 'Ciel Desktop v2.0.0 (build 1)' "$GITHUB_SHA"
-          git push origin refs/tags/v2.0.0 "--force-with-lease=refs/tags/v2.0.0:$old_tag"
-          gh release edit v2.0.0 --title 'Ciel Desktop v2.0.0' --notes-file RELEASE-NOTES.md --repo "$GITHUB_REPOSITORY"
+          git tag -f -a v2.0.0 -m 'Ciel Desktop v2.0.0 (build 1)' "$RELEASE_SHA"
+          if [ -n "$old_tag" ]; then
+            git push origin refs/tags/v2.0.0 "--force-with-lease=refs/tags/v2.0.0:$old_tag"
+          else
+            git push origin refs/tags/v2.0.0
+          fi
+          if gh release view v2.0.0 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload v2.0.0 release-assets/* --clobber --repo "$GITHUB_REPOSITORY"
+            gh release edit v2.0.0 --title 'Ciel Desktop v2.0.0' --notes-file RELEASE-NOTES.md --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create v2.0.0 release-assets/* --verify-tag --title 'Ciel Desktop v2.0.0' --notes-file RELEASE-NOTES.md --repo "$GITHUB_REPOSITORY"
+          fi
