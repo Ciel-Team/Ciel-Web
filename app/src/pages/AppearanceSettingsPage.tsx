@@ -15,6 +15,7 @@ import { queryClient } from '@/lib/queryClient';
 import { useLyricsSettings } from '@/lyrics/settings';
 import { AppleMusicToggles, LyricSourcesAccess, Toggle } from './IntegrationSettings';
 import { settingsUi } from './settingsStyles';
+import { BrandIconPicker } from './BrandIconPicker';
 import { useUi, type FullScreenTheme, type ThemePreference } from '@/state/ui';
 import { useCielAppearance } from '@/state/cielAppearance';
 import { accents, palettes, useCielPalette } from '@/state/cielPalette';
@@ -242,6 +243,8 @@ export default function AppearanceSettingsPage() {
             <SegmentedPills label="Theme" value={theme} options={THEME_OPTIONS} onChange={setTheme} />
           </div>
         </section>
+
+        <BrandIconPicker />
 
         <section className={`${settingsUi.group} mt-3 p-4`} aria-label="Ciel colors">
           <h2 className="type-title-3-emphasized text-primary">Color theme</h2>

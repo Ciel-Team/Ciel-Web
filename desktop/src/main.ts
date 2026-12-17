@@ -1,4 +1,5 @@
 import { BUILD_CODE } from './buildInfo';
+import { desktopBrandIcon, saveDesktopBrandIcon, windowBrandImage } from './brandIcon';
 import { resolveCielLink } from '@ciel/shared/ciel-links';
 
 // Electron may report a cancelled network response as an uncaught AbortError
@@ -29,7 +30,7 @@ import { LYRIC_ORIGINS } from '../../extension/lib/lyricHosts';
 import { installRules } from '../../extension/lib/rules';
 import { installEngine, type RequestContext } from './dnr';
 import { releaseMemoryWhileHidden } from './memory';
-import { attachTrayWindow, closeToTray, flushDesktopSettings, onSessionEnd, resolveTrayRpc, settingsNow, setUpTray, updateTrayPlayback } from './tray';
+import { attachTrayWindow, closeToTray, refreshTrayIcon, flushDesktopSettings, onSessionEnd, resolveTrayRpc, settingsNow, setUpTray, updateTrayPlayback } from './tray';
 import { setUpThumbar, type ThumbarController } from './thumbar';
 import { ensureAppFolders } from './appPaths';
 import { deleteDownload, downloadExists, findAnimatedArt, handleLocalAudioRequest, handleLocalThumbRequest, listDownloads, readDownloadCover, readLyrics, revealDownload, saveAnimatedArt, saveDownload, saveLyrics } from './downloads';
@@ -238,6 +239,11 @@ const dispatch = createDispatcher({
   browser: 'chromium',
   capabilities: CAPABILITIES,
   broadcast,
+  setBrandIcon: (icon) => {
+    saveDesktopBrandIcon(icon);
+    mainWindow?.setIcon(windowBrandImage(icon));
+    refreshTrayIcon();
+  },
 });
 
 /** Only the app's own page, at its own origin, talks to the bridge. */
@@ -298,7 +304,7 @@ function createMainWindow(): void {
     // at the top of the sidebar, above the Ciel logo, which the sidebar
     // leaves room for (app/src/shell/Sidebar.tsx, MAC_TRAFFIC_LIGHTS).
     ...(process.platform === 'darwin' && { trafficLightPosition: { x: 18, y: 18 } }),
-    icon: join(__dirname, '..', 'build', 'icon.png'),
+    icon: windowBrandImage(),
     webPreferences: {
       preload: join(__dirname, 'preload.cjs'),
       sandbox: true,
@@ -428,6 +434,7 @@ function serveDownloadedCovers(): void {
 
 app.whenReady().then(async () => {
   console.info('Ciel', app.getVersion(), 'build', BUILD_CODE);
+  if (process.platform === 'darwin') app.dock?.setIcon(windowBrandImage(desktopBrandIcon()));
   ensureAppFolders();
   serveRenderer();
   serveAddonMedia(PAGE_ORIGIN);

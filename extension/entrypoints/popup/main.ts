@@ -1,3 +1,4 @@
+import { showExtensionBrandMark } from '../../lib/brandIcon';
 import './style.css';
 import {
   BRIDGE_CHANNEL,
@@ -201,3 +202,5 @@ call('yt.authState', {})
   .catch(() => list.replaceChildren(simpleRow('YouTube Music', 'Couldn’t read the session')));
 call('spotify.authState', {}).then(setSpotify).catch(() => undefined);
 call('discord.state', {}).then(setDiscord).catch(() => undefined);
+
+showExtensionBrandMark();

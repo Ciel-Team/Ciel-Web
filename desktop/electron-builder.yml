@@ -17,6 +17,7 @@ files:
   - renderer/**
   - build/icon.png
   - build/tray*.png
+  - build/icons/**
   - package.json
 asar: true
 asarUnpack:
@@ -26,6 +27,7 @@ npmRebuild: false
 artifactName: ${productName}-${version}-${os}-${arch}.${ext}
 
 win:
+  icon: build/icon.png
   target:
     - target: nsis
       arch: [x64]
@@ -36,6 +38,7 @@ nsis:
   createDesktopShortcut: true
 
 mac:
+  icon: build/icon.png
   category: public.app-category.music
   target:
     - target: dmg
@@ -51,6 +54,7 @@ mac:
   gatekeeperAssess: false
 
 linux:
+  icon: build/icon.png
   # The package name (@ciel/desktop) can't name a file; Linux programs are lowercase.
   executableName: ciel
   category: AudioVideo;Audio;Player

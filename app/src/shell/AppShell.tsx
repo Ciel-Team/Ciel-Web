@@ -28,6 +28,7 @@ import { Toaster } from '@/components/Toaster';
 import { FullScreenPlayer } from './fullScreenLoader';
 import { useRouteMemoryAndScroll } from './navigationMemory';
 import { useCielAppearance } from '@/state/cielAppearance';
+import { useBrandIcon } from '@/state/brandIcon';
 import { CielBackdrop } from './CielBackdrop';
 import { CielWelcome } from './CielWelcome';
 
@@ -68,6 +69,11 @@ export function AppShell() {
   // Desktop app: persist & restore last played track + timestamp (local or YouTube account).
   useDesktopPlaybackSync(navigate);
   const extension = useExtension();
+  const brandIcon = useBrandIcon((s) => s.icon);
+  const iconBridge = extension.state === 'present' ? extension.extension.bridge : null;
+  useEffect(() => {
+    if (iconBridge) void iconBridge.call('appearance.icon', { icon: brandIcon }).catch(() => {});
+  }, [iconBridge, brandIcon]);
   const bannerDismissed = useUi((s) => s.installBannerDismissed);
   const dismissBanner = useUi((s) => s.dismissInstallBanner);
   const fullScreen = useUi((s) => s.fullScreen);

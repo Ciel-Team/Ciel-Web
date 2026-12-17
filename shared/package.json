@@ -6,7 +6,8 @@
     ".": "./src/index.ts",
     "./bridge": "./src/bridge/index.ts",
     "./connect": "./src/connect/protocol.ts",
-    "./ciel-links": "./src/cielLinks.ts"
+    "./ciel-links": "./src/cielLinks.ts",
+    "./brand-icons": "./src/brandIcons.ts"
   },
   "scripts": {
     "typecheck": "tsc -p .",

@@ -7,6 +7,7 @@ import {
   type Capability,
 } from '@ciel/shared/bridge';
 import * as discord from '../lib/discord';
+import { restoreExtensionBrandIcon, setExtensionBrandIcon } from '../lib/brandIcon';
 import { createCookieWatcher, createDispatcher } from '../lib/dispatch';
 import { installRules } from '../lib/rules';
 
@@ -38,6 +39,7 @@ const handle = createDispatcher({
   browser: import.meta.env.FIREFOX ? 'firefox' : 'chromium',
   capabilities: CAPABILITIES,
   broadcast: (event) => broadcast(event),
+  setBrandIcon: setExtensionBrandIcon,
 });
 
 /**
@@ -97,6 +99,7 @@ function onCookieChanged({ cookie }: Browser.cookies.CookieChangeInfo): void {
 }
 
 export default defineBackground(() => {
+  void restoreExtensionBrandIcon().catch((error: unknown) => console.warn("Ciel: restoring icon failed", error));
   // Dynamic rules persist, but are rewritten on every install and startup so
   // an update that changes them never leaves stale ones behind.
   const refreshRules = () =>

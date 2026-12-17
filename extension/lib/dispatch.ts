@@ -9,6 +9,7 @@ import {
   type BrowserFamily,
   type Capability,
 } from '@ciel/shared/bridge';
+import { isBrandIcon, type BrandIcon } from '@ciel/shared/brand-icons';
 import * as discord from './discord';
 import { grantedOrigins, lyricsFetch, requestOrigins } from './lyricsFetch';
 import * as spotify from './spotify';
@@ -25,6 +26,7 @@ export interface DispatchHost {
   version: string;
   browser: BrowserFamily;
   capabilities: Capability[];
+  setBrandIcon?: (icon: BrandIcon) => void | Promise<void>;
   /** Pushes an event to every open page. */
   broadcast(event: BridgeEvent): void;
 }
@@ -62,6 +64,12 @@ export function createDispatcher(host: DispatchHost): (request: BridgeRequest) =
             browser: host.browser,
             capabilities: host.capabilities,
           });
+        case 'appearance.icon': {
+          const icon = (request as BridgeRequest<'appearance.icon'>).params?.icon;
+          if (!isBrandIcon(icon) || !host.setBrandIcon) return errorResponse(request.id, 'unsupported', 'Icon switching is unavailable.');
+          await host.setBrandIcon(icon);
+          return okResponse<'appearance.icon'>(request.id, {});
+        }
         case 'yt.fetch':
           return okResponse<'yt.fetch'>(request.id, await ytFetch((request as BridgeRequest<'yt.fetch'>).params));
         case 'yt.authState':

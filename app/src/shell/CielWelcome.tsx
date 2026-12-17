@@ -1,6 +1,7 @@
 import { ArrowRight, AudioLines, Check, Sparkles } from 'lucide-react';
 import { useCielAppearance } from '@/state/cielAppearance';
 import { CielBackdrop } from './CielBackdrop';
+import { LogoMark } from '@/components/icons/LogoMark';
 
 export function CielWelcome() {
   const live = useCielAppearance((s) => s.liveBackground);
@@ -10,12 +11,12 @@ export function CielWelcome() {
     <main className="ciel-welcome">
       <CielBackdrop welcome />
       <div className="ciel-welcome-top">
-        <img src="/brand/waves-black-on-white.svg" alt="" />
+        <LogoMark size={34} />
         <span>Ciel</span>
       </div>
       <section className="ciel-welcome-content" aria-labelledby="welcome-title">
         <div className="ciel-welcome-mark">
-          <img src="/brand/waves-black-on-white.svg" alt="" />
+          <LogoMark size={80} />
         </div>
         <div className="ciel-welcome-kicker"><AudioLines size={15} /> YOUR MUSIC SPACE</div>
         <h1 id="welcome-title">Welcome to Ciel.</h1>

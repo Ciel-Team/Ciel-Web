@@ -1,3 +1,4 @@
+import { showExtensionBrandMark } from '../../lib/brandIcon';
 import '../popup/style.css';
 import './style.css';
 
@@ -17,3 +18,5 @@ document.getElementById('allow')!.addEventListener('click', async () => {
   status.textContent = granted ? 'Done. You can close this tab and go back to Ciel.' : 'Not allowed. Those sources stay off.';
   if (granted) setTimeout(() => window.close(), 1200);
 });
+
+showExtensionBrandMark();

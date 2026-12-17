@@ -198,6 +198,7 @@ export interface YtFetchParams extends HttpRequest {
  * contract as they land.
  */
 export interface BridgeMethods {
+  'appearance.icon': { params: { icon: import('../brandIcons').BrandIcon }; result: Record<string, never> };
   ping: {
     params: Record<string, never>;
     result: {

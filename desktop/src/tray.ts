@@ -3,7 +3,6 @@ import {
   BrowserWindow,
   ipcMain,
   Menu,
-  nativeImage,
   powerMonitor,
   screen,
   Tray,
@@ -14,6 +13,7 @@ import {
 import { join } from 'node:path';
 import { FileStorage } from './storage';
 import { configSet } from './configStore';
+import { trayBrandImage } from './brandIcon';
 
 /**
  * Closing the window can keep Ciel running in the system tray (the menu
@@ -130,7 +130,9 @@ app.whenReady().then(() => powerMonitor.on('shutdown', letGo));
 export const onSessionEnd = letGo;
 
 /** tray.png, with tray@2x.png and tray@3x.png picked up for high-density screens. */
-const trayImage = () => nativeImage.createFromPath(join(__dirname, '..', 'build', 'tray.png'));
+export function refreshTrayIcon() {
+  if (tray) tray.setImage(trayBrandImage());
+}
 
 function showWindow(window: BrowserWindow | null, create: () => void): void {
   if (!window || window.isDestroyed()) return create();
@@ -502,7 +504,7 @@ function refreshTrayMenu(): void {
 function buildTray(getWindow: () => BrowserWindow | null, create: () => void): Tray {
   trayWindowGetter = getWindow;
   trayWindowCreator = create;
-  const icon = new Tray(trayImage());
+  const icon = new Tray(trayBrandImage());
   tray = icon;
   refreshTrayMenu();
   ensureTrayPopup();
