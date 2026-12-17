@@ -15,7 +15,8 @@ export function shareArtist(id: string): string | null {
   return validId(id) ? `${CIEL_SITE}/${id.startsWith('UC') ? 'channel' : 'browse'}/${id}` : null;
 }
 export function sharePlaylist(id: string): string | null {
-  return validId(id) ? `${CIEL_SITE}/playlist?list=${id}` : null;
+  const list = id.replace(/^VL/, '');
+  return validId(list) ? `${CIEL_SITE}/playlist?list=${list}` : null;
 }
 
 /** Converts trusted public links and Ciel's desktop handoff to internal routes. */
@@ -47,12 +48,16 @@ export function resolveCielLink(raw: string): string | null {
     return `/${kind}/${id}`;
   }
   if (path === '/playlist') {
-    const list = url.searchParams.get('list');
+    const list = url.searchParams.get('list')?.replace(/^VL/, '') ?? null;
     return validId(list) ? `/playlist/${list}` : null;
   }
   if (path === '/watch') {
     const video = url.searchParams.get('v');
     return video && videoPattern.test(video) ? `/watch?v=${video}` : null;
+  }
+  if (path === '/search') {
+    const query = url.searchParams.get('q')?.trim().slice(0, 200);
+    return query ? `/search?q=${encodeURIComponent(query)}` : null;
   }
   return null;
 }

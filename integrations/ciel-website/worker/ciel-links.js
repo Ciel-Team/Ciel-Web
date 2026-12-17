@@ -19,12 +19,16 @@ export function webRoute(url) {
     return `/${type}/${id}`;
   }
   if (path === '/playlist') {
-    const list = url.searchParams.get('list');
+    const list = url.searchParams.get('list')?.replace(/^VL/, '');
     return list && idPattern.test(list) ? `/playlist/${list}` : null;
   }
   if (path === '/watch') {
     const video = url.searchParams.get('v');
     return video && videoPattern.test(video) ? `/watch?v=${video}` : null;
+  }
+  if (path === '/search') {
+    const query = url.searchParams.get('q')?.trim().slice(0, 200);
+    return query ? `/search?q=${encodeURIComponent(query)}` : null;
   }
   return null;
 }
@@ -46,8 +50,10 @@ export async function playerAvailability(url, fetchPlayer = fetch) {
     const response = await fetchPlayer(WEB + route, {
       method: 'GET', redirect: 'manual', signal: AbortSignal.timeout(3000),
     });
-    const available = response.ok && (response.headers.get('content-type') || '').includes('text/html');
-    await response.body?.cancel();
+    const isHtml = response.ok && (response.headers.get('content-type') || '').includes('text/html');
+    // A generic 200 or an error page is insufficient. The player build includes this marker.
+    const available = isHtml && /<meta\s+name=["']ciel-player["']\s+content=["']1["']\s*\/?\s*>/i.test(await response.text());
+    if (!isHtml) await response.body?.cancel();
     return Response.json({ available }, { headers: { 'cache-control': 'no-store' } });
   } catch {
     return Response.json({ available: false }, { headers: { 'cache-control': 'no-store' } });
@@ -71,10 +77,11 @@ if (/Android/i.test(navigator.userAgent) && ${js(url.searchParams.get('ciel_fall
   const appUrl = 'ciel://open?url=' + encodeURIComponent(publicUrl);
   const webUrl = WEB + route;
   const checkUrl = '/_ciel/player-available?url=' + encodeURIComponent(publicUrl);
+  const browserUrl = '/_ciel/open-web?url=' + encodeURIComponent(publicUrl);
   const skipApp = url.searchParams.get('ciel_fallback') === 'web';
   const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Open Ciel</title>
 <style>body{background:#10131b;color:#fff;font:16px system-ui;display:grid;place-items:center;min-height:100vh;margin:0}main{text-align:center;padding:2rem}a{display:inline-block;margin:.4rem;padding:.8rem 1.2rem;border:1px solid #8794af;border-radius:2rem;color:inherit;text-decoration:none}a:first-of-type{background:#fff;color:#111}</style></head>
-<body><main><h1>Open in Ciel</h1><p>Opening your link…</p><a href="${escape(appUrl)}">Open desktop app</a><a id="browser" href="${escape(webUrl)}">Continue in browser</a><a href="${HOME}">Ciel home</a></main>
+<body><main><h1>Open in Ciel</h1><p>Opening your link…</p><a href="${escape(appUrl)}">Open desktop app</a><a id="browser" href="${escape(browserUrl)}">Continue in browser</a><a href="${HOME}">Ciel home</a></main>
 <script>
 (() => {
   const appUrl = ${js(appUrl)}, webUrl = ${js(webUrl)}, checkUrl = ${js(checkUrl)}, home = ${js(HOME)};

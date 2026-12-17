@@ -8,6 +8,11 @@ test('routes public Ciel links to player pages', () => {
   assert.equal(webRoute(new URL('https://ciel.party/browse/MPREb_123')), '/album/MPREb_123');
   assert.equal(webRoute(new URL('https://ciel.party/channel/UC123')), '/artist/UC123');
   assert.equal(webRoute(new URL('https://ciel.party/playlist?list=PL123')), '/playlist/PL123');
+  assert.equal(webRoute(new URL('https://ciel.party/playlist?list=VLPL123')), '/playlist/PL123');
+  assert.equal(webRoute(new URL('https://ciel.party/invite/ab12cd?server=https%3A%2F%2Fexample.com')), '/invite/AB12CD?server=https%3A%2F%2Fexample.com');
+  assert.equal(webRoute(new URL('https://ciel.party/search?q=hello%20world')), '/search?q=hello%20world');
+  assert.equal(webRoute(new URL('https://ciel.party/browse/VL123')), '/playlist/VL123');
+  assert.equal(webRoute(new URL('https://ciel.party/browse/other')), '/browse/other');
   assert.equal(webRoute(new URL('https://ciel.party/watch?v=bad')), null);
 });
 test('offers the desktop handoff and browser fallback', async () => {
@@ -22,7 +27,7 @@ test('checks only the trusted web player and reports unavailable routes', async 
   let requested;
   const fetchPlayer = async (url) => {
     requested = url;
-    return new Response('<html></html>', { headers: { 'content-type': 'text/html' } });
+    return new Response('<html><meta name="ciel-player" content="1"></html>', { headers: { 'content-type': 'text/html' } });
   };
   assert.deepEqual(await (await playerAvailability(check('https://ciel.party/watch?v=abcdefghijk'), fetchPlayer)).json(), { available: true });
   assert.equal(requested, 'https://web.ciel.party/watch?v=abcdefghijk');
@@ -30,6 +35,10 @@ test('checks only the trusted web player and reports unavailable routes', async 
   assert.deepEqual(await (await playerAvailability(check('https://evil.example/watch?v=abcdefghijk'), fetchPlayer)).json(), { available: false });
   assert.equal(requested, null);
   assert.deepEqual(await (await playerAvailability(check('https://ciel.party/watch?v=abcdefghijk'), async () => new Response('', { status: 404 }))).json(), { available: false });
+  assert.deepEqual(await (await playerAvailability(check('https://ciel.party/watch?v=abcdefghijk'), async () => new Response('<html>Page not found</html>', { headers: { 'content-type': 'text/html' } }))).json(), { available: false });
+  assert.deepEqual(await (await playerAvailability(check('https://ciel.party/watch?v=bad'), fetchPlayer)).json(), { available: false });
+  assert.deepEqual(await (await playerAvailability(check('https://ciel.party.evil.example/watch?v=abcdefghijk'), fetchPlayer)).json(), { available: false });
+  assert.deepEqual(await (await playerAvailability(check('https://ciel.party@evil.example/watch?v=abcdefghijk'), fetchPlayer)).json(), { available: false });
   assert.deepEqual(await (await playerAvailability(check('https://ciel.party/watch?v=abcdefghijk'), async () => { throw Error('offline'); })).json(), { available: false });
 });
 
