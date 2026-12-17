@@ -71,6 +71,7 @@ import { describeStream } from '@/shell/NerdStats';
 import { albumPageFor, artistPageFor } from '@/shell/nowPlayingLinks';
 import { openSongInfo } from '@/shell/SongInfoDialog';
 import { convertVersion, revertToOriginal, upgradeQuality, usePlayer } from '@/state/player';
+import { useAiMusic } from '@/state/aiMusic';
 import { copyText, toast } from '@/state/toast';
 import { useUi } from '@/state/ui';
 
@@ -394,6 +395,7 @@ function TrackMenuItems({
 }) {
   const [view, setView] = useState<'main' | 'playlists' | 'sleep-timer'>('main');
   const signedIn = useSignedIn();
+  const reported = useAiMusic((s) => s.reported.includes(track.videoId));
   const automix = usePlayer((s) => s.automix);
   const sleepEndsAt = useSleepTimer((s) => s.endsAt);
   const sleepAfterTrack = useSleepTimer((s) => s.afterTrack);
@@ -535,6 +537,10 @@ function TrackMenuItems({
       <MenuItem icon={<InfoIcon size={17} />} onSelect={() => (onClose(), openSongInfo(track))}>
         About this song
       </MenuItem>
+      {/^[A-Za-z0-9_-]{11}$/.test(track.videoId) && <MenuItem icon={<UpgradeIcon size={17} />} onSelect={() => {
+        useAiMusic.getState().toggleReport(track.videoId); onClose();
+        toast(reported ? 'AI report removed' : 'Reported as AI music');
+      }}>{reported ? 'Undo AI report' : 'Report as AI music'}</MenuItem>}
 
       {nowPlaying && (
         <>

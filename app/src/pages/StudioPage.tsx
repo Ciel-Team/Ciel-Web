@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
+import { PrefetchLink } from '@/components/PrefetchLink';
 import { ArrowDown, ArrowUp, Lock, Play, Radio, Unlock, X } from 'lucide-react';
 import { PageHeader } from '@/components/PageHeader';
 import { NeedsExtension } from '@/components/music/States';
@@ -133,6 +134,7 @@ export default function StudioPage() {
     <>
       <PageHeader title="Playlist Studio" />
       <main className="mx-(--body-gutter) flex max-w-3xl flex-col gap-4 py-5">
+        <PrefetchLink to="/studio/year-by-year" className={button}>Year by Year</PrefetchLink>
         <p className="type-body-tall text-secondary">Describe a mix, review the search terms, then edit and save your playlist.</p>
         <label className="flex flex-col gap-2 type-body-emphasized">
           Your request

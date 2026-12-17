@@ -1,6 +1,7 @@
 import type { DetectedExtension } from '@ciel/shared/bridge';
 import { create } from 'zustand';
 import type { Track } from '@/data/music/types';
+import { checkYoutubeAi, hidesTrack, useAiMusic } from '@/state/aiMusic';
 import { extensionQueryKey } from '@/extension/useExtension';
 import { artworkAtPixels } from '@/lib/artwork';
 import { queryClient } from '@/lib/queryClient';
@@ -1131,6 +1132,18 @@ async function startAt(at: number, { startSec = 0, auto = false, autoplay = true
       if (autoplay) applyVolumes();
     } else if (!autoplay) usePlayer.setState({ status: 'paused' });
     afterTrackStarted();
+    if (entry.tier === 'autoplay' && !inParty()) {
+      const id = entry.track.videoId;
+      const skip = () => {
+        const current = usePlayer.getState();
+        if (current.queue[current.index]?.track.videoId === id && current.queue[current.index]?.tier === 'autoplay' &&
+            !inParty() && planNext(true)?.kind === 'index') void advance(true);
+      };
+      if (hidesTrack(entry.track)) skip();
+      else if (useAiMusic.getState().hideAll) void checkYoutubeAi(id).then((labeled) => {
+        if (labeled && useAiMusic.getState().hideAll) skip();
+      });
+    }
     convertNextMusicOnly();
     syncAutomix();
   } catch (error) {
@@ -1264,7 +1277,7 @@ function refillAutoplay(force = false, anySeed = false): Promise<void> {
       const current = usePlayer.getState();
       const extra = extendStation(
         current.queue.map((e) => e.track),
-        candidates,
+        candidates.filter((candidate) => !hidesTrack(candidate.track)),
         needed,
         // Music-only stations stay on catalogue cuts even when a video seeded them.
         seedIsVideo && !musicOnlyActive(),

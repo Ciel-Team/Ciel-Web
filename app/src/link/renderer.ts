@@ -69,6 +69,16 @@ function saveLists(lists: LocalList[]) {
     useGuestLibrary.getState().setItem(item, true);
   }
 }
+export function putLocalList(list: LocalList) {
+  const lists = localLists().filter((l) => l.id !== list.id);
+  saveLists([...lists, list]);
+}
+export function removeLocalList(id: string) {
+  saveLists(localLists().filter((l) => l.id !== id));
+  const guest = useGuestLibrary.getState();
+  const item = guest.items.find((i) => i.kind === 'playlist' && i.id === 'local:offline:' + id);
+  if (item) guest.setItem(item, false);
+}
 export async function exportLibrary() {
   const { tracks, items } = useGuestLibrary.getState();
   const shelf = (i: MusicItem) => ({ browseId: i.id, title: i.title, subtitle: i.subtitle, thumbnailUrl: i.thumbnail });

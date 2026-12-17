@@ -8,6 +8,7 @@ import type { Track } from '@/data/music/types';
 import { HomeSkeleton } from '@/skeletons/PageSkeletons';
 import { NeteaseDaily } from '@/netease/daily';
 import { ShelfSkeleton } from '@/skeletons/ShelfSkeleton';
+import { hidesItem, hidesTrack, useAiMusic } from '@/state/aiMusic';
 
 const RECENT_TITLE = 'Recently Played';
 const RECENT_LIMIT = 20;
@@ -29,7 +30,8 @@ function useRecentlyPlayed(): Track[] {
 export default function HomePage() {
   const { missing } = useYouTubeReady();
   const home = useHome();
-  const recent = useRecentlyPlayed();
+  const preferences = useAiMusic();
+  const recent = useRecentlyPlayed().filter((track) => !hidesTrack(track, preferences));
   const sentinel = useRef<HTMLDivElement>(null);
 
   // Loads the next shelves before the bottom comes into view; after a failed
@@ -70,6 +72,8 @@ export default function HomePage() {
   // YouTube's feed can carry its own, older Recently Played; the history wins, as on the phone.
   const shelves = home.data.pages
     .flatMap((page) => page.data)
+    .map((shelf) => ({ ...shelf, items: shelf.items.filter((item) => !hidesItem(item, preferences)) }))
+    .filter((shelf) => shelf.items.length > 0)
     .filter((shelf) => !(recent.length > 0 && shelf.title.trim().toLowerCase() === RECENT_TITLE.toLowerCase()));
   return (
     <>
