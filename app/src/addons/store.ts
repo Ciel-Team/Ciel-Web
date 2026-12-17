@@ -32,6 +32,18 @@ export type AddonHealth =
   | { kind: 'unreachable'; reason: string };
 
 const SETTINGS_KEY = 'ciel:addons';
+const DEFAULTS_KEY = 'ciel:addon-defaults-v1';
+const WEB_SOURCES_KEY = 'ciel:web-addons-v1';
+const DEFAULT_SOURCES = [
+  { id: 'ciel-default-flachires', label: 'Ciel Multi Source', baseUrl: 'https://flachires.ciel.party', enabled: true },
+  { id: 'ciel-default-archive', label: 'Ciel Internet Archive', baseUrl: 'https://archive.ciel.party', enabled: false },
+] as const;
+
+/** Seed once, retaining existing choices and allowing the user to remove a default later. */
+export function withDefaultSources(sources: AddonConfig[]): AddonConfig[] {
+  return [...sources, ...DEFAULT_SOURCES.filter((d) => !sources.some((s) => s.baseUrl.replace(/\/+$/, '') === d.baseUrl))
+    .map((d) => ({ ...d, qualityOptions: [], pickedQuality: null, cielAuth: null }))];
+}
 
 interface AddonsState {
   loaded: boolean;
@@ -81,7 +93,7 @@ export const useAddons = create<AddonsState>()((set, get) => {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify({ playFromAddons, directSourceStream, lengthSlackSec }));
   };
   return {
-    loaded: !config.desktop,
+    loaded: false,
     sources: [],
     ...loadSettings(),
     setPlayFromAddons: (playFromAddons) => save({ playFromAddons }),
@@ -140,11 +152,11 @@ let loading: Promise<void> | null = null;
 
 /** Reads the stored list once; every reader awaits this. */
 export function ensureAddonsLoaded(): Promise<void> {
-  if (!config.desktop) return Promise.resolve();
   loading ??= (async () => {
     try {
-      const bridge = await waitForBridge();
-      const answer = bridge ? await bridge.call('addon.loadSources', {}) : { sources: null };
+      const bridge = config.desktop ? await waitForBridge() : null;
+      const answer = bridge ? await bridge.call('addon.loadSources', {}) :
+        { sources: config.desktop ? null : JSON.parse(localStorage.getItem(WEB_SOURCES_KEY) ?? 'null') as unknown[] | null };
       const sources = (answer.sources ?? []).flatMap((raw) => {
         const s = raw as Partial<AddonConfig>;
         return s && typeof s.id === 'string' && typeof s.baseUrl === 'string'
@@ -161,7 +173,13 @@ export function ensureAddonsLoaded(): Promise<void> {
             ]
           : [];
       });
-      useAddons.setState({ sources, loaded: true });
+      if ((!config.desktop || bridge) && localStorage.getItem(DEFAULTS_KEY) !== '1') {
+        const seeded = withDefaultSources(sources);
+        if (bridge) await bridge.call('addon.saveSources', { sources: seeded });
+        else localStorage.setItem(WEB_SOURCES_KEY, JSON.stringify(seeded));
+        localStorage.setItem(DEFAULTS_KEY, '1');
+        useAddons.setState({ sources: seeded, loaded: true });
+      } else useAddons.setState({ sources, loaded: true });
     } catch (error) {
       trackLog.w(`addons: couldn’t read the saved list: ${String(error)}`);
       useAddons.setState({ loaded: true });
@@ -179,6 +197,11 @@ function publish(next: AddonConfig[]): void {
       clients.get(old.id)?.client.clear();
       clients.delete(old.id);
     }
+  }
+  if (!config.desktop) {
+    try { localStorage.setItem(WEB_SOURCES_KEY, JSON.stringify(next)); }
+    catch (error) { trackLog.w(`addons: couldn’t save the list: ${String(error)}`); }
+    return;
   }
   void getBridge()
     ?.call('addon.saveSources', { sources: next })

@@ -12,6 +12,12 @@ import '@/styles/global.css';
 
 const router = createBrowserRouter(routes);
 
+// The desktop bridge only delivers validated local routes.
+const desktop = (window as unknown as { cielDesktop?: { onDeepLink?: (cb: (route: string) => void) => () => void } }).cielDesktop;
+desktop?.onDeepLink?.((route) => {
+  if (route.startsWith('/') && !route.startsWith('//')) void router.navigate(route);
+});
+
 applyGlassMode();
 startWebProfileSync();
 startLinkRenderer();

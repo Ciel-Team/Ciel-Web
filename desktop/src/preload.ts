@@ -24,6 +24,12 @@ import {
  */
 contextBridge.exposeInMainWorld('cielDesktop', {
   platform: process.platform,
+  onDeepLink: (callback: (route: string) => void) => {
+    const handler = (_event: unknown, route: string) => callback(route);
+    ipcRenderer.on('ciel-desktop:deep-link', handler);
+    void ipcRenderer.invoke('ciel-desktop:deep-link-ready');
+    return () => ipcRenderer.removeListener('ciel-desktop:deep-link', handler);
+  },
   link: {
     snapshot: () => ipcRenderer.invoke('ciel-link:snapshot'),
     open: () => ipcRenderer.invoke('ciel-link:open'),

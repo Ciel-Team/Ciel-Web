@@ -3,6 +3,10 @@
 # .github/workflows/desktop.yml, one runner per OS.
 appId: app.ciel.haze.desktop
 productName: Ciel
+protocols:
+  - name: Ciel links
+    schemes:
+      - ciel
 copyright: See bundled license and source notices
 directories:
   output: release

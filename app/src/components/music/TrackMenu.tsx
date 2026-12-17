@@ -180,7 +180,7 @@ function SleepTimerChoices({ onBack, onDone }: { onBack: () => void; onDone: () 
       <div className="flex items-center gap-2 rounded-[9px] px-2 py-1">
         <span className="inline-grid w-3.5 flex-none" />
         <button
-          className="min-w-0 flex-1 truncate rounded-[7px] py-0.5 text-start type-body text-primary hover:bg-quinary"
+          className="min-w-0 flex-1 truncate rounded-full py-0.5 text-start type-body text-primary hover:bg-quinary"
           onClick={() => choose(customMinutes)}
         >
           Custom · {sleepDuration(customMinutes)}

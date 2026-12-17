@@ -46,15 +46,6 @@ export default function AddonsPage() {
   const inParty = useParty((s) => !!s.code);
   useEffect(() => void ensureAddonsLoaded(), []);
 
-  if (!config.desktop) {
-    return (
-      <div className={settingsUi.centered}>
-        <PageHeader title="Sources" back fallback="/settings" />
-        <p className={`${settingsUi.footer} mt-5`}>Addons work in Ciel for desktop and Android.</p>
-      </div>
-    );
-  }
-
   return (
     <div className={settingsUi.centered}>
       <PageHeader title="Sources" back fallback="/settings" />
@@ -95,7 +86,7 @@ export default function AddonsPage() {
           Original in the song’s menu do it by hand.
         </p>
 
-        <h2 className={settingsUi.sectionHeader}>Your sources</h2>
+        {config.desktop && <><h2 className={settingsUi.sectionHeader}>Your sources</h2>
         <section className={settingsUi.group}>
           <Toggle label="YouTube Music" detail="Use YouTube Music as the fallback for songs. YouTube videos and browsing remain available."
             checked={builtin.youtube} onChange={(v) => builtin.set('youtube', v)} />
@@ -103,7 +94,7 @@ export default function AddonsPage() {
             checked={builtin.jiosaavn} onChange={(v) => builtin.set('jiosaavn', v)} />
           <Toggle label="NetEase Cloud Music" detail="Find matching recordings in NetEase. Your account and regional availability may affect playback."
             checked={builtin.netease} onChange={(v) => builtin.set('netease', v)} />
-        </section>
+        </section></>}
         <h2 className={settingsUi.sectionHeader}>Addons</h2>
         <section className={settingsUi.group}>
           {loaded && sources.map((source, i) => <AddonRow key={source.id} source={source} first={i === 0} last={i === sources.length - 1} />)}
@@ -112,6 +103,7 @@ export default function AddonsPage() {
         <p className={settingsUi.footer}>
           An addon is a server you host or were given a link to. Ciel asks it for songs over plain HTTP; no code is downloaded or run.
           Addons are asked in this order, before YouTube Music.
+          {!config.desktop && ' Web sources must allow browser requests. Their addresses are stored in this browser.'}
         </p>
       </div>
     </div>

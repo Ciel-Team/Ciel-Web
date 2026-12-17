@@ -7,6 +7,7 @@ import { lyricsGet } from '@/lyrics/http';
 import { normalized } from './apple/artistPage';
 
 export const MAX_SIGNATURE_API_URL_LENGTH = 500;
+export const DEFAULT_SIGNATURE_API_URL = 'https://signature.ciel.party';
 const USER_AGENT = 'Ciel/1.10.0 (Desktop; +https://ciel.party)';
 const PAPER_LUMINANCE = 0.92;
 const SCAN_WHITE_FRACTION = 0.55;
@@ -41,8 +42,8 @@ export const useArtistSignatureSettings = create<{
 }>()(
   persist(
     (set) => ({
-      enabled: false,
-      apiUrl: '',
+      enabled: true,
+      apiUrl: DEFAULT_SIGNATURE_API_URL,
       setEnabled: (enabled) => set({ enabled }),
       setApiUrl: (raw) => set({ apiUrl: normalizeSignatureApiUrl(raw) }),
       hydrate: (patch) =>
@@ -51,7 +52,13 @@ export const useArtistSignatureSettings = create<{
           apiUrl: typeof patch.apiUrl === 'string' ? normalizeSignatureApiUrl(patch.apiUrl) : s.apiUrl,
         })),
     }),
-    { name: 'ciel:signature', version: 1 },
+    {
+      name: 'ciel:signature', version: 2,
+      migrate: (saved) => {
+        const state = saved as { enabled?: boolean; apiUrl?: string };
+        return { ...state, ...(state.apiUrl?.trim() ? {} : { enabled: true, apiUrl: DEFAULT_SIGNATURE_API_URL }) };
+      },
+    },
   ),
 );
 

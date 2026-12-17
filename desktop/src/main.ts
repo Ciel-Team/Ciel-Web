@@ -26,6 +26,7 @@ import { serveUpdates } from './updates';
 import { disposeExclusiveSync, getExclusiveCapabilities, getExclusivePlaybackState, listExclusiveDevices, onExclusiveState, pauseExclusivePlayback, resumeExclusivePlayback, seekExclusivePlayback, startExclusivePlayback, stopExclusivePlayback } from './exclusiveAudio';
 import { accountForget, accountSession, accountSignIn, accountSignOut, accountUpdateUser } from './cielAccount';
 import { serveLink } from './link/ipc';
+import { deepLinkArgument, deepLinkRoute } from './deepLink';
 import { searchNetease } from './netease';
 import { searchSaavn, streamSaavn } from './jiosaavn';
 import { NeteaseAccount } from './neteaseAccount';
@@ -79,6 +80,38 @@ if (!app.requestSingleInstanceLock()) app.quit();
 
 let mainWindow: BrowserWindow | null = null;
 let thumbar: ThumbarController | null = null;
+let rendererReady = false;
+let pendingLink = deepLinkArgument(process.argv);
+
+function receiveLink(route: string | null) {
+  if (!route) return;
+  pendingLink = route;
+  if (rendererReady && mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('ciel-desktop:deep-link', route);
+    pendingLink = null;
+  }
+}
+
+app.on('open-url', (event, url) => {
+  event.preventDefault();
+  const route = deepLinkRoute(url);
+  receiveLink(route);
+  if (route && app.isReady()) showMainWindow();
+});
+
+app.on('second-instance', (_event, args) => {
+  receiveLink(deepLinkArgument(args));
+  if (app.isReady()) showMainWindow();
+});
+
+ipcMain.handle('ciel-desktop:deep-link-ready', (event) => {
+  if (!fromPage(event)) return;
+  rendererReady = true;
+  if (pendingLink && mainWindow) {
+    mainWindow.webContents.send('ciel-desktop:deep-link', pendingLink);
+    pendingLink = null;
+  }
+});
 
 // ---- The site, from the app's own files ------------------------------------------
 
@@ -258,6 +291,7 @@ function createMainWindow(): void {
   });
 
   mainWindow.once('ready-to-show', () => mainWindow?.show());
+  mainWindow.webContents.on('did-start-loading', () => { rendererReady = false; });
   thumbar?.attach(mainWindow);
 
   // Tell the page when the window enters or leaves OS full screen, so the
@@ -298,6 +332,7 @@ function createMainWindow(): void {
   releaseMemoryWhileHidden(mainWindow);
 
   mainWindow.on('closed', () => {
+    rendererReady = false;
     mainWindow = null;
     discord.allPagesClosed();
     // Sign-in windows don't outlive the player (macOS keeps the app itself running).
@@ -316,7 +351,6 @@ function showMainWindow(): void {
   mainWindow.focus();
 }
 
-app.on('second-instance', showMainWindow);
 
 /** The page's Settings → Desktop section (web/app/src/desktop.ts, through preload.ts). */
 async function serveDesktopSettings(): Promise<void> {
@@ -374,6 +408,11 @@ async function serveDesktopSettings(): Promise<void> {
 }
 
 app.whenReady().then(async () => {
+  if (process.defaultApp && process.argv[1]) {
+    app.setAsDefaultProtocolClient('ciel', process.execPath, [process.argv[1]]);
+  } else {
+    app.setAsDefaultProtocolClient('ciel');
+  }
   ensureAppFolders();
   serveRenderer();
   serveAddonMedia(PAGE_ORIGIN);

@@ -212,7 +212,7 @@ function AddonResults({ query }: { query: string }) {
 }
 
 const scopeButton =
-  'rounded-[7px] px-3 py-[3px] type-callout-emphasized text-secondary aria-pressed:bg-segmented-selected aria-pressed:text-primary aria-pressed:shadow-[0_1px_3px_rgb(0_0_0/0.12)]';
+  'rounded-full px-3 py-[3px] type-callout-emphasized text-secondary aria-pressed:bg-segmented-selected aria-pressed:text-primary aria-pressed:shadow-[0_1px_3px_rgb(0_0_0/0.12)]';
 
 function YouTubeResults({ query }: { query: string }) {
   const results = useQuery({ queryKey: ['youtube', 'search', query], queryFn: () => searchYouTube(query), staleTime: 5 * 60_000 });
@@ -232,7 +232,7 @@ function ScopePicker({ scope, onChange }: { scope: SearchScope; onChange: (scope
   useEffect(() => void ensureAddonsLoaded(), []);
   return (
     <div className="mx-(--body-gutter) mt-1 flex">
-      <div className="inline-flex gap-0.5 rounded-[9px] bg-segmented p-0.5" role="group" aria-label="Search in">
+      <div className="inline-flex gap-0.5 rounded-full bg-segmented p-0.5" role="group" aria-label="Search in">
         <button className={scopeButton} aria-pressed={scope === 'music'} onClick={() => onChange('music')}>
           YouTube Music
         </button>

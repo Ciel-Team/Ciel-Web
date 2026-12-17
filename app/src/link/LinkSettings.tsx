@@ -58,7 +58,7 @@ export function LinkSettings() {
       <h2 className={settingsUi.sectionHeader}>Ciel Connect</h2>
       <section className={settingsUi.group}>
         <div className="space-y-3 px-4 py-4">
-          <p className="type-body text-secondary">Pair with Ciel on your local network to control playback and optionally sync your library.</p>
+          <p className="type-body text-secondary">Pair with Ciel on your local network to control playback and optionally sync your library. Paired phones reconnect automatically while Ciel is running.</p>
           {snapshot?.pairing ? (
             <div className="space-y-2">
               <p>On the other device, enter <strong className="select-all text-xl tracking-widest">{snapshot.pairing.code}</strong></p>
@@ -117,7 +117,9 @@ export function LinkSettings() {
         {snapshot?.devices.map((device) => (
           <div key={device.id} className="space-y-2 border-t border-white/10 px-4 py-3">
             <div className="flex items-center justify-between gap-2">
-              <button className="text-left font-medium" onClick={() => setSelected(selected === device.id ? '' : device.id)}>{device.name}</button>
+              <button className="text-left font-medium" onClick={() => setSelected(selected === device.id ? '' : device.id)}>
+                {device.name} <span className="type-caption font-normal text-secondary">{device.connected ? 'Connected' : 'Paired'}</span>
+              </button>
               <button className={settingsUi.secondaryButton} disabled={busy} onClick={() => void run(async () => {
                 setSnapshot(await api.forget(device.id)); if (selected === device.id) setSelected('');
               })}>Forget</button>

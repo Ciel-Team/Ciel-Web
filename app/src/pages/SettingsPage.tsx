@@ -53,7 +53,7 @@ export default function SettingsPage() {
   const q = query.trim().toLowerCase();
   const match = (title: string) => !q || title.toLowerCase().includes(q);
   const accountMatch = match('Accounts') || match('Accounts and services');
-  const addonsMatch = config.desktop && (match('Addons') || match('Sources'));
+  const addonsMatch = match('Addons') || match('Sources');
   const desktopMatch = config.desktop && (match('Desktop') || match('Tray') || match('Menu Bar'));
   const generalMatch =
     addonsMatch || desktopMatch || ['Downloads', 'Playback', 'App lock', 'What you see', 'Appearance'].some((title) => match(title));

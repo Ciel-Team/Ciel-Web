@@ -87,19 +87,19 @@
   --systemSecondary-onDark: #ffffffa3;
   --systemTertiary-onDark: #ffffff66;
 
-  --keyColor: #8b2cf5;
-  --keyColor-rgb: 139, 44, 245;
-  --keyColor-rollover: #7417dc;
-  --keyColor-pressed: #6a12c9;
-  --keyColorBG: #8b2cf5;
-  --keyGradient: linear-gradient(135deg, #b14cff 0%, #8b2cf5 50%, #5b21d6 100%);
-  /* Flow palette, light to deep, after the still site background (diimhaze.github.io/still). */
-  --keyFlow-1: #f1e4ff;
-  --keyFlow-2: #c084fc;
-  --keyFlow-3: #8b2cf5;
-  --keyFlow-4: #5b21d6;
-  --keyFlow-5: #2e0b6e;
-  --selectionColor: #8b2cf5;
+  --keyColor: #3546ef;
+  --keyColor-rgb: 53, 70, 239;
+  --keyColor-rollover: #293bd8;
+  --keyColor-pressed: #2230bc;
+  --keyColorBG: #3546ef;
+  --keyGradient: linear-gradient(135deg, #a9b2ff 0%, #3546ef 50%, #151c9c 100%);
+  /* Blue and lavender from the looping background. */
+  --keyFlow-1: #e3e6ff;
+  --keyFlow-2: #a9b2ff;
+  --keyFlow-3: #3546ef;
+  --keyFlow-4: #151c9c;
+  --keyFlow-5: #090e50;
+  --selectionColor: #3546ef;
   --keyColor-focus-color: rgba(var(--keyColor-rgb), 0.6);
 
   --systemRed: #ff3b30;
@@ -178,18 +178,18 @@
     --systemQuaternary: #ffffff1a;
     --systemQuinary: #ffffff0d;
 
-    --keyColor: #b266ff;
-    --keyColor-rgb: 178, 102, 255;
-    --keyColor-rollover: #c387ff;
-    --keyColor-pressed: #a24bff;
-    --keyColorBG: #9d3cff;
-    --keyGradient: linear-gradient(135deg, #d38cff 0%, #a24bff 50%, #7b2ff7 100%);
-    --keyFlow-1: #f5ebff;
-    --keyFlow-2: #d38cff;
-    --keyFlow-3: #a24bff;
-    --keyFlow-4: #7b2ff7;
-    --keyFlow-5: #3b1291;
-    --selectionColor: #7a2fd6;
+    --keyColor: #8994ff;
+    --keyColor-rgb: 137, 148, 255;
+    --keyColor-rollover: #a9b2ff;
+    --keyColor-pressed: #6876ff;
+    --keyColorBG: #4859ef;
+    --keyGradient: linear-gradient(135deg, #c6cdff 0%, #6876ff 50%, #2637d6 100%);
+    --keyFlow-1: #e3e6ff;
+    --keyFlow-2: #a9b2ff;
+    --keyFlow-3: #6876ff;
+    --keyFlow-4: #2637d6;
+    --keyFlow-5: #10186c;
+    --selectionColor: #4859ef;
 
     --systemRed: #ff453a;
     --systemGreen: #32d74b;

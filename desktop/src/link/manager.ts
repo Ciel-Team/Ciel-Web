@@ -10,6 +10,7 @@ import { AuthVerifier, authHeader, equal, newPair, sharedKey } from './crypto';
 import { LinkRelay } from './relay';
 import { LocalFileReceiver, safeFileName } from './files';
 import { listAudio, registerAudio } from './localAudio';
+import { SocketLinks } from './socket';
 
 interface Device { id: string; name: string; kind: string; key: string; host: string | null; port: number; at: number }
 interface Stored { id: string; devices: Device[]; sharing: boolean; fileSharing?: boolean; relay?: boolean; relaySecret?: string }
@@ -72,6 +73,8 @@ export class LinkManager {
       ? result.filePath : null;
   }, registerAudio);
   private stored: Stored = { id: randomUUID(), devices: [], sharing: false };
+  private readonly sockets = new SocketLinks(() => this.stored.id, () => this.stored.devices, privateAddress,
+    (method, path, auth, body) => this.routeRemote(method, path, auth, body));
   private pairing: { code: string; port: number; host: string | null } | null = null;
   private pairServer: Server | null = null;
   private remoteServer: Server | null = null;
@@ -96,6 +99,7 @@ export class LinkManager {
       } catch { /* An unreadable keychain entry cannot authorize a device. */ }
     }
     if (this.stored.devices.length) void this.ensureRemote().catch(() => undefined);
+    this.sockets.start();
     if (this.stored.relay && this.stored.relaySecret) this.relay.start(this.stored.id, this.stored.relaySecret);
   }
   private save() {
@@ -107,13 +111,14 @@ export class LinkManager {
   }
   snapshot() {
     return { id: this.stored.id, name: this.name, sharing: this.stored.sharing, fileSharing: this.stored.fileSharing ?? false, audio: listAudio(), relay: this.stored.relay ?? false, pairing: this.pairing,
-      devices: this.stored.devices.map(({ key: _key, ...d }) => d), nearby: [...this.nearby.values()] };
+      devices: this.stored.devices.map(({ key: _key, ...d }) => ({ ...d, connected: this.sockets.connected(d.id) })), nearby: [...this.nearby.values()] };
   }
   private saveDevice(device: Device) {
     if (!this.stored.devices.some((d) => d.id === device.id) && this.stored.devices.length >= 10) throw new Error('Device limit reached');
     const old = this.stored.devices;
     this.stored.devices = [...old.filter((d) => d.id !== device.id), device];
     try { this.save(); } catch (e) { this.stored.devices = old; throw e; }
+    this.sockets.start();
   }
   setSharing(value: boolean) {
     const old = this.stored.sharing; this.stored.sharing = value;
@@ -138,6 +143,8 @@ export class LinkManager {
   forget(id: string) {
     const old = this.stored.devices; this.stored.devices = old.filter((d) => d.id !== id);
     try { this.save(); } catch (e) { this.stored.devices = old; throw e; }
+    if (!this.stored.devices.length) this.sockets.stop();
+    else this.sockets.refresh();
     if (!this.stored.devices.length) { this.remoteServer?.close(); this.remoteServer = null; }
     return this.snapshot();
   }
@@ -160,6 +167,7 @@ export class LinkManager {
   }
   scan() { this.discovery(); return this.snapshot(); }
   stop() {
+    this.sockets.stop();
     this.files.close();
     this.relay.stop();
     this.stopDiscovery();
@@ -297,6 +305,10 @@ export class LinkManager {
       throw new Error('Device is unavailable.');
     const body = data === undefined ? Buffer.alloc(0) : Buffer.from(JSON.stringify(data));
     const auth = authHeader(this.stored.id, device.key, method, path, body);
+    if (this.sockets.connected(id)) {
+      const text = await this.sockets.request(id, method, path, auth, body);
+      return JSON.parse(text) as unknown;
+    }
     try {
       if (!device.host || !privateAddress(device.host) || !validPort(device.port)) throw new Error('No local address.');
       const response = await fetch('http://' + device.host + ':' + device.port + path, { method,
