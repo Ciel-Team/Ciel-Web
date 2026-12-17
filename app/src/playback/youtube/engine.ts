@@ -12,6 +12,7 @@ import { desktop, type ExclusiveAudioState } from '@/desktop';
 import { mimeTypeFor, MEDIA_SCHEME, proxied } from '@/addons/media';
 import { addonStreamFor, clearAddonLookups, isAddonKey, streamForKey, type ResolvedAddonStream } from '@/addons/resolve';
 import { activeAddons, ensureAddonsLoaded, lengthSlackSec, useAddons } from '@/addons/store';
+import { builtinStreamFor, useBuiltinSources } from '@/addons/builtin';
 import {
   allowUpgrades,
   beginUpgrade,
@@ -317,11 +318,12 @@ export class YouTubeEngine {
       // A YouTube Music track: its addon copy is looked for from the start
       // (SourceResolver). A track put back on YouTube's own copy isn't.
       const lookup = meta && config.desktop && !youtubeOnly && !isVideo && !isPinned(videoId) ? this.lookUp(meta) : null;
-      const direct = useAddons.getState().directSourceStream && !inParty;
+      const builtin = useBuiltinSources.getState();
+      const direct = (useAddons.getState().directSourceStream || builtin.jiosaavn || builtin.netease || !builtin.youtube) && !inParty;
       let addonFailed = false;
       if (lookup && meta && direct) {
         // Direct Source Stream: the addons are waited for, and YouTube is the fallback.
-        const resolved = await Promise.race([lookup.promise, sleep(LOOKUP_TIMEOUT_MS).then(() => null)]);
+        const resolved = await Promise.race([lookup.promise, sleep(builtin.youtube ? LOOKUP_TIMEOUT_MS : 25_000).then(() => null)]);
         this.checkCurrent(generation);
         if (resolved) {
           const fromAddon = await this.playAddon(player, videoId, resolved, meta, startSec, autoplay, generation, started);
@@ -330,6 +332,9 @@ export class YouTubeEngine {
         } else if (!lookup.settled) {
           trackLog.w(`no addon answered within ${LOOKUP_TIMEOUT_MS / 1000}s; starting on YouTube, still looking`, videoId);
         }
+      }
+      if (config.desktop && meta && !isVideo && !youtubeOnly && !inParty && !builtin.youtube) {
+        throw new UnplayableError('YouTube Music is off and no enabled source could play this song');
       }
       this.proxyMedia = false;
       this.addonPlaying = null;
@@ -427,7 +432,10 @@ export class YouTubeEngine {
     const abort = new AbortController();
     this.trackAbort = abort;
     const lookup: Lookup = { promise: Promise.resolve(null), settled: false, value: null };
-    lookup.promise = addonStreamFor(targetOf(meta), abort.signal)
+    lookup.promise = (async () => {
+      const target = targetOf(meta);
+      return await addonStreamFor(target, abort.signal) ?? await builtinStreamFor(target, abort.signal);
+    })()
       .catch((error: unknown) => {
         trackLog.w(`addon lookup failed: ${describe(error)}`);
         return null;
@@ -727,7 +735,7 @@ export class YouTubeEngine {
     this.current = null;
     this.direct = null;
     // The SABR adapter's dispose() unregisters Shaka's http(s) schemes; the addon's go through ours too.
-    for (const scheme of ['http', 'https', MEDIA_SCHEME]) {
+    for (const scheme of ['http', 'https', MEDIA_SCHEME, 'ciel-local']) {
       shaka.net.NetworkingEngine.registerScheme(scheme, shaka.net.HttpFetchPlugin.parse, shaka.net.NetworkingEngine.PluginPriority.FALLBACK);
     }
     this.proxyMedia = true;

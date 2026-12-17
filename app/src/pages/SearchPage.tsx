@@ -22,8 +22,6 @@ import { PlayingIndicator } from '@/components/music/PlayingIndicator';
 import { SkeletonBlock, SkeletonLine } from '@/components/Skeleton';
 import { ShelfSkeleton } from '@/skeletons/ShelfSkeleton';
 import { usePlayer } from '@/state/player';
-import { desktop } from '@/desktop';
-import { neteaseTracks } from '@/netease/search';
 import { searchYouTube } from '@/data/music/youtubeSearch';
 
 const KIND_LABEL: Record<MusicItem['kind'], string> = {
@@ -216,21 +214,6 @@ function AddonResults({ query }: { query: string }) {
 const scopeButton =
   'rounded-[7px] px-3 py-[3px] type-callout-emphasized text-secondary aria-pressed:bg-segmented-selected aria-pressed:text-primary aria-pressed:shadow-[0_1px_3px_rgb(0_0_0/0.12)]';
 
-function NeteaseResults({ query }: { query: string }) {
-  const results = useQuery({
-    queryKey: ['netease', 'search', query],
-    queryFn: () => desktop!.netease!.search(query),
-    staleTime: 5 * 60_000,
-    retry: false,
-  });
-  if (results.isError) return <LoadError error={results.error} onRetry={() => void results.refetch()} />;
-  if (!results.data) return <ResultsSkeleton />;
-  if (!results.data.length) return <EmptyState title="Nothing found" detail={`NetEase has no songs for “${query}”.`} />;
-  return <section aria-label="NetEase results" className="mt-3">
-    <TrackList tracks={neteaseTracks(results.data)} variant="playlist" source={{ title: `NetEase: ${query}`, type: 'search' }} />
-  </section>;
-}
-
 function YouTubeResults({ query }: { query: string }) {
   const results = useQuery({ queryKey: ['youtube', 'search', query], queryFn: () => searchYouTube(query), staleTime: 5 * 60_000 });
   if (results.isError) return <LoadError error={results.error} onRetry={() => void results.refetch()} />;
@@ -241,7 +224,7 @@ function YouTubeResults({ query }: { query: string }) {
   </section>;
 }
 
-type SearchScope = 'music' | 'youtube' | 'addons' | 'netease';
+type SearchScope = 'music' | 'youtube' | 'addons';
 
 /** YouTube Music or your addons, under the field (the phone's search source chips). Desktop, with an addon on. */
 function ScopePicker({ scope, onChange }: { scope: SearchScope; onChange: (scope: SearchScope) => void }) {
@@ -259,9 +242,6 @@ function ScopePicker({ scope, onChange }: { scope: SearchScope; onChange: (scope
         {config.desktop && anyAddon && <button className={scopeButton} aria-pressed={scope === 'addons'} onClick={() => onChange('addons')}>
           Addons
         </button>}
-        {desktop?.netease && <button className={scopeButton} aria-pressed={scope === 'netease'} onClick={() => onChange('netease')}>
-          NetEase
-        </button>}
       </div>
     </div>
   );
@@ -275,7 +255,7 @@ export default function SearchPage() {
   const requested = params.get('in');
   const scope: SearchScope = requested === 'youtube' ? 'youtube'
     : config.desktop && requested === 'addons' ? 'addons'
-    : desktop?.netease && requested === 'netease' ? 'netease' : 'music';
+    : 'music';
   const setSearch = (q: string, nextScope: SearchScope = scope) =>
     setParams({ ...(q ? { q } : {}), ...(nextScope !== 'music' ? { in: nextScope } : {}) });
 
@@ -292,8 +272,6 @@ export default function SearchPage() {
       <ScopePicker scope={scope} onChange={(next) => setSearch(query, next)} />
       {scope === 'youtube' ? (
         missing ? <NeedsExtension what="and search YouTube" /> : query ? <YouTubeResults query={query} /> : <EmptyState title="Search YouTube" detail="Find videos across YouTube." />
-      ) : scope === 'netease' ? (
-        query ? <NeteaseResults query={query} /> : <EmptyState title="Search NetEase" detail="Find songs in the NetEase catalogue. Anonymous playback availability varies by region and rights." />
       ) : scope === 'addons' ? (
         query ? (
           <AddonResults query={query} />

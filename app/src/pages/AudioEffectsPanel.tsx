@@ -5,6 +5,7 @@ import { ensureAudioEffects, usePlayer } from '@/state/player';
 import { toast } from '@/state/toast';
 import { Toggle } from './IntegrationSettings';
 import { settingsUi } from './settingsStyles';
+import { Select } from '@/components/Select';
 
 const PRESETS: Record<string, number[]> = {
   Flat: [0, 0, 0, 0, 0, 0, 0],
@@ -51,14 +52,12 @@ export function AudioEffectsPanel() {
         <Toggle label="Equalizer" detail="Adjust seven frequency bands." icon={<SlidersHorizontal size={18} />}
           checked={s.eqEnabled} disabled={exclusive} onChange={(eqEnabled) => changeEffects({ eqEnabled })} />
         {s.eqEnabled && !exclusive && <>
-          <label className="flex items-center justify-between gap-3 px-4 py-2 type-body">
+          <div className="flex items-center justify-between gap-3 px-4 py-2 type-body">
             Preset
-            <select aria-label="Equalizer preset" className="rounded-lg bg-quaternary px-3 py-2 text-primary"
-              value={preset} onChange={(e) => { const eq = PRESETS[e.target.value]; if (eq) changeEffects({ eq }); }}>
-              {Object.keys(PRESETS).map((name) => <option key={name}>{name}</option>)}
-              {preset === 'Custom' && <option>Custom</option>}
-            </select>
-          </label>
+            <Select label="Equalizer preset" value={preset}
+              options={[...Object.keys(PRESETS), ...(preset === 'Custom' ? ['Custom'] : [])].map((name) => ({ value: name, label: name }))}
+              onChange={(name) => { const eq = PRESETS[name]; if (eq) changeEffects({ eq }); }} />
+          </div>
           {EQ_FREQUENCIES.map((hz, i) => <Slider key={hz} label={hz >= 1000 ? `${hz / 1000} kHz` : `${hz} Hz`}
             min={-12} max={12} step={0.5} value={s.eq[i] ?? 0} display={`${s.eq[i] ?? 0} dB`}
             onChange={(v) => changeEffects({ eq: s.eq.map((g, n) => n === i ? v : g) })} />)}

@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { encodeProfile, type Section } from '@ciel/shared/customization';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { Select } from '@/components/Select';
 import { useCielAccount } from '@/account/cielAccount';
 import {
   applyWebProfile,
@@ -89,22 +90,12 @@ export function CustomizationSection() {
           }}
         />
         <div className={settingsUi.controlRow}>
-          <label className={settingsUi.rowLabel} htmlFor="customization-reset">
+          <span className={settingsUi.rowLabel}>
             Reset
-          </label>
-          <select
-            id="customization-reset"
-            className={settingsUi.input}
-            value={resetChoice}
-            onChange={(e) => setResetChoice(e.target.value as Section | 'all')}
-          >
-            {webSections().map((s) => (
-              <option key={s} value={s}>
-                {SECTION_NAMES[s]}
-              </option>
-            ))}
-            <option value="all">Everything</option>
-          </select>
+          </span>
+          <Select label="Reset section" value={resetChoice}
+            options={[...webSections().map((s) => ({ value: s, label: SECTION_NAMES[s] })), { value: 'all' as const, label: 'Everything' }]}
+            onChange={setResetChoice} />
           <button className="type-body text-key" onClick={() => setConfirmReset(true)}>
             Reset…
           </button>

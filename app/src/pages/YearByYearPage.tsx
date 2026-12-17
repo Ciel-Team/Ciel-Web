@@ -7,9 +7,10 @@ import { useSignedIn, useYouTubeReady } from '@/data/music/queries';
 import type { Track } from '@/data/music/types';
 import { localLists, putLocalList, removeLocalList } from '@/link/renderer';
 import { chooseYear, nextYear, readYears, writeYears, yearPlaylist, type YearSession } from '@/studio/yearByYear';
+import { formUi } from '@/components/FormStyles';
 
-const button = 'rounded-pill bg-quinary px-4 py-2 type-body-emphasized text-primary hover:bg-quaternary disabled:opacity-45';
-const field = 'rounded-xl bg-quinary px-3 py-2 type-body text-primary';
+const button = formUi.button;
+const field = formUi.field;
 const yearNow = new Date().getFullYear();
 
 export default function YearByYearPage() {
@@ -89,12 +90,15 @@ export default function YearByYearPage() {
     <main className="mx-(--body-gutter) flex max-w-3xl flex-col gap-4 py-5">
       {!session ? <>
         <p className="type-body text-secondary">Pick your favourite song from every year. Each winner goes straight into the challenge’s playlist, in year order.</p>
-        <section className="grid gap-3 rounded-2xl bg-surface-raised p-4">
-          <label>Starting year: {start} <input className={field} type="number" min={1950} max={end} value={start} onChange={(e) => setStart(Number(e.target.value))} /></label>
-          <label>Ending year: {end} <input className={field} type="number" min={start} max={yearNow} value={end} onChange={(e) => setEnd(Number(e.target.value))} /></label>
-          <label>Songs per year: {perYear} <input className={field} type="number" min={3} max={20} value={perYear} onChange={(e) => setPerYear(Number(e.target.value))} /></label>
-          <label>Genre, language or artist (optional) <input className={field} maxLength={40} value={genre} onChange={(e) => setGenre(e.target.value)} /></label>
-          <button className={button} disabled={!Number.isInteger(start) || !Number.isInteger(end) || start < 1950 || end > yearNow || start > end || perYear < 3 || perYear > 20} onClick={create}>Start challenge</button>
+        <section className={formUi.panel}>
+          <h2 className="type-title-3-emphasized">Challenge settings</h2>
+          <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
+          <label className={formUi.label}>Starting year <input className={field} type="number" min={1950} max={end} value={start} onChange={(e) => setStart(Number(e.target.value))} /></label>
+          <label className={formUi.label}>Ending year <input className={field} type="number" min={start} max={yearNow} value={end} onChange={(e) => setEnd(Number(e.target.value))} /></label>
+          </div>
+          <label className={formUi.label}>Songs per year <input className={field} type="number" min={3} max={20} value={perYear} onChange={(e) => setPerYear(Number(e.target.value))} /></label>
+          <label className={formUi.label}>Genre, language or artist (optional) <input className={field} maxLength={40} value={genre} onChange={(e) => setGenre(e.target.value)} /></label>
+          <button className={`justify-self-start ${formUi.primary}`} disabled={!Number.isInteger(start) || !Number.isInteger(end) || start < 1950 || end > yearNow || start > end || perYear < 3 || perYear > 20} onClick={create}>Start challenge</button>
         </section>
         {sessions.map((s) => <button className={button} key={s.id} onClick={() => { setOpen(s.id); setYear(nextYear(s)); setStatus(''); }}>{s.title} · {Object.keys(s.winners).length}/{s.end - s.start + 1}</button>)}
       </> : <>

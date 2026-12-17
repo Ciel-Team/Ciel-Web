@@ -13,13 +13,17 @@ interface LinkApi {
   pair(host: string, port: number, code: string): Promise<LinkSnapshot>;
   forget(id: string): Promise<LinkSnapshot>;
   sharing(value: boolean): Promise<LinkSnapshot>;
+  fileSharing(value: boolean): Promise<LinkSnapshot>;
+  forgetAudio(id: string): Promise<LinkSnapshot>;
+  importAudio(): Promise<LinkSnapshot>;
+  bluetooth(): Promise<boolean>;
   relay(value: boolean): Promise<LinkSnapshot>;
   call(id: string, method: string, path: string, body?: unknown): Promise<unknown>;
   respond(id: string, value: unknown, error?: string): Promise<void>;
   onRequest(cb: (request: { id: string; path: string; body: unknown }) => void): () => void;
 }
 export interface LinkSnapshot {
-  id: string; name: string; sharing: boolean; relay: boolean;
+  id: string; name: string; sharing: boolean; fileSharing: boolean; audio: { id: string; name: string }[]; relay: boolean;
   pairing: { code: string; host: string | null; port: number } | null;
   devices: { id: string; name: string; kind: string; host: string | null; port: number; at: number }[];
   nearby: { id: string; name: string; kind: string; host: string; port: number }[];
@@ -156,6 +160,12 @@ function handle(path: string, raw: unknown): unknown {
     return {};
   }
   if (path === '/play' || path === '/queue' || path === '/next') {
+    if (path === '/play' && body.handoff === true) {
+      const song = array(body.songs)[0];
+      if (!song) throw new Error('No song to play.');
+      return import('./handoff').then(({ playRemoteSong }) =>
+        playRemoteSong(song, typeof body.position === 'number' ? body.position : 0)).then(() => ({}));
+    }
     const songs = array(body.songs).map(readSong).filter((t): t is Track => t !== null);
     if (!songs.length) throw new Error('No playable songs.');
     if (path === '/play') {

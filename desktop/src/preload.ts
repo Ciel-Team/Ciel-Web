@@ -32,6 +32,10 @@ contextBridge.exposeInMainWorld('cielDesktop', {
     pair: (host: string, port: number, code: string) => ipcRenderer.invoke('ciel-link:pair', host, port, code),
     forget: (id: string) => ipcRenderer.invoke('ciel-link:forget', id),
     sharing: (value: boolean) => ipcRenderer.invoke('ciel-link:sharing', value),
+    fileSharing: (value: boolean) => ipcRenderer.invoke('ciel-link:file-sharing', value),
+    forgetAudio: (id: string) => ipcRenderer.invoke('ciel-link:forget-audio', id),
+    importAudio: () => ipcRenderer.invoke('ciel-link:import-audio'),
+    bluetooth: () => ipcRenderer.invoke('ciel-link:bluetooth'),
     relay: (value: boolean) => ipcRenderer.invoke('ciel-link:relay', value),
     call: (id: string, method: string, path: string, body?: unknown) => ipcRenderer.invoke('ciel-link:call', id, method, path, body),
     respond: (id: string, value: unknown, error?: string) => ipcRenderer.invoke('ciel-link:respond', id, value, error),
@@ -52,6 +56,10 @@ contextBridge.exposeInMainWorld('cielDesktop', {
     scrobble: (id: string, seconds: number) => ipcRenderer.invoke('ciel-netease:scrobble', id, seconds),
     search: (query: string) => ipcRenderer.invoke('ciel-netease:search', query),
     stream: (id: string) => ipcRenderer.invoke('ciel-netease:stream', id),
+  },
+  jiosaavn: {
+    search: (query: string) => ipcRenderer.invoke('ciel-jiosaavn:search', query),
+    stream: (id: string) => ipcRenderer.invoke('ciel-jiosaavn:stream', id),
   },
   settings: {
     get: () => ipcRenderer.invoke('ciel-desktop:settings'),

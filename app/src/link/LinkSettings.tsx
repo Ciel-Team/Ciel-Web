@@ -5,6 +5,10 @@ import { Toggle } from '@/pages/IntegrationSettings';
 import { exportLibrary, linkApi, mergeLibrary, wireSong, type LinkSnapshot } from './renderer';
 import { useGuestLibrary } from '@/data/music/guestLibrary';
 import { setSyncDownloads, syncDownloadsEnabled } from '@/playback/downloadIndex';
+import { Select } from '@/components/Select';
+import { playRemoteSong } from './handoff';
+import { usePlayer } from '@/state/player';
+import type { Track } from '@/data/music/types';
 
 type RemoteState = { playing?: boolean; song?: { title?: string; artists?: { name?: string }[] }; position?: number;
   duration?: number; shuffle?: boolean; repeat?: number; volume?: number };
@@ -51,7 +55,7 @@ export function LinkSettings() {
   });
   return (
     <>
-      <h2 className={settingsUi.sectionHeader}>Ciel Link</h2>
+      <h2 className={settingsUi.sectionHeader}>Ciel Connect</h2>
       <section className={settingsUi.group}>
         <div className="space-y-3 px-4 py-4">
           <p className="type-body text-secondary">Pair with Ciel on your local network to control playback and optionally sync your library.</p>
@@ -69,13 +73,12 @@ export function LinkSettings() {
             });
           }}>
             <label className="w-full type-callout text-secondary">Pair with another device</label>
-            {!!snapshot?.nearby.length && <select aria-label="Nearby devices" className={settingsUi.input} value="" onChange={(e) => {
-              const device = snapshot.nearby.find((d) => d.id === e.target.value);
+            {!!snapshot?.nearby.length && <Select label="Nearby devices" value="" options={[
+              { value: '', label: 'Nearby devices' }, ...snapshot.nearby.map((d) => ({ value: d.id, label: d.name })),
+            ]} onChange={(id) => {
+              const device = snapshot.nearby.find((d) => d.id === id);
               if (device) { setHost(device.host); setPort(String(device.port)); }
-            }}>
-              <option value="">Nearby devices</option>
-              {snapshot.nearby.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-            </select>}
+            }} />}
             <input aria-label="Local IP address" placeholder="Local IP address" className={settingsUi.inputWide} value={host} onChange={(e) => setHost(e.target.value)} required />
             <input aria-label="Port" placeholder="Port" className={`${settingsUi.input} w-20`} value={port} onChange={(e) => setPort(e.target.value)} required />
             <input aria-label="Pairing code" placeholder="6-digit code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} className={settingsUi.input} value={code} onChange={(e) => setCode(e.target.value)} required />
@@ -86,6 +89,29 @@ export function LinkSettings() {
           checked={snapshot?.relay ?? false} onChange={(v) => void run(async () => setSnapshot(await api.relay(v)))} />
         <Toggle label="Share library" detail="Allow paired devices to read and add to local favorites and playlists." checked={snapshot?.sharing ?? false}
           onChange={(v) => void run(async () => setSnapshot(await api.sharing(v)))} />
+        <Toggle label="Receive audio files" detail="Allow paired Android devices to send audio over your local network. Choose where to save each file."
+          checked={snapshot?.fileSharing ?? false} onChange={(v) => void run(async () => setSnapshot(await api.fileSharing(v)))} />
+        {navigator.platform.startsWith('Win') && <button className={settingsUi.integrationPlain} onClick={() => void run(async () => {
+          if (!await api.bluetooth()) throw new Error('Bluetooth file transfer is unavailable.');
+        })}>Open Windows Bluetooth file transfer</button>}
+        <button className={settingsUi.integrationPlain} onClick={() => void run(async () => setSnapshot(await api.importAudio()))}>
+          Import audio files
+        </button>
+        {!!snapshot?.audio.length && <div className="space-y-2 px-4 py-3">
+          <h3 className="type-body-emphasized">Received audio</h3>
+          {snapshot.audio.map((file) => <div key={file.id} className="flex items-center gap-2">
+            <span className="min-w-0 flex-1 truncate type-body">{file.name}</span>
+            <button className={settingsUi.secondaryButton} onClick={() => {
+              const ext = file.name.split('.').pop()?.toLowerCase();
+              const track: Track = { videoId: `src:@local::${file.id}.${ext}`, title: file.name.replace(/\.[^.]+$/, ''),
+                artists: [{ name: 'Local audio', id: null }], album: null, durationSec: null, explicit: false,
+                thumbnail: null, index: null, plays: null };
+              usePlayer.getState().playTracks([track], 0, { title: 'Received audio', type: 'other' });
+            }}>Play</button>
+            <button className={settingsUi.secondaryButton} onClick={() => void run(async () => setSnapshot(await api.forgetAudio(file.id)))}>Remove</button>
+          </div>)}
+          <p className="type-caption text-secondary">Removing an entry keeps the saved file on your computer.</p>
+        </div>}
         <Toggle label="Download synced songs" detail="Fetch missing songs from your own sources when a paired device shares its downloads."
           checked={syncFiles} onChange={(v) => { setSyncDownloads(v); setSyncFiles(v); }} />
         {snapshot?.devices.map((device) => (
@@ -99,6 +125,12 @@ export function LinkSettings() {
             {selected === device.id && <>
               <p className="type-caption text-secondary">{remote?.song?.title ?? 'Device unavailable or nothing playing'}</p>
               <div className="flex gap-2">
+                <button className={settingsUi.secondaryButton} disabled={busy || !remote?.song} onClick={() => void run(async () => {
+                  if (!remote?.song) return;
+                  await playRemoteSong(remote.song, remote.position ?? 0);
+                  if (remote.playing) await api.call(selected, 'POST', '/control', { action: 'pause' }).catch(() => undefined);
+                  setMessage('Playing on this device.');
+                })}>Play here</button>
                 <button aria-label="Previous" className={settingsUi.secondaryButton} disabled={busy || !remote} onClick={() => control('previous')}><SkipBack size={16} /></button>
                 <button aria-label="Toggle playback" className={settingsUi.secondaryButton} disabled={busy || !remote} onClick={() => control('toggle')}>{remote?.playing ? <Pause size={16} /> : <Play size={16} />}</button>
                 <button aria-label="Next" className={settingsUi.secondaryButton} disabled={busy || !remote} onClick={() => control('next')}><SkipForward size={16} /></button>

@@ -62,6 +62,10 @@ export interface ThumbarState {
 
 interface DesktopApi {
   platform: string;
+  jiosaavn?: {
+    search(query: string): Promise<import('@/netease/types').NeteaseSong[]>;
+    stream(id: string): Promise<{ url: string; kbps: number | null } | null>;
+  };
   netease?: {
     account(): Promise<{ signedIn: boolean; available: boolean; profile: { nickname: string; vip: boolean } | null }>;
     start(): Promise<string>;

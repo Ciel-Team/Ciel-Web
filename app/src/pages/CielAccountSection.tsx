@@ -19,7 +19,7 @@ export function CielAccountSection() {
     void load();
   }, [load]);
 
-  if (providers === null) return null;
+  if (!session && !providers?.length) return null;
   return (
     <section className={`${settingsUi.group} mb-3`} aria-label="Ciel account">
       <div className={settingsUi.integration}>
@@ -28,11 +28,11 @@ export function CielAccountSection() {
         </span>
         <span className={settingsUi.integrationName}>Ciel account</span>
         <span className={settingsUi.value}>
-          {session ? session.user.name : providers.length ? 'Not signed in' : 'Not available on this server'}
+          {session ? session.user.name : 'Not signed in'}
         </span>
       </div>
       {!session &&
-        providers.map((provider) => (
+        providers?.map((provider) => (
           <button key={provider} className={settingsUi.integrationPlain} disabled={busy} onClick={() => void signIn(provider)}>
             Continue with {label[provider]}
           </button>

@@ -24,6 +24,7 @@ import {
 } from '@/addons/store';
 import { Toggle } from './IntegrationSettings';
 import { settingsUi } from './settingsStyles';
+import { useBuiltinSources } from '@/addons/builtin';
 
 /** The phone's "Length difference allowed" slider, as a menu: 0 to 10 seconds. */
 const SLACK_CHOICES = Array.from({ length: MAX_LENGTH_SLACK_SEC - MIN_LENGTH_SLACK_SEC + 1 }, (_, i) => {
@@ -33,6 +34,7 @@ const SLACK_CHOICES = Array.from({ length: MAX_LENGTH_SLACK_SEC - MIN_LENGTH_SLA
 
 /** Addons (the phone's Sources screen, for addons): add, test, order, switch off, pick a quality. */
 export default function AddonsPage() {
+  const builtin = useBuiltinSources();
   const loaded = useAddons((s) => s.loaded);
   const sources = useAddons((s) => s.sources);
   const playFromAddons = useAddons((s) => s.playFromAddons);
@@ -94,6 +96,15 @@ export default function AddonsPage() {
         </p>
 
         <h2 className={settingsUi.sectionHeader}>Your sources</h2>
+        <section className={settingsUi.group}>
+          <Toggle label="YouTube Music" detail="Use YouTube Music as the fallback for songs. YouTube videos and browsing remain available."
+            checked={builtin.youtube} onChange={(v) => builtin.set('youtube', v)} />
+          <Toggle label="JioSaavn" detail="Find matching recordings in JioSaavn. Availability depends on the catalogue and region."
+            checked={builtin.jiosaavn} onChange={(v) => builtin.set('jiosaavn', v)} />
+          <Toggle label="NetEase Cloud Music" detail="Find matching recordings in NetEase. Your account and regional availability may affect playback."
+            checked={builtin.netease} onChange={(v) => builtin.set('netease', v)} />
+        </section>
+        <h2 className={settingsUi.sectionHeader}>Addons</h2>
         <section className={settingsUi.group}>
           {loaded && sources.map((source, i) => <AddonRow key={source.id} source={source} first={i === 0} last={i === sources.length - 1} />)}
           <AddAddon />

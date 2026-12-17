@@ -4,6 +4,7 @@ import { AddonNotFound } from './client';
 import { formatOf, isBetter, isLossless, qualityTier, statesNothingLossy, summary, unplayable, type StreamFormat } from './format';
 import type { AddonStream, AddonTrack } from './models';
 import { desktop } from '@/desktop';
+import { config } from '@/config';
 import { activeAddons, addonById, addonName, clientFor, ensureAddonsLoaded, lengthSlackSec, recordPolicy, useAddons, type AddonConfig } from './store';
 
 /**
@@ -255,6 +256,13 @@ export async function addonStreamFor(
 /** The stream for an addon row the listener picked (a `src:` key), or null. */
 export async function streamForKey(key: string, opts: { fresh?: boolean } = {}): Promise<ResolvedAddonStream | null> {
   const parsed = parseTrackKey(key);
+  if (parsed?.configId === '@local') {
+    const local = parsed.trackId.match(/^([\da-f-]{36})\.(mp3|m4a|aac|flac|wav|ogg|opus|alac|aiff|aif)$/i);
+    if (!config.desktop || !local) return null;
+    return { url: 'ciel-local://audio/' + local[1], transport: null,
+      format: { codec: local[2]!.toLowerCase(), kbps: null, sampleRateHz: null, bitDepth: null },
+      durationSec: null, configId: '@local', sourceName: 'Local audio', trackId: parsed.trackId, belowRequest: false };
+  }
   if (parsed?.configId === '@netease') {
     if (!desktop?.netease || !/^[1-9]\d{0,15}$/.test(parsed.trackId)) return null;
     const stream = await desktop.netease.stream(parsed.trackId);

@@ -7,6 +7,7 @@ import { join, normalize, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { errorResponse, isBridgeRequest, type BridgeEvent, type Capability } from '@ciel/shared/bridge';
 import { handleAddonRequest, isAddonRequest, mediaScheme, serveAddonMedia } from './addons';
+import { localAudioScheme, serveLocalAudio } from './link/localAudio';
 import * as discord from '../../extension/lib/discord';
 import { createCookieWatcher, createDispatcher } from '../../extension/lib/dispatch';
 import { LYRIC_ORIGINS } from '../../extension/lib/lyricHosts';
@@ -26,6 +27,7 @@ import { disposeExclusiveSync, getExclusiveCapabilities, getExclusivePlaybackSta
 import { accountForget, accountSession, accountSignIn, accountSignOut, accountUpdateUser } from './cielAccount';
 import { serveLink } from './link/ipc';
 import { searchNetease } from './netease';
+import { searchSaavn, streamSaavn } from './jiosaavn';
 import { NeteaseAccount } from './neteaseAccount';
 import { browserWindows, closeBrowserWindow, openBrowserWindow, openExternally, opensInApp } from './windows';
 
@@ -53,6 +55,7 @@ protocol.registerSchemesAsPrivileged([
   },
   // Addon audio, fetched without an Origin (addons.ts).
   mediaScheme,
+  localAudioScheme,
 ]);
 
 // Sites see Chrome; Google's sign-in windows keep Electron's own agent (windows.ts).
@@ -337,6 +340,8 @@ async function serveDesktopSettings(): Promise<void> {
   ipcMain.handle('ciel-netease:scrobble', (event, id: unknown, seconds: unknown) => fromPage(event) ? neteaseAccount.scrobble(id, seconds) : null);
   ipcMain.handle('ciel-netease:search', (event, query: unknown) => fromPage(event) ? searchNetease(query) : []);
   ipcMain.handle('ciel-netease:stream', (event, id: unknown) => fromPage(event) ? neteaseAccount.stream(id) : null);
+  ipcMain.handle('ciel-jiosaavn:search', (event, query: unknown) => fromPage(event) ? searchSaavn(query) : []);
+  ipcMain.handle('ciel-jiosaavn:stream', (event, id: unknown) => fromPage(event) ? streamSaavn(id) : null);
   onExclusiveState((state) => {
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('ciel-exclusive:state', state);
   });
@@ -372,6 +377,7 @@ app.whenReady().then(async () => {
   ensureAppFolders();
   serveRenderer();
   serveAddonMedia(PAGE_ORIGIN);
+  serveLocalAudio(PAGE_ORIGIN);
   installHeaderRules();
   serveBridge();
   await serveDesktopSettings();

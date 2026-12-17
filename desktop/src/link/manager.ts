@@ -1,16 +1,18 @@
-import { app, safeStorage } from 'electron';
+import { app, dialog, safeStorage } from 'electron';
 import Bonjour from 'bonjour-service';
 import { randomInt, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { isIPv4 } from 'node:net';
 import { networkInterfaces, hostname } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { AuthVerifier, authHeader, equal, newPair, sharedKey } from './crypto';
 import { LinkRelay } from './relay';
+import { LocalFileReceiver, safeFileName } from './files';
+import { listAudio, registerAudio } from './localAudio';
 
 interface Device { id: string; name: string; kind: string; key: string; host: string | null; port: number; at: number }
-interface Stored { id: string; devices: Device[]; sharing: boolean; relay?: boolean; relaySecret?: string }
+interface Stored { id: string; devices: Device[]; sharing: boolean; fileSharing?: boolean; relay?: boolean; relaySecret?: string }
 export interface Nearby { id: string; name: string; host: string; port: number; kind: string }
 type RendererCall = (path: string, body: unknown) => Promise<unknown>;
 const PAIR_PORT = 47802;
@@ -63,6 +65,12 @@ function listen(server: Server, port: number): Promise<number> {
 
 /** Android Link v2. Pairing is available only while the user has opened it. */
 export class LinkManager {
+  private readonly files = new LocalFileReceiver(async (name) => {
+    if (!this.stored.fileSharing) return null;
+    const result = await dialog.showSaveDialog({ title: 'Receive audio from a paired device', defaultPath: name });
+    return !result.canceled && this.stored.fileSharing && result.filePath && safeFileName(basename(result.filePath))
+      ? result.filePath : null;
+  }, registerAudio);
   private stored: Stored = { id: randomUUID(), devices: [], sharing: false };
   private pairing: { code: string; port: number; host: string | null } | null = null;
   private pairServer: Server | null = null;
@@ -98,7 +106,7 @@ export class LinkManager {
     renameSync(file + '.tmp', file);
   }
   snapshot() {
-    return { id: this.stored.id, name: this.name, sharing: this.stored.sharing, relay: this.stored.relay ?? false, pairing: this.pairing,
+    return { id: this.stored.id, name: this.name, sharing: this.stored.sharing, fileSharing: this.stored.fileSharing ?? false, audio: listAudio(), relay: this.stored.relay ?? false, pairing: this.pairing,
       devices: this.stored.devices.map(({ key: _key, ...d }) => d), nearby: [...this.nearby.values()] };
   }
   private saveDevice(device: Device) {
@@ -110,6 +118,12 @@ export class LinkManager {
   setSharing(value: boolean) {
     const old = this.stored.sharing; this.stored.sharing = value;
     try { this.save(); } catch (e) { this.stored.sharing = old; throw e; }
+    return this.snapshot();
+  }
+  setFileSharing(value: boolean) {
+    const old = this.stored.fileSharing; this.stored.fileSharing = value;
+    try { this.save(); } catch (e) { this.stored.fileSharing = old; throw e; }
+    if (!value) this.files.close();
     return this.snapshot();
   }
   setRelay(value: boolean) {
@@ -146,6 +160,7 @@ export class LinkManager {
   }
   scan() { this.discovery(); return this.snapshot(); }
   stop() {
+    this.files.close();
     this.relay.stop();
     this.stopDiscovery();
     this.remoteServer?.close(); this.remoteServer = null;
@@ -255,6 +270,19 @@ export class LinkManager {
   private async serveRemote(req: IncomingMessage, res: ServerResponse) {
     try {
       if (!localPeer(req)) return json(res, 403, 'Local network only');
+      const target = req.url ?? '/';
+      if (['/files/start', '/files/chunk', '/files/finish'].includes(target)) {
+        if (req.method !== 'POST' || !this.stored.fileSharing) return json(res, 403, 'Local file sharing is off');
+        const body = await bodyOf(req, 180_000);
+        const owner = this.verifier.verify('POST', target, req.headers['x-ciel-auth'] as string | undefined, body,
+          (id) => this.stored.devices.find((d) => d.id === id)?.key);
+        const key = this.stored.devices.find((d) => d.id === owner)?.key;
+        if (!owner || !key) return json(res, 401, 'Unknown device');
+        try {
+          const value = await this.files.handle(target, owner, key, JSON.parse(body.toString()) as Record<string, unknown>);
+          return json(res, 200, value);
+        } catch (e) { return json(res, 409, e instanceof Error ? e.message : 'Transfer failed'); }
+      }
       const body = await bodyOf(req, 4_000_000);
       const reply = await this.routeRemote(req.method ?? '', req.url ?? '/', req.headers['x-ciel-auth'] as string | undefined, body);
       if (!res.destroyed) {

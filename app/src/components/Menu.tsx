@@ -12,6 +12,8 @@ interface MenuProps {
   label: string;
   /** At least as wide as the anchor (a pop-up button's menu). */
   matchWidth?: boolean;
+  /** Smaller, opaque menus for settings choices, readable over artwork. */
+  compact?: boolean;
   /** Width constraints for the popover panel. */
   panelClassName?: string;
   children: ReactNode;
@@ -39,9 +41,11 @@ export function Menu({
   onClose,
   label,
   matchWidth,
+  compact = false,
   panelClassName = 'max-w-[300px] min-w-[185px]',
   children,
 }: MenuProps) {
+  const menuRadius = compact ? 10 : MENU_RADIUS;
   const panel = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const closingRef = useRef(false);
@@ -97,7 +101,7 @@ export function Menu({
       el.style.minWidth = '0px';
       el.style.width = `${menuRect.width}px`;
       el.style.height = `${menuRect.height}px`;
-      el.style.borderRadius = `${MENU_RADIUS}px`;
+      el.style.borderRadius = `${menuRadius}px`;
       el.style.overflow = 'hidden';
       void el.offsetHeight;
 
@@ -124,7 +128,7 @@ export function Menu({
         if (refocus) anchor.focus();
       }, 310);
     },
-    [anchor, onClose],
+    [anchor, onClose, menuRadius],
   );
 
   useLayoutEffect(() => {
@@ -181,7 +185,7 @@ export function Menu({
         'width 0.5s var(--spring-hero), height 0.5s var(--spring-hero), border-radius 0.34s ease-out';
       el.style.width = `${fullW}px`;
       el.style.height = `${fullH}px`;
-      el.style.borderRadius = `${MENU_RADIUS}px`;
+      el.style.borderRadius = `${menuRadius}px`;
 
       if (inner) {
         inner.style.transition = 'opacity 0.22s ease-out 0.06s, transform 0.46s var(--spring-soft) 0.03s';
@@ -221,7 +225,7 @@ export function Menu({
       anchor.style.opacity = '';
       anchor.style.transition = prevAnchorTransition;
     };
-  }, [anchor]);
+  }, [anchor, menuRadius]);
 
   useEffect(() => {
     panel.current?.querySelector<HTMLElement>('[role^="menuitem"]')?.focus({ preventScroll: true });
@@ -265,7 +269,7 @@ export function Menu({
       />
       <div
         ref={panel}
-        className={`fixed z-(--z-contextual-menus) overflow-y-auto rounded-[16px] border-[0.5px] border-vibrant-divider bg-(--menuMaterialBackground) p-[6px] shadow-[inset_0_0.5px_0_rgba(255,255,255,0.28),0_12px_40px_var(--glassMaterialShadowColor)] [backdrop-filter:saturate(2.2)_blur(32px)] [contain:layout_style] ${panelClassName} ${closing ? 'pointer-events-none' : ''}`}
+        className={`fixed z-(--z-contextual-menus) overflow-y-auto border-[0.5px] border-vibrant-divider p-[6px] shadow-[inset_0_0.5px_0_rgba(255,255,255,0.28),0_12px_40px_var(--glassMaterialShadowColor)] [backdrop-filter:saturate(2.2)_blur(32px)] [contain:layout_style] ${compact ? 'rounded-[10px] bg-[color-mix(in_srgb,var(--page-tint)_94%,var(--systemPrimary))]' : 'rounded-[16px] bg-(--menuMaterialBackground)'} ${panelClassName} ${closing ? 'pointer-events-none' : ''}`}
         style={position}
         role="menu"
         aria-label={label}

@@ -1,6 +1,9 @@
-import { app, ipcMain, type BrowserWindow, type WebFrameMain, type WebContents } from 'electron';
+import { app, dialog, ipcMain, type BrowserWindow, type WebFrameMain, type WebContents } from 'electron';
 import { randomUUID } from 'node:crypto';
 import { LinkManager } from './manager';
+import { spawn } from 'node:child_process';
+import { join } from 'node:path';
+import { forgetAudio, registerAudio } from './localAudio';
 
 type PageCheck = (event: { sender: WebContents; senderFrame?: WebFrameMain | null }) => boolean;
 
@@ -10,7 +13,8 @@ export function serveLink(window: () => BrowserWindow | null, fromPage: PageChec
     const contents = window()?.webContents;
     if (!contents || contents.isDestroyed()) return reject(new Error("Ciel isn't open on this device."));
     const id = randomUUID();
-    const timer = setTimeout(() => { pending.delete(id); reject(new Error('Ciel did not respond.')); }, 4500);
+    const handoff = path === '/play' && !!body && typeof body === 'object' && (body as { handoff?: unknown }).handoff === true;
+    const timer = setTimeout(() => { pending.delete(id); reject(new Error('Ciel did not respond.')); }, handoff ? 30_000 : 4500);
     pending.set(id, { resolve, reject, timer });
     contents.send('ciel-link:request', { id, path, body });
   }));
@@ -27,6 +31,26 @@ export function serveLink(window: () => BrowserWindow | null, fromPage: PageChec
   ipcMain.handle('ciel-link:forget', (event, id: unknown) => fromPage(event) && typeof id === 'string' ? manager.forget(id) : null);
   ipcMain.handle('ciel-link:relay', (event, value: unknown) => fromPage(event) && typeof value === 'boolean' ? manager.setRelay(value) : null);
   ipcMain.handle('ciel-link:sharing', (event, value: unknown) => fromPage(event) && typeof value === 'boolean' ? manager.setSharing(value) : null);
+  ipcMain.handle('ciel-link:file-sharing', (event, value: unknown) => fromPage(event) && typeof value === 'boolean' ? manager.setFileSharing(value) : null);
+  ipcMain.handle('ciel-link:forget-audio', (event, id: unknown) => {
+    if (!fromPage(event) || typeof id !== 'string' || !/^[\da-f-]{36}$/i.test(id)) return null;
+    forgetAudio(id);
+    return manager.snapshot();
+  });
+  ipcMain.handle('ciel-link:import-audio', async (event) => {
+    if (!fromPage(event)) return null;
+    const result = await dialog.showOpenDialog({ title: 'Import audio', properties: ['openFile', 'multiSelections'],
+      filters: [{ name: 'Audio', extensions: ['mp3', 'm4a', 'aac', 'flac', 'wav', 'ogg', 'opus', 'alac', 'aiff', 'aif'] }] });
+    if (!result.canceled) for (const path of result.filePaths) registerAudio(path);
+    return manager.snapshot();
+  });
+  ipcMain.handle('ciel-link:bluetooth', (event) => {
+    if (!fromPage(event) || process.platform !== 'win32') return false;
+    const child = spawn(join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'fsquirt.exe'), [], { detached: true, stdio: 'ignore' });
+    child.on('error', () => undefined);
+    child.unref();
+    return true;
+  });
   ipcMain.handle('ciel-link:call', (event, id: unknown, method: unknown, path: unknown, body: unknown) => {
     if (!fromPage(event) || typeof id !== 'string' || typeof method !== 'string' || typeof path !== 'string') return null;
     return manager.call(id, method, path, body);

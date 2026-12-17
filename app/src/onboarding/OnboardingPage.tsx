@@ -7,6 +7,7 @@ import { useCielAccount } from '@/account/cielAccount';
 import { LogoMark } from '@/components/icons/LogoMark';
 import { LiquidSwitch } from '@/components/LiquidSwitch';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { Select } from '@/components/Select';
 import { useYtAuth, useSetConnected } from '@/extension/useYtAuth';
 import { desktop } from '@/desktop';
 import { useAppleSettings } from '@/data/apple/motionArt';
@@ -58,12 +59,7 @@ function Row({ label, detail, children }: { label: string; detail?: string; chil
 function Choice({ label, value, options, onChange }: {
   label: string; value: string; options: { value: string; label: string }[]; onChange: (value: string) => void;
 }) {
-  return (
-    <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}
-      className="max-w-[45%] rounded-lg border border-white/20 bg-[#25252b] px-3 py-2 text-white">
-      {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-    </select>
-  );
+  return <Select label={label} value={value} options={options} onChange={onChange} />;
 }
 
 export default function OnboardingPage() {

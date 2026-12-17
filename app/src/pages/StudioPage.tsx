@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { PrefetchLink } from '@/components/PrefetchLink';
-import { ArrowDown, ArrowUp, Lock, Play, Radio, Unlock, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, CalendarDays, Lock, Play, Radio, Unlock, X } from 'lucide-react';
+import { formUi } from '@/components/FormStyles';
 import { PageHeader } from '@/components/PageHeader';
 import { NeedsExtension } from '@/components/music/States';
 import { playList } from '@/components/music/play';
@@ -12,9 +13,9 @@ import { queryClient } from '@/lib/queryClient';
 import { emptyDraft, parseBrief, searchQueries, selectTracks, type StudioBrief, type StudioDraft } from '@/studio/studio';
 
 const STORAGE = 'ciel.playlist-studio.v1';
-const field = 'w-full rounded-xl bg-quinary px-3 py-2 type-body text-primary outline-none focus:ring-2 focus:ring-key';
-const button = 'rounded-pill bg-quinary px-4 py-2 type-body-emphasized text-primary hover:bg-quaternary disabled:opacity-45';
-const primary = 'rounded-pill bg-key-bg px-4 py-2 type-body-emphasized text-white disabled:opacity-45';
+const field = `w-full ${formUi.field}`;
+const button = formUi.button;
+const primary = formUi.primary;
 
 function loadDraft(): StudioDraft {
   try {
@@ -134,9 +135,9 @@ export default function StudioPage() {
     <>
       <PageHeader title="Playlist Studio" />
       <main className="mx-(--body-gutter) flex max-w-3xl flex-col gap-4 py-5">
-        <PrefetchLink to="/studio/year-by-year" className={button}>Year by Year</PrefetchLink>
         <p className="type-body-tall text-secondary">Describe a mix, review the search terms, then edit and save your playlist.</p>
-        <label className="flex flex-col gap-2 type-body-emphasized">
+        <section className={formUi.panel}>
+        <label className={formUi.label}>
           Your request
           <textarea className={field} rows={3} value={draft.prompt} disabled={busy || saving}
             placeholder="20 chill jazz tracks like Miles Davis, avoid pop"
@@ -149,6 +150,11 @@ export default function StudioPage() {
               {draft.tracks.length ? 'Regenerate' : 'Generate'}
             </button>}
         </div>
+        </section>
+        <PrefetchLink to="/studio/year-by-year" className="flex items-center gap-3 rounded-[12px] bg-quinary p-4 ring-1 ring-white/10 hover:bg-quaternary">
+          <CalendarDays size={22} className="text-key" />
+          <span><span className="block type-body-emphasized">Year by Year</span><span className="type-callout text-secondary">Build a playlist one year at a time.</span></span>
+        </PrefetchLink>
         {(draft.prompt || draft.tracks.length > 0) && !busy && !saving && <div className="flex items-center gap-2">
           <button className={button} onClick={() => {
             if (!confirmReset) { setConfirmReset(true); return; }

@@ -40,7 +40,7 @@ export function Select<T extends string | number>({ value, options, onChange, la
         <ChevronsUpDown size={13} strokeWidth={2.4} className="flex-none text-secondary" />
       </button>
       {anchor && (
-        <Menu anchor={anchor} onClose={close} label={label} matchWidth>
+        <Menu anchor={anchor} onClose={close} label={label} matchWidth compact>
           {options.map((o) => (
             <MenuItem
               key={String(o.value)}
