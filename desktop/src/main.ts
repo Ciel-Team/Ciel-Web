@@ -1,38 +1,61 @@
+import { BUILD_CODE } from './buildInfo';
+import { resolveCielLink } from '@ciel/shared/ciel-links';
+
+// Electron may report a cancelled network response as an uncaught AbortError
+// after its consumer has already gone away. Preserve reporting for other errors.
+function handleMainException(error: Error) {
+  if (error.name === 'AbortError' && (error as NodeJS.ErrnoException).code === 'ABORT_ERR' &&
+      error.stack?.includes('node:internal/webstreams/')) {
+    console.warn('Ciel: cancelled network stream closed', error.message);
+    return;
+  }
+  process.removeListener('uncaughtException', handleMainException);
+  throw error;
+}
+process.on('uncaughtException', handleMainException);
+
 // First: the `browser` global the extension's lib code expects.
 import { chromeUserAgent, EXTENSION_ORIGIN, extensionStorage, setTabsHost } from './browserShim';
 
-import { app, BrowserWindow, dialog, ipcMain, net, protocol, session } from 'electron';
-import { existsSync, statSync } from 'node:fs';
+import { app, BrowserWindow, ipcMain, protocol, session } from 'electron';
+import { existsSync, mkdirSync, statSync } from 'node:fs';
 import { join, normalize, sep } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { serveRendererFile } from './rendererFile';
 import { errorResponse, isBridgeRequest, type BridgeEvent, type Capability } from '@ciel/shared/bridge';
 import { handleAddonRequest, isAddonRequest, mediaScheme, serveAddonMedia } from './addons';
-import { localAudioScheme, serveLocalAudio } from './link/localAudio';
 import * as discord from '../../extension/lib/discord';
 import { createCookieWatcher, createDispatcher } from '../../extension/lib/dispatch';
 import { LYRIC_ORIGINS } from '../../extension/lib/lyricHosts';
 import { installRules } from '../../extension/lib/rules';
 import { installEngine, type RequestContext } from './dnr';
 import { releaseMemoryWhileHidden } from './memory';
-import { closeToTray, flushDesktopSettings, onSessionEnd, settingsNow, setUpTray } from './tray';
+import { attachTrayWindow, closeToTray, flushDesktopSettings, onSessionEnd, resolveTrayRpc, settingsNow, setUpTray, updateTrayPlayback } from './tray';
 import { setUpThumbar, type ThumbarController } from './thumbar';
 import { ensureAppFolders } from './appPaths';
-import { existingDownloads, revealDownload, saveDownload } from './downloads';
+import { deleteDownload, downloadExists, findAnimatedArt, handleLocalAudioRequest, handleLocalThumbRequest, listDownloads, readDownloadCover, readLyrics, revealDownload, saveAnimatedArt, saveDownload, saveLyrics } from './downloads';
 import { configFlush, configGet, configSet } from './configStore';
 import { playbackFlush, playbackGet, playbackSaveNow, playbackSet } from './playbackStore';
-import { exportReplayBackup, importReplayBackup, replayGet, replaySave, replaySaveNow } from './replayStore';
-import { driveSignIn, driveSignOut, driveStatus, syncDriveReplay } from './driveBackup';
-import { serveUpdates } from './updates';
-import { disposeExclusiveSync, getExclusiveCapabilities, getExclusivePlaybackState, listExclusiveDevices, onExclusiveState, pauseExclusivePlayback, resumeExclusivePlayback, seekExclusivePlayback, startExclusivePlayback, stopExclusivePlayback } from './exclusiveAudio';
-import { accountForget, accountSession, accountSignIn, accountSignOut, accountUpdateUser } from './cielAccount';
-import { serveLink } from './link/ipc';
-import { deepLinkArgument, deepLinkRoute } from './deepLink';
-import { searchSaavn, streamSaavn } from './jiosaavn';
 import { browserWindows, closeBrowserWindow, openBrowserWindow, openExternally, opensInApp } from './windows';
+import {
+  disposeExclusiveSync,
+  getExclusiveCapabilities,
+  getExclusivePlaybackState,
+  isExclusiveSupported,
+  listExclusiveDevices,
+  onExclusiveState,
+  pauseExclusivePlayback,
+  resumeExclusivePlayback,
+  seekExclusivePlayback,
+  startExclusivePlayback,
+  stopExclusivePlayback,
+} from './exclusiveAudio';
+import { serveConnect } from './connect/ipc';
+import { serveUpdates } from './updates';
+import { serveVideo } from './mediaResponse';
 
 
 /**
- * Ciel's desktop app: the web player (web/app's build) in a window, with
+ * Ciel's desktop app: the web player (app's build) in a window, with
  * the companion extension's work done here instead of in a browser
  * extension. The page finds it as it finds the Firefox extension, through
  * window messages (preload.ts relays them over IPC), so the site's code is
@@ -47,6 +70,16 @@ const PAGE_ORIGIN = DEV ? DEV_ORIGIN : APP_ORIGIN;
 
 const RENDERER_DIR = join(__dirname, '..', 'renderer');
 
+const COVER_SCHEME = 'ciel-cover';
+const LOCAL_SCHEME = 'ciel-local';
+const THUMB_SCHEME = 'ciel-thumb';
+
+// Keep Ciel's profile and single-instance lock scoped to this application ID.
+const profilePath = join(app.getPath('appData'), 'app.ciel.haze');
+mkdirSync(profilePath, { recursive: true });
+app.setPath('userData', profilePath);
+if (process.platform === 'win32') app.setAppUserModelId('app.ciel.haze');
+
 protocol.registerSchemesAsPrivileged([
   {
     scheme: APP_SCHEME,
@@ -54,7 +87,18 @@ protocol.registerSchemesAsPrivileged([
   },
   // Addon audio, fetched without an Origin (addons.ts).
   mediaScheme,
-  localAudioScheme,
+  {
+    scheme: COVER_SCHEME,
+    privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true },
+  },
+  {
+    scheme: LOCAL_SCHEME,
+    privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true },
+  },
+  {
+    scheme: THUMB_SCHEME,
+    privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true },
+  },
 ]);
 
 // Sites see Chrome; Google's sign-in windows keep Electron's own agent (windows.ts).
@@ -69,47 +113,16 @@ app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
 app.commandLine.appendSwitch('disable-background-timer-throttling');
 
-// `gc()` for the page (web/app/src/lib/gc.ts): Automix lets go of ~90 MB
+// `gc()` for the page (app/src/lib/gc.ts): Automix lets go of ~90 MB
 // decodes that an otherwise quiet music player can leave uncollected for
 // minutes. Measured: 273 MB → 123 MB in the page's process.
 app.commandLine.appendSwitch('js-flags', '--expose-gc');
 
+let pendingLink = process.argv.map(resolveCielLink).find((route) => route !== null) ?? null;
 if (!app.requestSingleInstanceLock()) app.quit();
 
 let mainWindow: BrowserWindow | null = null;
 let thumbar: ThumbarController | null = null;
-let rendererReady = false;
-let pendingLink = deepLinkArgument(process.argv);
-
-function receiveLink(route: string | null) {
-  if (!route) return;
-  pendingLink = route;
-  if (rendererReady && mainWindow && !mainWindow.isDestroyed()) {
-    mainWindow.webContents.send('ciel-desktop:deep-link', route);
-    pendingLink = null;
-  }
-}
-
-app.on('open-url', (event, url) => {
-  event.preventDefault();
-  const route = deepLinkRoute(url);
-  receiveLink(route);
-  if (route && app.isReady()) showMainWindow();
-});
-
-app.on('second-instance', (_event, args) => {
-  receiveLink(deepLinkArgument(args));
-  if (app.isReady()) showMainWindow();
-});
-
-ipcMain.handle('ciel-desktop:deep-link-ready', (event) => {
-  if (!fromPage(event)) return;
-  rendererReady = true;
-  if (pendingLink && mainWindow) {
-    mainWindow.webContents.send('ciel-desktop:deep-link', pendingLink);
-    pendingLink = null;
-  }
-});
 
 // ---- The site, from the app's own files ------------------------------------------
 
@@ -122,7 +135,12 @@ function serveRenderer(): void {
     if (!file.startsWith(RENDERER_DIR + sep) || !existsSync(file) || statSync(file).isDirectory()) {
       file = join(RENDERER_DIR, 'index.html');
     }
-    return net.fetch(pathToFileURL(file).toString(), { bypassCustomProtocolHandlers: true });
+    if (file.toLowerCase().endsWith('.mp4')) {
+      // Video is unpacked so Chromium can seek reliably in packaged builds.
+      const mediaFile = app.isPackaged ? file.replace(/app\.asar([\\/])/, 'app.asar.unpacked$1') : file;
+      return serveVideo(mediaFile, request);
+    }
+    return serveRendererFile(file, request);
   });
 }
 
@@ -276,6 +294,10 @@ function createMainWindow(): void {
     autoHideMenuBar: true,
     frame: false,
     titleBarStyle: 'hidden',
+    // macOS keeps its own window buttons with the title bar hidden; they sit
+    // at the top of the sidebar, above the Ciel logo, which the sidebar
+    // leaves room for (app/src/shell/Sidebar.tsx, MAC_TRAFFIC_LIGHTS).
+    ...(process.platform === 'darwin' && { trafficLightPosition: { x: 18, y: 18 } }),
     icon: join(__dirname, '..', 'build', 'icon.png'),
     webPreferences: {
       preload: join(__dirname, 'preload.cjs'),
@@ -289,8 +311,8 @@ function createMainWindow(): void {
   });
 
   mainWindow.once('ready-to-show', () => mainWindow?.show());
-  mainWindow.webContents.on('did-start-loading', () => { rendererReady = false; });
   thumbar?.attach(mainWindow);
+  attachTrayWindow(mainWindow);
 
   // Tell the page when the window enters or leaves OS full screen, so the
   // full-screen player can show or hide its own toggle accordingly.
@@ -330,14 +352,21 @@ function createMainWindow(): void {
   releaseMemoryWhileHidden(mainWindow);
 
   mainWindow.on('closed', () => {
-    rendererReady = false;
     mainWindow = null;
     discord.allPagesClosed();
     // Sign-in windows don't outlive the player (macOS keeps the app itself running).
     for (const { id } of browserWindows()) closeBrowserWindow(id);
   });
 
-  void mainWindow.loadURL(`${PAGE_ORIGIN}/`);
+  const initialRoute = pendingLink ?? '/';
+  pendingLink = null;
+  mainWindow.webContents.on('did-finish-load', () => {
+    if (pendingLink && mainWindow) {
+      mainWindow.webContents.send('ciel-desktop:open-link', pendingLink);
+      pendingLink = null;
+    }
+  });
+  void mainWindow.loadURL(`${PAGE_ORIGIN}${initialRoute}`);
   if (DEV) mainWindow.webContents.openDevTools({ mode: 'detach' });
 }
 
@@ -349,37 +378,25 @@ function showMainWindow(): void {
   mainWindow.focus();
 }
 
+function receiveLink(raw: string): void {
+  const route = resolveCielLink(raw);
+  if (!route) return;
+  if (!mainWindow || mainWindow.webContents.isLoadingMainFrame()) pendingLink = route;
+  else mainWindow.webContents.send('ciel-desktop:open-link', route);
+}
 
-/** The page's Settings → Desktop section (web/app/src/desktop.ts, through preload.ts). */
+app.on('open-url', (event, url) => {
+  event.preventDefault();
+  receiveLink(url);
+  if (app.isReady()) showMainWindow();
+});
+app.on('second-instance', (_event, argv) => {
+  for (const arg of argv) receiveLink(arg);
+  showMainWindow();
+});
+
+/** The page's Settings → Desktop section (app/src/desktop.ts, through preload.ts). */
 async function serveDesktopSettings(): Promise<void> {
-  serveUpdates(() => mainWindow, fromPage);
-  serveLink(() => mainWindow, fromPage);
-  ipcMain.handle('ciel-jiosaavn:search', (event, query: unknown) => fromPage(event) ? searchSaavn(query) : []);
-  ipcMain.handle('ciel-jiosaavn:stream', (event, id: unknown) => fromPage(event) ? streamSaavn(id) : null);
-  onExclusiveState((state) => {
-    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('ciel-exclusive:state', state);
-  });
-  ipcMain.handle('ciel-exclusive:capabilities', (event) => fromPage(event) ? getExclusiveCapabilities() : null);
-  ipcMain.handle('ciel-exclusive:devices', (event) => fromPage(event) ? listExclusiveDevices() : []);
-  ipcMain.handle('ciel-exclusive:state', (event) => fromPage(event) ? getExclusivePlaybackState() : null);
-  ipcMain.handle('ciel-exclusive:start', (event, value: unknown) => {
-    if (!fromPage(event) || !value || typeof value !== 'object') return null;
-    const opts = value as Record<string, unknown>;
-    // Only remote HTTPS audio is accepted from the renderer.
-    if (typeof opts.url !== 'string' || !/^https:\/\//i.test(opts.url)) return null;
-    return startExclusivePlayback({
-      url: opts.url,
-      deviceId: typeof opts.deviceId === 'string' ? opts.deviceId : null,
-      startSec: typeof opts.startSec === 'number' && Number.isFinite(opts.startSec) ? Math.max(0, opts.startSec) : 0,
-      paused: opts.paused === true,
-    });
-  });
-  ipcMain.handle('ciel-exclusive:pause', (event) => { if (fromPage(event)) pauseExclusivePlayback(); });
-  ipcMain.handle('ciel-exclusive:resume', (event) => { if (fromPage(event)) resumeExclusivePlayback(); });
-  ipcMain.handle('ciel-exclusive:seek', (event, sec: unknown) => {
-    if (fromPage(event) && typeof sec === 'number' && Number.isFinite(sec)) seekExclusivePlayback(sec);
-  });
-  ipcMain.handle('ciel-exclusive:stop', (event) => fromPage(event) ? stopExclusivePlayback() : undefined);
   const update = await setUpTray(() => mainWindow, createMainWindow);
   ipcMain.handle('ciel-desktop:settings', (event) => (fromPage(event) ? settingsNow() : null));
   ipcMain.handle('ciel-desktop:set-settings', (event, change: unknown) =>
@@ -387,26 +404,64 @@ async function serveDesktopSettings(): Promise<void> {
   );
 }
 
+/** Serves embedded cover art directly from downloaded audio files inside `Ciel/songs`. */
+function serveDownloadedCovers(): void {
+  protocol.handle(COVER_SCHEME, async (request) => {
+    try {
+      const { pathname } = new URL(request.url);
+      const rawName = decodeURIComponent(pathname.replace(/^\/+/, ''));
+      const cover = await readDownloadCover(rawName);
+      if (!cover) return new Response(null, { status: 404 });
+      return new Response(new Uint8Array(cover.bytes), {
+        status: 200,
+        headers: {
+          'Content-Type': cover.mime,
+          'Access-Control-Allow-Origin': '*',
+          'Cache-Control': 'public, max-age=86400',
+        },
+      });
+    } catch {
+      return new Response(null, { status: 404 });
+    }
+  });
+}
+
 app.whenReady().then(async () => {
-  if (process.defaultApp && process.argv[1]) {
-    app.setAsDefaultProtocolClient('ciel', process.execPath, [process.argv[1]]);
-  } else {
-    app.setAsDefaultProtocolClient('ciel');
-  }
+  console.info('Ciel', app.getVersion(), 'build', BUILD_CODE);
   ensureAppFolders();
   serveRenderer();
   serveAddonMedia(PAGE_ORIGIN);
-  serveLocalAudio(PAGE_ORIGIN);
+  serveDownloadedCovers();
+  protocol.handle(LOCAL_SCHEME, (request) => handleLocalAudioRequest(request));
+  protocol.handle(THUMB_SCHEME, (request) => handleLocalThumbRequest(request));
   installHeaderRules();
   serveBridge();
   await serveDesktopSettings();
+  // Ciel Connect: phones running Ciel on this network (connect/manager.ts).
+  serveConnect(() => mainWindow, fromPage);
+  // Software updates from the configured Ciel repository's releases (updates.ts).
+  serveUpdates(() => mainWindow, fromPage);
 
   // The app's own folder in the user's Music directory, and its JSON config.
   ipcMain.handle('ciel-app:get-root', (event) => (fromPage(event) ? ensureAppFolders() : null));
   ipcMain.handle('ciel-downloads:save', (event, name: unknown, extension: unknown, bytes: unknown) =>
     fromPage(event) ? saveDownload(name, extension, bytes) : null,
   );
-  ipcMain.handle('ciel-downloads:existing', (event, paths: unknown) => fromPage(event) ? existingDownloads(paths) : []);
+  ipcMain.handle('ciel-downloads:save-lyrics', (event, name: unknown, extension: unknown, content: unknown) =>
+    fromPage(event) ? saveLyrics(name, extension, content) : null,
+  );
+  ipcMain.handle('ciel-downloads:read-lyrics', (event, path: unknown) =>
+    fromPage(event) ? readLyrics(path) : null,
+  );
+  ipcMain.handle('ciel-downloads:save-animated-art', (event, name: unknown, extension: unknown, bytes: unknown) =>
+    fromPage(event) ? saveAnimatedArt(name, extension, bytes) : null,
+  );
+  ipcMain.handle('ciel-downloads:find-animated-art', (event, query: unknown) =>
+    fromPage(event) ? findAnimatedArt(query) : null,
+  );
+  ipcMain.handle('ciel-downloads:exists', (event, path: unknown) => (fromPage(event) ? downloadExists(path) : false));
+  ipcMain.handle('ciel-downloads:list', (event) => (fromPage(event) ? listDownloads() : []));
+  ipcMain.handle('ciel-downloads:remove', (event, path: unknown) => (fromPage(event) ? deleteDownload(path) : false));
   ipcMain.handle('ciel-downloads:reveal', (event, path: unknown) => (fromPage(event) ? revealDownload(path) : false));
   ipcMain.handle('ciel-config:get', (event) => (fromPage(event) ? configGet() : null));
   ipcMain.handle('ciel-config:set', (event, patch: unknown) => {
@@ -422,32 +477,16 @@ app.whenReady().then(async () => {
     if (fromPage(event)) playbackSaveNow(state);
   });
 
-  // Android-compatible monthly Replay buckets and portable JSON backups.
-  ipcMain.handle('ciel-replay:get', (event) => (fromPage(event) ? replayGet() : null));
-  ipcMain.handle('ciel-replay:save', (event, buckets: unknown) => (fromPage(event) ? replaySave(buckets) : null));
-  ipcMain.on('ciel-replay:save-now', (event, buckets: unknown) => {
-    if (fromPage(event)) replaySaveNow(buckets);
-  });
-  ipcMain.handle('ciel-replay:export', (event) => (fromPage(event) ? exportReplayBackup() : null));
-  ipcMain.handle('ciel-replay:import', (event) => (fromPage(event) ? importReplayBackup() : null));
-
-  // OAuth tokens stay in the main process and are encrypted with Electron safeStorage.
-  ipcMain.handle('ciel-drive:status', (event) => (fromPage(event) ? driveStatus() : { connected: false }));
-  ipcMain.handle('ciel-drive:sign-in', (event) => (fromPage(event) ? driveSignIn() : { connected: false }));
-  ipcMain.handle('ciel-drive:sign-out', (event) => (fromPage(event) ? driveSignOut() : undefined));
-  ipcMain.handle('ciel-drive:sync', (event) => (fromPage(event) ? syncDriveReplay() : null));
-  ipcMain.handle('ciel-account:session', (event) => (fromPage(event) ? accountSession() : null));
-  ipcMain.handle('ciel-account:sign-in', (event, server: unknown, provider: unknown) =>
-    fromPage(event) ? accountSignIn(server, provider) : null);
-  ipcMain.handle('ciel-account:sign-out', (event, server: unknown, everywhere: unknown) =>
-    fromPage(event) ? accountSignOut(server, everywhere) : undefined);
-  ipcMain.handle('ciel-account:forget', (event) => (fromPage(event) ? accountForget() : undefined));
-  ipcMain.handle('ciel-account:update-user', (event, user: unknown) => (fromPage(event) ? accountUpdateUser(user) : undefined));
-
   // Windows taskbar hover controls (Previous / Play-Pause / Next).
   thumbar = setUpThumbar(() => mainWindow);
   ipcMain.on('ciel-playback:thumbar', (event, state: unknown) => {
     if (fromPage(event)) thumbar?.update(state);
+  });
+  ipcMain.on('ciel-playback:tray', (event, state: unknown) => {
+    if (fromPage(event)) updateTrayPlayback(state);
+  });
+  ipcMain.on('ciel-playback:tray-rpc-result', (event, result: unknown) => {
+    if (fromPage(event)) resolveTrayRpc(result);
   });
 
   // Window full screen, backed by the OS (Windows API) rather than the page's
@@ -474,7 +513,48 @@ app.whenReady().then(async () => {
   ipcMain.on('window:close', (event) => {
     if (fromPage(event)) mainWindow?.close();
   });
+  ipcMain.on('ciel-desktop:open-external', (event, url: unknown) => {
+    if (fromPage(event) && typeof url === 'string') openExternally(url);
+  });
 
+  // Native Bit-Perfect audio engine: WASAPI Exclusive, Windows only.
+  if (process.platform === 'win32') {
+    onExclusiveState((state) => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('ciel-exclusive:state', state);
+      }
+    });
+    ipcMain.handle('ciel-exclusive:supported', (event) => (fromPage(event) ? isExclusiveSupported() : false));
+    ipcMain.handle('ciel-exclusive:capabilities', (event) => (fromPage(event) ? getExclusiveCapabilities() : null));
+    ipcMain.handle('ciel-exclusive:devices', (event) => (fromPage(event) ? listExclusiveDevices() : []));
+    ipcMain.handle('ciel-exclusive:state', (event) => (fromPage(event) ? getExclusivePlaybackState() : null));
+    ipcMain.handle('ciel-exclusive:start', (event, options: unknown) => {
+      if (!fromPage(event) || !options || typeof options !== 'object') return null;
+      const opts = options as Record<string, unknown>;
+      const desktopCfg = settingsNow();
+      return startExclusivePlayback({
+        path: typeof opts.path === 'string' ? opts.path : undefined,
+        url: typeof opts.url === 'string' ? opts.url : undefined,
+        bytes: ArrayBuffer.isView(opts.bytes) ? (opts.bytes as Uint8Array) : undefined,
+        deviceId: 'deviceId' in opts ? (opts.deviceId as string | null) : desktopCfg.bitPerfectDeviceId,
+        autoExternalOnly: false,
+        startSec: typeof opts.startSec === 'number' ? opts.startSec : 0,
+        paused: typeof opts.paused === 'boolean' ? opts.paused : false,
+      });
+    });
+    ipcMain.handle('ciel-exclusive:pause', (event) => {
+      if (fromPage(event)) pauseExclusivePlayback();
+    });
+    ipcMain.handle('ciel-exclusive:resume', (event) => {
+      if (fromPage(event)) resumeExclusivePlayback();
+    });
+    ipcMain.handle('ciel-exclusive:seek', (event, sec: unknown) => {
+      if (fromPage(event) && typeof sec === 'number') seekExclusivePlayback(sec);
+    });
+    ipcMain.handle('ciel-exclusive:stop', (event) => (fromPage(event) ? stopExclusivePlayback() : undefined));
+  }
+
+  if (app.isPackaged) app.setAsDefaultProtocolClient('ciel');
   createMainWindow();
   app.on('activate', showMainWindow);
 });

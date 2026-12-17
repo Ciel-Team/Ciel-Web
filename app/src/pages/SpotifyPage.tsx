@@ -26,7 +26,7 @@ export default function SpotifyPage() {
     return (
       <>
         <PageHeader title="Spotify" />
-        <EmptyState title="Update your extension" detail="This version of the Ciel extension doesn’t include Spotify yet." />
+        <EmptyState title="Update the extension" detail="This version of the Ciel extension doesn’t include Spotify yet." />
       </>
     );
   }
@@ -36,7 +36,7 @@ export default function SpotifyPage() {
       ? ['Sign in to Spotify', 'Ciel uses the Spotify account this browser is signed in to, through the extension.', 'Sign In']
       : !state.connected
         ? ['Spotify is disconnected', 'You’re signed in to Spotify in this browser. Connect to see your playlists here.', 'Connect']
-        : ['Couldn’t read your Spotify account', state.problem ?? 'Spotify didn’t answer.', 'Try again'];
+        : ['Couldn’t read your Spotify account', state.problem ?? 'Spotify didn’t answer.', 'Try Again'];
     return (
       <>
         <PageHeader title="Spotify" />

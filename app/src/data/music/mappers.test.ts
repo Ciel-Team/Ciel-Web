@@ -5,7 +5,7 @@ import { YTMusic } from 'youtubei.js';
 import { firstBrowseArtwork, mapAlbum, mapArtist, mapCategories, mapHome, mapPlaylist, mapSearch, mapShelves, mapSuggestions } from './mappers';
 import type { BrowsePage } from './types';
 
-// Real responses captured by web/scripts/capture-fixtures.mjs (prompt §0:
+// Real responses captured by scripts/capture-fixtures.mjs (prompt §0:
 // parsers are tested against what YouTube actually sends). YouTube.js parses
 // them exactly as it would a live response.
 
@@ -60,6 +60,8 @@ describe('album', () => {
     expect(album.artists.length).toBeGreaterThan(0);
     expect(album.artists[0]!.id).toMatch(/^UC/);
     expect(album.playlistId).toMatch(/^OLAK/);
+    expect(album.description).toContain('https://en.wikipedia.org/wiki/OK_Computer');
+    expect(album.description).not.toContain('OK_Comp...');
   });
 
   it('reads numbered tracks with durations', () => {
@@ -95,6 +97,8 @@ describe('artist', () => {
     expect(artist.topSongs.length).toBeGreaterThan(0);
     expect(artist.shelves.some((s) => s.items[0]?.kind === 'album')).toBe(true);
     expect(artist.shelves.some((s) => s.layout === 'circle')).toBe(true);
+    expect(artist.description).toContain('https://en.wikipedia.org/wiki/Radiohead');
+    expect(artist.description).toContain('http://creativecommons.org/licenses/by-sa/3.0/legalcode');
   });
 });
 

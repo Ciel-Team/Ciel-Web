@@ -31,7 +31,7 @@ import {
 
 /**
  * The service that issues addon tokens (cielAddonAuth). Set at build time
- * from CIEL_ADDON_AUTH_URL (web/app/.env.local, or the CI secret), so the
+ * from CIEL_ADDON_AUTH_URL (app/.env.local, or the CI secret), so the
  * address isn't in the source; the same variable at run time overrides it for
  * a staging deployment. Empty: addon auth isn't configured in this build.
  */

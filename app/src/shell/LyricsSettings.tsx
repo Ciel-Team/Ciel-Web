@@ -119,10 +119,10 @@ export function LyricsSettings({ onClose }: { onClose: () => void }) {
         className="flex max-h-[min(720px,calc(100vh-48px))] w-[min(540px,calc(100vw-32px))] flex-col rounded-[20px] border-[0.5px] border-vibrant-divider bg-page shadow-[0_24px_64px_var(--dialogShadowColor)]"
         role="dialog"
         aria-modal="true"
-        aria-label="Lyrics settings"
+        aria-label="Lyric settings"
       >
         <header className="flex items-center justify-between border-b-[0.5px] border-divider px-5 py-4">
-          <h2 className="type-title-2-emphasized">Where lyrics come from</h2>
+          <h2 className="type-title-2-emphasized">Lyric Sources</h2>
           <button
             className="grid size-[30px] place-items-center rounded-full bg-quaternary text-secondary transition-colors duration-100 hover:bg-tertiary/30 hover:text-primary"
             aria-label="Close"
@@ -134,7 +134,7 @@ export function LyricsSettings({ onClose }: { onClose: () => void }) {
 
         <div className="overflow-y-auto px-5 pt-4 pb-5">
           <h3 className={`${section} mt-0`}>Providers</h3>
-          <p className={note}>All are asked together; the highest one here with word-timed lyrics is used.</p>
+          <p className={note}>Asked all at once; the first in this order with word-timed lyrics wins.</p>
           <ol className={group}>
             {order.map((id, index) => {
               const source = sourceById(id);
@@ -179,13 +179,13 @@ export function LyricsSettings({ onClose }: { onClose: () => void }) {
           {/* The desktop app reaches every provider itself. */}
           {!config.desktop && (
             <>
-              <h3 className={section}>What the extension can reach</h3>
+              <h3 className={section}>Extension access</h3>
               {granted === null ? (
-                <p className={note}>KuGou and Genius only work with the Ciel extension.</p>
+                <p className={note}>KuGou and Genius need the Ciel extension.</p>
               ) : missing.length ? (
                 <div className={`${group} flex items-center justify-between gap-3 px-4 py-3`}>
                   <p className="min-w-0 type-callout text-secondary">
-                    KuGou and Genius block requests from web pages. Let the extension ask for you, once.
+                    KuGou and Genius don’t let web pages ask them directly. Allow the extension to, once.
                   </p>
                   <button
                     className="flex-none rounded-pill bg-key px-3.5 py-1.5 type-callout-emphasized text-white"
@@ -195,7 +195,7 @@ export function LyricsSettings({ onClose }: { onClose: () => void }) {
                   </button>
                 </div>
               ) : (
-                <p className={note}>Every provider is answering.</p>
+                <p className={note}>All providers are reachable.</p>
               )}
             </>
           )}
@@ -204,7 +204,7 @@ export function LyricsSettings({ onClose }: { onClose: () => void }) {
               className="rounded-pill px-3 py-1.5 type-callout-emphasized text-key transition-colors hover:bg-quinary"
               onClick={reset}
             >
-              Back to defaults
+              Restore Defaults
             </button>
           </div>
         </div>

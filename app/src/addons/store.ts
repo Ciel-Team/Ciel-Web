@@ -22,6 +22,8 @@ export interface AddonConfig {
   pickedQuality: string | null;
   /** The manifest's `cielAuth` as it last said; null until read, false for an outdated addon. */
   cielAuth: boolean | null;
+  /** The manifest's `allowDownloads` as it last said; null or absent until read, which counts as allowed. */
+  downloadsAllowed?: boolean | null;
 }
 
 export type AddonHealth =
@@ -32,18 +34,6 @@ export type AddonHealth =
   | { kind: 'unreachable'; reason: string };
 
 const SETTINGS_KEY = 'ciel:addons';
-const DEFAULTS_KEY = 'ciel:addon-defaults-v1';
-const WEB_SOURCES_KEY = 'ciel:web-addons-v1';
-const DEFAULT_SOURCES = [
-  { id: 'ciel-default-flachires', label: 'Ciel Multi Source', baseUrl: 'https://flachires.ciel.party', enabled: true },
-  { id: 'ciel-default-archive', label: 'Ciel Internet Archive', baseUrl: 'https://archive.ciel.party', enabled: false },
-] as const;
-
-/** Seed once, retaining existing choices and allowing the user to remove a default later. */
-export function withDefaultSources(sources: AddonConfig[]): AddonConfig[] {
-  return [...sources, ...DEFAULT_SOURCES.filter((d) => !sources.some((s) => s.baseUrl.replace(/\/+$/, '') === d.baseUrl))
-    .map((d) => ({ ...d, qualityOptions: [], pickedQuality: null, cielAuth: null }))];
-}
 
 interface AddonsState {
   loaded: boolean;
@@ -56,7 +46,7 @@ interface AddonsState {
    * starts on whichever answers first and a better copy is swapped in mid-song.
    */
   directSourceStream: boolean;
-  /** The phone's "Length difference allowed": how far a substitute's runtime may sit from the recording's. */
+  /** The phone's "Track length tolerance": how far a substitute's runtime may sit from the recording's. */
   lengthSlackSec: number;
   setPlayFromAddons: (on: boolean) => void;
   setDirectSourceStream: (on: boolean) => void;
@@ -93,7 +83,7 @@ export const useAddons = create<AddonsState>()((set, get) => {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify({ playFromAddons, directSourceStream, lengthSlackSec }));
   };
   return {
-    loaded: false,
+    loaded: !config.desktop,
     sources: [],
     ...loadSettings(),
     setPlayFromAddons: (playFromAddons) => save({ playFromAddons }),
@@ -152,11 +142,11 @@ let loading: Promise<void> | null = null;
 
 /** Reads the stored list once; every reader awaits this. */
 export function ensureAddonsLoaded(): Promise<void> {
+  if (!config.desktop) return Promise.resolve();
   loading ??= (async () => {
     try {
-      const bridge = config.desktop ? await waitForBridge() : null;
-      const answer = bridge ? await bridge.call('addon.loadSources', {}) :
-        { sources: config.desktop ? null : JSON.parse(localStorage.getItem(WEB_SOURCES_KEY) ?? 'null') as unknown[] | null };
+      const bridge = await waitForBridge();
+      const answer = bridge ? await bridge.call('addon.loadSources', {}) : { sources: null };
       const sources = (answer.sources ?? []).flatMap((raw) => {
         const s = raw as Partial<AddonConfig>;
         return s && typeof s.id === 'string' && typeof s.baseUrl === 'string'
@@ -169,17 +159,12 @@ export function ensureAddonsLoaded(): Promise<void> {
                 qualityOptions: Array.isArray(s.qualityOptions) ? s.qualityOptions : [],
                 pickedQuality: s.pickedQuality ?? null,
                 cielAuth: s.cielAuth ?? null,
+                downloadsAllowed: s.downloadsAllowed ?? null,
               },
             ]
           : [];
       });
-      if ((!config.desktop || bridge) && localStorage.getItem(DEFAULTS_KEY) !== '1') {
-        const seeded = withDefaultSources(sources);
-        if (bridge) await bridge.call('addon.saveSources', { sources: seeded });
-        else localStorage.setItem(WEB_SOURCES_KEY, JSON.stringify(seeded));
-        localStorage.setItem(DEFAULTS_KEY, '1');
-        useAddons.setState({ sources: seeded, loaded: true });
-      } else useAddons.setState({ sources, loaded: true });
+      useAddons.setState({ sources, loaded: true });
     } catch (error) {
       trackLog.w(`addons: couldn’t read the saved list: ${String(error)}`);
       useAddons.setState({ loaded: true });
@@ -197,11 +182,6 @@ function publish(next: AddonConfig[]): void {
       clients.get(old.id)?.client.clear();
       clients.delete(old.id);
     }
-  }
-  if (!config.desktop) {
-    try { localStorage.setItem(WEB_SOURCES_KEY, JSON.stringify(next)); }
-    catch (error) { trackLog.w(`addons: couldn’t save the list: ${String(error)}`); }
-    return;
   }
   void getBridge()
     ?.call('addon.saveSources', { sources: next })
@@ -241,8 +221,15 @@ export function recordPolicy(id: string, manifest: AddonManifest | null): void {
   if (!current) return;
   const options = manifest ? qualityOptions(manifest) : current.qualityOptions;
   const auth = manifest ? manifest.requiresCielAuth : false;
-  if (current.cielAuth === auth && JSON.stringify(current.qualityOptions) === JSON.stringify(options)) return;
-  addonsEditor.update({ ...current, qualityOptions: options, cielAuth: auth });
+  const downloadsAllowed = manifest ? manifest.downloadsAllowed : (current.downloadsAllowed ?? true);
+  if (
+    current.cielAuth === auth &&
+    (current.downloadsAllowed ?? true) === downloadsAllowed &&
+    JSON.stringify(current.qualityOptions) === JSON.stringify(options)
+  ) {
+    return;
+  }
+  addonsEditor.update({ ...current, qualityOptions: options, cielAuth: auth, downloadsAllowed });
 }
 
 // ── Adding: what is at a URL ──────────────────────────────────────────────────
@@ -274,6 +261,7 @@ export async function identifyAddon(raw: string, existing?: AddonConfig): Promis
       // The address may now name a different addon, whose list this pick was never on.
       pickedQuality: options.some((o) => o.value === existing?.pickedQuality) ? existing!.pickedQuality : null,
       cielAuth: manifest.requiresCielAuth,
+      downloadsAllowed: manifest.downloadsAllowed,
     };
   };
 

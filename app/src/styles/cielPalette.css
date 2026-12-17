@@ -1,0 +1,111 @@
+/* Ciel surface palettes. The live video remains visible above these base colors. */
+:root[data-theme='dark'][data-ciel-palette='ciel'] {
+  --pageBG: #171823;
+  --pageBG-rgb: 23, 24, 35;
+  --footerBg: #232431;
+  --opaqueShelfBG: #252634;
+  --genericJoeColor: #292a39;
+}
+:root[data-theme='dark'][data-ciel-palette='midnight'] {
+  --pageBG: #070b14;
+  --pageBG-rgb: 7, 11, 20;
+  --footerBg: #0d1424;
+  --opaqueShelfBG: #121b30;
+  --genericJoeColor: #1b2844;
+  --glassMaterialBackground: #121b3099;
+  --systemStandardThinMaterialSover: #121b3080;
+  --systemStandardThickMaterialSover: #121b30b3;
+  --systemHeaderMaterialSover: #0d1424cc;
+  --menuMaterialBackground: #121b30b8;
+}
+:root[data-theme='dark'][data-ciel-palette='black'] {
+  --pageBG: #000000;
+  --pageBG-rgb: 0, 0, 0;
+  --footerBg: #080808;
+  --opaqueShelfBG: #0e0e0e;
+  --genericJoeColor: #161616;
+  --glassMaterialBackground: #0e0e0e99;
+  --systemStandardThinMaterialSover: #0e0e0e80;
+  --systemStandardThickMaterialSover: #0e0e0eb3;
+  --systemHeaderMaterialSover: #080808cc;
+  --menuMaterialBackground: #0e0e0eb8;
+}
+:root[data-theme='light'][data-ciel-palette='midnight'] {
+  --pageBG: #edf2ff;
+  --pageBG-rgb: 237, 242, 255;
+  --opaqueShelfBG: #e0e8fa;
+  --footerBg: #e8efff;
+  --genericJoeColor: #dce5f8;
+}
+:root[data-theme='light'][data-ciel-palette='black'] {
+  --pageBG: #f5f5f5;
+  --pageBG-rgb: 245, 245, 245;
+  --opaqueShelfBG: #e8e8e8;
+  --footerBg: #efefef;
+  --genericJoeColor: #e4e4e4;
+}
+
+:root[data-theme='dark'][data-ciel-palette='midnight'] .ciel-app-atmosphere .ciel-backdrop::after {
+  background: linear-gradient(155deg, #18213a99, #050810bd);
+}
+:root[data-theme='dark'][data-ciel-palette='black'] .ciel-app-atmosphere .ciel-backdrop::after {
+  background: #000000d9;
+}
+
+/* Button fills stay dark enough for white button labels. */
+:root[data-ciel-accent='neutral'] {
+  --keyColor: #484852;
+  --keyColor-rgb: 72, 72, 82;
+  --keyColor-rollover: #36363e;
+  --keyColor-pressed: #28282f;
+  --keyColorBG: #555560;
+  --selectionColor: #555560;
+}
+:root[data-theme='dark'][data-ciel-accent='neutral'] {
+  --keyColor: #e5e5ea;
+  --keyColor-rgb: 229, 229, 234;
+  --keyColor-rollover: #ffffff;
+  --keyColor-pressed: #c7c7cc;
+}
+:root[data-ciel-accent='blue'] {
+  --keyColor: #0066cc;
+  --keyColor-rgb: 0, 102, 204;
+  --keyColor-rollover: #0055ad;
+  --keyColor-pressed: #00488f;
+  --keyColorBG: #0066cc;
+  --selectionColor: #0066cc;
+}
+:root[data-theme='dark'][data-ciel-accent='blue'] {
+  --keyColor: #64aaff;
+  --keyColor-rgb: 100, 170, 255;
+  --keyColor-rollover: #8dc1ff;
+  --keyColor-pressed: #4098ff;
+}
+:root[data-ciel-accent='purple'] {
+  --keyColor: #8232b5;
+  --keyColor-rgb: 130, 50, 181;
+  --keyColor-rollover: #6d269e;
+  --keyColor-pressed: #592080;
+  --keyColorBG: #8232b5;
+  --selectionColor: #8232b5;
+}
+:root[data-theme='dark'][data-ciel-accent='purple'] {
+  --keyColor: #bf5af2;
+  --keyColor-rgb: 191, 90, 242;
+  --keyColor-rollover: #cf85f6;
+  --keyColor-pressed: #ac43df;
+}
+:root[data-ciel-accent='pink'] {
+  --keyColor: #b72e55;
+  --keyColor-rgb: 183, 46, 85;
+  --keyColor-rollover: #9b2446;
+  --keyColor-pressed: #821c3a;
+  --keyColorBG: #b72e55;
+  --selectionColor: #b72e55;
+}
+:root[data-theme='dark'][data-ciel-accent='pink'] {
+  --keyColor: #ff7894;
+  --keyColor-rgb: 255, 120, 148;
+  --keyColor-rollover: #ff9db0;
+  --keyColor-pressed: #ff567b;
+}

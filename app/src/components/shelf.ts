@@ -12,6 +12,9 @@ export const shelfSection = 'pt-9 [content-visibility:auto] [contain-intrinsic-s
 
 export const shelfHeader = 'mx-(--shelf-gutter,var(--body-gutter)) mb-3.5 flex min-h-[22px] items-center type-title-2-emphasized';
 
+/** Horizontal card spacing used by shelves at the same breakpoints. */
+export const shelfCardSpacing = 'gap-x-2.5 lg:gap-x-5';
+
 /** The scrolling grid; a kind from `shelfKinds` fills in its rows, widths and column counts. */
 export const shelfList = [
   'grid grid-flow-col grid-rows-[repeat(var(--rows),max-content)] auto-cols-(--xs-width) gap-x-2.5 gap-y-(--row-gap)',

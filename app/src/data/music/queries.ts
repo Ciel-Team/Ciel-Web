@@ -11,6 +11,7 @@ import type { DetectedExtension } from '@ciel/shared/bridge';
 import { extensionQueryKey, useExtension } from '@/extension/useExtension';
 import { useYtAuth, ytAuthSnapshot } from '@/extension/useYtAuth';
 import { queryClient } from '@/lib/queryClient';
+import { feedRegions, useFeedCountries } from '@/state/feedCountries';
 import {
   addToPlaylist,
   fetchAlbum,
@@ -18,6 +19,7 @@ import {
   fetchBrowse,
   fetchCategories,
   fetchExplore,
+  fetchExploreReleases,
   fetchHome,
   fetchLibrary,
   fetchLibraryPlaylists,
@@ -36,7 +38,6 @@ import {
 } from './api';
 import { isLibrarySection, LIKED_MUSIC_PLAYLIST, type LibrarySection } from './library';
 import type { AlbumPage, BrowseLink, BrowsePage, HeaderInfo, PlaylistPage, Shelf, Track } from './types';
-import { useGuestLibrary } from './guestLibrary';
 
 // TanStack Query for every browse request (prompt §1: caching, dedupe,
 // retries). YouTube requests need the extension, so every query waits for it;
@@ -48,20 +49,27 @@ export const albumQuery = (id: string) =>
   queryOptions({ queryKey: ['music', 'album', id], queryFn: () => fetchAlbum(id), staleTime: STALE });
 export const artistQuery = (id: string) =>
   queryOptions({ queryKey: ['music', 'artist', id], queryFn: () => fetchArtist(id), staleTime: STALE });
-export const exploreQuery = () =>
-  queryOptions({ queryKey: ['music', 'explore'], queryFn: fetchExplore, staleTime: STALE });
-export const categoriesQuery = () =>
-  queryOptions({ queryKey: ['music', 'categories'], queryFn: fetchCategories, staleTime: 60 * 60_000 });
+const currentRegions = () => feedRegions(useFeedCountries.getState().countries);
+export const exploreQuery = (regions: string[] = currentRegions()) =>
+  queryOptions({ queryKey: ['music', 'explore', regions], queryFn: () => fetchExplore(regions), staleTime: STALE });
+export const categoriesQuery = (regions: string[] = currentRegions()) =>
+  queryOptions({ queryKey: ['music', 'categories', regions], queryFn: () => fetchCategories(regions), staleTime: 60 * 60_000 });
+export const exploreReleasesQuery = (regions: string[] = currentRegions()) =>
+  queryOptions({
+    queryKey: ['music', 'explore-releases', regions],
+    queryFn: () => fetchExploreReleases(regions),
+    staleTime: STALE,
+  });
 export const searchQuery = (query: string) =>
   queryOptions({ queryKey: ['music', 'search', query], queryFn: () => fetchSearch(query), staleTime: STALE });
 export const browseQuery = (link: BrowseLink) =>
   queryOptions({ queryKey: ['music', 'browse', link.browseId, link.params], queryFn: () => fetchBrowse(link), staleTime: STALE });
 
 type HomePageParam = (() => Promise<Paged<Shelf[]>>) | null;
-export const homeQuery = () =>
+export const homeQuery = (regions: string[] = currentRegions()) =>
   infiniteQueryOptions({
-    queryKey: ['music', 'home'],
-    queryFn: ({ pageParam }: { pageParam: HomePageParam }) => (pageParam ? pageParam() : fetchHome()),
+    queryKey: ['music', 'home', regions],
+    queryFn: ({ pageParam }: { pageParam: HomePageParam }) => (pageParam ? pageParam() : fetchHome(regions)),
     initialPageParam: null as HomePageParam,
     getNextPageParam: (last) => last.next ?? undefined,
     staleTime: STALE,
@@ -108,11 +116,18 @@ export function useArtist(id: string) {
 }
 export function useExplore() {
   const { ready } = useYouTubeReady();
-  return useQuery({ ...exploreQuery(), enabled: ready });
+  const countries = useFeedCountries((s) => s.countries);
+  return useQuery({ ...exploreQuery(feedRegions(countries)), enabled: ready });
 }
 export function useCategories() {
   const { ready } = useYouTubeReady();
-  return useQuery({ ...categoriesQuery(), enabled: ready });
+  const countries = useFeedCountries((s) => s.countries);
+  return useQuery({ ...categoriesQuery(feedRegions(countries)), enabled: ready && countries.length === 0 });
+}
+export function useExploreReleases() {
+  const { ready } = useYouTubeReady();
+  const countries = useFeedCountries((s) => s.countries);
+  return useQuery({ ...exploreReleasesQuery(feedRegions(countries)), enabled: ready && countries.length === 0 });
 }
 export function useSearch(query: string) {
   const { ready } = useYouTubeReady();
@@ -124,7 +139,8 @@ export function useBrowse(link: BrowseLink) {
 }
 export function useHome() {
   const { ready } = useYouTubeReady();
-  return useInfiniteQuery({ ...homeQuery(), enabled: ready });
+  const countries = useFeedCountries((s) => s.countries);
+  return useInfiniteQuery({ ...homeQuery(feedRegions(countries)), enabled: ready && countries.length === 0 });
 }
 export function usePlaylist(id: string) {
   const { ready } = useYouTubeReady();
@@ -154,8 +170,12 @@ export function prefetchPageData(pathname: string): void {
   if (!detected?.info.capabilities.includes('yt')) return;
   const [, kind, id] = pathname.split('/');
   if (!id) {
+    if (useFeedCountries.getState().countries.length && (kind === 'home' || kind === 'explore')) return;
     if (kind === 'home') void queryClient.prefetchInfiniteQuery(homeQuery());
-    if (kind === 'new') void queryClient.prefetchQuery(exploreQuery());
+    if (kind === 'explore') {
+      void queryClient.prefetchQuery(categoriesQuery());
+      void queryClient.prefetchQuery(exploreReleasesQuery());
+    }
     return;
   }
   const decoded = decodeURIComponent(id);
@@ -185,9 +205,9 @@ export const libraryQuery = (section: LibrarySection) =>
     staleTime: 2 * 60_000,
   });
 
-export function useLibrary(section: LibrarySection) {
+export function useLibrary(section: LibrarySection, enabled = true) {
   const signedIn = useSignedIn();
-  return useInfiniteQuery({ ...libraryQuery(section), enabled: signedIn });
+  return useInfiniteQuery({ ...libraryQuery(section), enabled: signedIn && enabled });
 }
 
 /** The sidebar's playlist list. */
@@ -205,40 +225,57 @@ const likeKey = (videoId: string) => ['music', 'like', videoId] as const;
 
 export function useLikeStatus(videoId: string | null) {
   const signedIn = useSignedIn();
-  const liked = useGuestLibrary((s) => s.tracks.some((t) => t.videoId === videoId));
-  const query = useQuery({
+  return useQuery({
     queryKey: likeKey(videoId ?? ''),
     queryFn: () => fetchLikeStatus(videoId!),
     enabled: signedIn && !!videoId,
     staleTime: 5 * 60_000,
   });
-  return signedIn ? query : { ...query, data: liked ? 'LIKE' as const : 'INDIFFERENT' as const, isPending: false };
+}
+
+type LikeListener = (videoId: string, liked: boolean) => void;
+const likeListeners = new Set<LikeListener>();
+
+/** Hears every like or unlike made here (and its rollback), for Ciel Connect to pass on. */
+export function onLocalLike(listener: LikeListener): () => void {
+  likeListeners.add(listener);
+  return () => likeListeners.delete(listener);
+}
+
+function announceLike(videoId: string, liked: boolean) {
+  for (const listener of likeListeners) listener(videoId, liked);
+}
+
+function refreshLikedLists() {
+  void queryClient.invalidateQueries({ queryKey: ['music', 'library', 'songs'] });
+  void queryClient.invalidateQueries({ queryKey: ['music', 'playlist', LIKED_MUSIC_PLAYLIST] });
+  void queryClient.invalidateQueries({ queryKey: ['music', 'playlist', `VL${LIKED_MUSIC_PLAYLIST}`] });
+}
+
+/**
+ * A like made on another device that already told YouTube: repaint the star
+ * and the liked lists here without rating again.
+ */
+export function applyRemoteLike(videoId: string, liked: boolean) {
+  queryClient.setQueryData<LikeStatus>(likeKey(videoId), liked ? 'LIKE' : 'INDIFFERENT');
+  refreshLikedLists();
 }
 
 /** Like or unlike, shown at once and put back if YouTube refuses. */
 export function useSetLiked() {
-  const signedIn = useSignedIn();
   return useMutation({
-    mutationFn: async ({ videoId, liked, track }: { videoId: string; liked: boolean; track?: Track }) => {
-      if (signedIn) return setTrackLiked(videoId, liked);
-      const existing = useGuestLibrary.getState().tracks.find((t) => t.videoId === videoId);
-      const item = track ?? existing;
-      if (!item) throw new Error('Song details are unavailable');
-      useGuestLibrary.getState().setTrack(item, liked);
-    },
+    mutationFn: ({ videoId, liked }: { videoId: string; liked: boolean }) => setTrackLiked(videoId, liked),
     onMutate: ({ videoId, liked }) => {
-      if (!signedIn) return { previous: undefined };
       const previous = queryClient.getQueryData<LikeStatus>(likeKey(videoId));
       queryClient.setQueryData<LikeStatus>(likeKey(videoId), liked ? 'LIKE' : 'INDIFFERENT');
+      announceLike(videoId, liked);
       return { previous };
     },
-    onError: (_error, { videoId }, context) => { if (signedIn) queryClient.setQueryData(likeKey(videoId), context?.previous); },
-    onSettled: () => {
-      if (!signedIn) return;
-      void queryClient.invalidateQueries({ queryKey: ['music', 'library', 'songs'] });
-      void queryClient.invalidateQueries({ queryKey: ['music', 'playlist', LIKED_MUSIC_PLAYLIST] });
-      void queryClient.invalidateQueries({ queryKey: ['music', 'playlist', `VL${LIKED_MUSIC_PLAYLIST}`] });
+    onError: (_error, { videoId }, context) => {
+      queryClient.setQueryData(likeKey(videoId), context?.previous);
+      announceLike(videoId, context?.previous === 'LIKE');
     },
+    onSettled: refreshLikedLists,
   });
 }
 
@@ -261,7 +298,7 @@ export function useSetDisliked() {
   });
 }
 
-/** "Take out of this playlist": the playlist's pages are fetched again once YouTube has it. */
+/** "Remove from this playlist": the playlist's pages are fetched again once YouTube has it. */
 export function useRemoveFromPlaylist() {
   return useMutation({
     mutationFn: ({ playlistId, videoId, setVideoId }: { playlistId: string; videoId: string; setVideoId: string }) =>
@@ -274,7 +311,7 @@ export function useRemoveFromPlaylist() {
   });
 }
 
-/** "Forget this play": History is fetched again once YouTube has it. */
+/** "Remove from history": History is fetched again once YouTube has it. */
 export function useRemoveFromHistory() {
   return useMutation({
     mutationFn: ({ token }: { token: string }) => removeFromHistory(token),
@@ -316,7 +353,8 @@ export function usePlaylistOptions(videoId: string, enabled: boolean) {
 
 export function useAddToPlaylist() {
   return useMutation({
-    mutationFn: ({ playlistId, videoId }: { playlistId: string; videoId: string }) => addToPlaylist(playlistId, videoId),
+    mutationFn: ({ playlistId, videoId }: { playlistId: string; videoId: string | string[] }) =>
+      addToPlaylist(playlistId, videoId),
     onSettled: (_data, _error, { playlistId }) => {
       void queryClient.invalidateQueries({ queryKey: ['music', 'playlist', playlistId] });
       void queryClient.invalidateQueries({ queryKey: ['music', 'playlist', `VL${playlistId.replace(/^VL/, '')}`] });

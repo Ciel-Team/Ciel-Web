@@ -23,7 +23,7 @@ export function KaraokeControl({ singable }: { singable: boolean }) {
           max={1}
           step={0.01}
           value={level}
-          aria-label="Vocals"
+          aria-label="Vocal level"
           aria-valuetext={`${Math.round(level * 100)}%`}
           style={{ '--fill': `${level * 100}%` } as React.CSSProperties}
           onChange={(e) => setKaraokeLevel(Number(e.currentTarget.value))}

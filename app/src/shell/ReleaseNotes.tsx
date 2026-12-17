@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-
+import { desktop } from '@/desktop';
 
 /**
  * A GitHub release body, the update popup's "What's new": the Markdown a
@@ -103,6 +103,11 @@ function ExternalLink({ href, label }: { href: string; label: string }) {
       target="_blank"
       rel="noreferrer"
       className="break-words text-key hover:underline"
+      onClick={(e) => {
+        if (!desktop?.openExternal) return;
+        e.preventDefault();
+        desktop.openExternal(href);
+      }}
     >
       {label}
     </a>

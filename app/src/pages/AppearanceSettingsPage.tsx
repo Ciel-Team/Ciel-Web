@@ -1,10 +1,11 @@
-﻿import { lazy, Suspense, useEffect, useState } from 'react';
-import { AudioLines, ChevronRight, Gauge, Layers, Link2, Palette, PenTool, Quote, ShieldCheck } from 'lucide-react';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { AudioLines, Check, ChevronRight, Gauge, Layers, Link2, Palette, PenTool, Quote, ShieldCheck } from 'lucide-react';
 import { config } from '@/config';
 import { PageHeader } from '@/components/PageHeader';
 import { useAppleSettings, type MotionQuality } from '@/data/apple/motionArt';
 import {
   checkSignatureHealth,
+  fetchArtistSignature,
   isValidSignatureApiUrl,
   normalizeSignatureApiUrl,
   useArtistSignatureSettings,
@@ -15,7 +16,8 @@ import { useLyricsSettings } from '@/lyrics/settings';
 import { AppleMusicToggles, LyricSourcesAccess, Toggle } from './IntegrationSettings';
 import { settingsUi } from './settingsStyles';
 import { useUi, type FullScreenTheme, type ThemePreference } from '@/state/ui';
-import { AppearanceControls } from './AppearanceControls';
+import { useCielAppearance } from '@/state/cielAppearance';
+import { accents, palettes, useCielPalette } from '@/state/cielPalette';
 
 const LyricsSettings = lazy(() => import('@/shell/LyricsSettings').then((m) => ({ default: m.LyricsSettings })));
 
@@ -81,6 +83,7 @@ function ArtistSignatureSettings() {
   const { enabled, apiUrl, setEnabled, setApiUrl } = useArtistSignatureSettings();
   const [draft, setDraft] = useState(apiUrl);
   const [busy, setBusy] = useState(false);
+  const [testArtist, setTestArtist] = useState('');
   const [status, setStatus] = useState<{ text: string; ok: boolean } | null>(null);
 
   useEffect(() => {
@@ -107,6 +110,20 @@ function ArtistSignatureSettings() {
     }
   };
 
+  const testLookup = async () => {
+    const base = normalizeSignatureApiUrl(draft);
+    if (!isValidSignatureApiUrl(base) || !testArtist.trim()) return;
+    setBusy(true);
+    setStatus(null);
+    try {
+      const signature = await fetchArtistSignature(testArtist, base);
+      setStatus(signature
+        ? { text: 'Signature found for this artist.', ok: true }
+        : { text: 'The API returned no usable signature for this artist.', ok: false });
+    } catch (error) {
+      setStatus({ text: error instanceof Error ? error.message : 'Signature lookup failed.', ok: false });
+    } finally { setBusy(false); }
+  };
   const removeUrl = () => {
     setApiUrl('');
     setDraft('');
@@ -117,7 +134,7 @@ function ArtistSignatureSettings() {
   return (
     <>
       <Toggle
-        label="Artist signatures"
+        label="Artist Signatures"
         detail="Shows a handwritten signature when Apple Music has no title logo."
         icon={<PenTool size={18} />}
         checked={enabled}
@@ -138,7 +155,7 @@ function ArtistSignatureSettings() {
                 if (e.key === 'Enter' && !busy && draft.trim()) void verify(true);
               }}
               placeholder="https://signatures.example.com"
-              aria-label="Signatures server address"
+              aria-label="Signature API URL"
               className={settingsUi.inputWide}
             />
             <div className="flex flex-none items-center gap-2">
@@ -170,8 +187,14 @@ function ArtistSignatureSettings() {
               )}
             </div>
           </div>
-          {status && (
-            <p className={`pl-8 type-callout ${status.ok ? 'text-green' : 'text-destructive'}`}>
+          <div className="flex items-center gap-2 pl-8">
+            <input type="text" value={testArtist} onChange={(e) => setTestArtist(e.currentTarget.value)}
+              placeholder="Artist name to test" aria-label="Artist name to test" className={settingsUi.inputWide} />
+            <button type="button" disabled={busy || !draft.trim() || !testArtist.trim()}
+              onClick={() => void testLookup()} className={settingsUi.secondaryButton}>Test artist</button>
+          </div>
+          <p className="pl-8 type-callout text-secondary">The API may have signatures for only some artists. Artist logos from Apple Music take priority in the page header.</p>          {status && (
+            <p role="status" className={`pl-8 type-callout ${status.ok ? 'text-green' : 'text-destructive'}`}>
               {status.text}
             </p>
           )}
@@ -183,13 +206,15 @@ function ArtistSignatureSettings() {
 
 /** Appearance: theme, artwork and lyric sources. */
 export default function AppearanceSettingsPage() {
+  const palette = useCielPalette((s) => s.palette);
+  const setPalette = useCielPalette((s) => s.setPalette);
+  const accent = useCielPalette((s) => s.accent);
+  const setAccent = useCielPalette((s) => s.setAccent);
+  const liveBackground = useCielAppearance((s) => s.liveBackground);
+  const setLiveBackground = useCielAppearance((s) => s.setLiveBackground);
   const extension = useExtension();
   const present = extension.state === 'present';
   const [lyrics, setLyrics] = useState(false);
-  const motionBackground = useUi((s) => s.motionBackground);
-  const setMotionBackground = useUi((s) => s.setMotionBackground);
-  const accent = useUi((s) => s.accent);
-  const setAccent = useUi((s) => s.setAccent);
   const theme = useUi((s) => s.theme);
   const setTheme = useUi((s) => s.setTheme);
   const fullScreenTheme = useUi((s) => s.fullScreenTheme);
@@ -204,12 +229,57 @@ export default function AppearanceSettingsPage() {
       <PageHeader title="Appearance" back fallback="/settings" />
       <div className={settingsUi.body}>
         <section className={settingsUi.group}>
+          <Toggle
+            label="Live background"
+            detail="Animate the Ciel background throughout the app."
+            icon={<Layers size={18} />}
+            checked={liveBackground}
+            onChange={setLiveBackground}
+          />
           <div className={`${settingsUi.row} gap-4`}>
             <span className={settingsUi.rowIcon} aria-hidden="true"><Palette size={18} /></span>
             <span className={settingsUi.rowLabel}>Theme</span>
             <SegmentedPills label="Theme" value={theme} options={THEME_OPTIONS} onChange={setTheme} />
           </div>
-          <AppearanceControls accent={accent} setAccent={setAccent} motion={motionBackground} setMotion={setMotionBackground} />
+        </section>
+
+        <section className={`${settingsUi.group} mt-3 p-4`} aria-label="Ciel colors">
+          <h2 className="type-title-3-emphasized text-primary">Color theme</h2>
+          <p className="mt-1 type-callout text-secondary">Choose the colors of the app surfaces.</p>
+          <div className="mt-3 grid grid-cols-3 gap-2">
+            {palettes.map((option) => (
+              <button
+                key={option.id}
+                type="button"
+                aria-pressed={palette === option.id}
+                onClick={() => setPalette(option.id)}
+                className={`min-w-0 rounded-xl p-1.5 text-start outline-none focus-visible:ring-2 focus-visible:ring-key ${palette === option.id ? 'ring-2 ring-key' : 'bg-quaternary hover:bg-quinary'}`}
+              >
+                <span className="block h-12 rounded-lg border border-white/15" style={{ background: `linear-gradient(150deg, ${option.colors.join(', ')})` }} />
+                <span className="flex items-center justify-between gap-1 px-1 pt-1.5 type-callout-emphasized text-primary">
+                  {option.label}{palette === option.id && <Check size={14} aria-hidden="true" />}
+                </span>
+              </button>
+            ))}
+          </div>
+          <h2 className="mt-5 type-title-3-emphasized text-primary">Accent buttons</h2>
+          <p className="mt-1 type-callout text-secondary">Set the color of buttons, highlights and focus indicators.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {accents.map((option) => (
+              <button
+                key={option.id}
+                type="button"
+                aria-pressed={accent === option.id}
+                onClick={() => setAccent(option.id)}
+                className={`inline-flex items-center gap-2 rounded-pill px-3 py-2 type-callout-emphasized text-primary outline-none focus-visible:ring-2 focus-visible:ring-key ${accent === option.id ? 'ring-2 ring-key' : 'bg-quaternary hover:bg-quinary'}`}
+              >
+                <span className="grid size-4 place-items-center rounded-full border border-black/15" style={{ backgroundColor: option.color }}>
+                  {accent === option.id && <Check size={12} color="#111" aria-hidden="true" />}
+                </span>
+                {option.label}
+              </button>
+            ))}
+          </div>
         </section>
 
         <section className={`${settingsUi.group} mt-3`}>
@@ -218,11 +288,11 @@ export default function AppearanceSettingsPage() {
             <div className={`${settingsUi.row} gap-4`}>
               <span className={settingsUi.rowIcon} aria-hidden="true"><Gauge size={18} /></span>
               <span className={settingsUi.rowText}>
-                <span>Moving cover quality</span>
-                <span className={settingsUi.rowDetail}>Auto follows your connection speed; High aims for the best quality and steps down if needed.</span>
+                <span>Animated Artwork Quality</span>
+                <span className={settingsUi.rowDetail}>Auto adjusts to your connection speed; High uses max quality with fallback.</span>
               </span>
               <SegmentedPills
-                label="Moving cover quality"
+                label="Animated Artwork Quality"
                 value={motionQuality}
                 options={MOTION_QUALITY_OPTIONS}
                 onChange={setMotionQuality}
@@ -231,9 +301,9 @@ export default function AppearanceSettingsPage() {
           )}
           <div className={`${settingsUi.row} gap-4`}>
             <span className={settingsUi.rowIcon} aria-hidden="true"><Layers size={18} /></span>
-            <span className={settingsUi.rowLabel}>Full-screen style</span>
+            <span className={settingsUi.rowLabel}>Full Screen Theme</span>
             <SegmentedPills
-              label="Full-screen style"
+              label="Full Screen Theme"
               value={fullScreenTheme}
               options={FULLSCREEN_THEME_OPTIONS}
               onChange={setFullScreenTheme}
@@ -245,8 +315,8 @@ export default function AppearanceSettingsPage() {
           <section className={`${settingsUi.group} mt-3`}>
             <div className={settingsUi.integration}>
               <span className={settingsUi.rowIcon} aria-hidden="true"><ShieldCheck size={18} /></span>
-              <span className={settingsUi.integrationName}>Access for lyrics sources</span>
-              {present ? <LyricSourcesAccess /> : <span className={settingsUi.value}>Extension needed</span>}
+              <span className={settingsUi.integrationName}>Lyric Sources Access</span>
+              {present ? <LyricSourcesAccess /> : <span className={settingsUi.value}>Needs the extension</span>}
             </div>
           </section>
         )}
@@ -260,8 +330,8 @@ export default function AppearanceSettingsPage() {
           >
             <span className={settingsUi.rowIcon} aria-hidden="true"><Quote size={18} /></span>
             <span className={settingsUi.rowText}>
-              <span>Where lyrics come from</span>
-              <span className={settingsUi.rowDetail}>Which providers, in what order</span>
+              <span>Lyric Sources</span>
+              <span className={settingsUi.rowDetail}>Order and enabled providers</span>
             </span>
             <ChevronRight size={16} className={settingsUi.chevron} />
           </button>
@@ -269,7 +339,7 @@ export default function AppearanceSettingsPage() {
 
         <section className={`${settingsUi.group} mt-3`}>
           <Toggle
-            label="Word-timed lyrics first"
+            label="Prefer syllable timing"
             detail="Keep looking past a line-timed answer for a word-timed one."
             icon={<AudioLines size={18} />}
             checked={preferSyllables}

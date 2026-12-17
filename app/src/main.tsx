@@ -3,23 +3,14 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, RouterProvider } from 'react-router';
 import { queryClient } from '@/lib/queryClient';
+import { desktop } from '@/desktop';
 import { routes } from '@/routes';
-import { applyGlassMode } from '@/lib/glass';
-import { startWebProfileSync } from '@/customization/profile';
-import { startLinkRenderer } from '@/link/renderer';
 import '@/styles/global.css';
+import '@/state/cielPalette';
+import '@/styles/cielPalette.css';
 
 const router = createBrowserRouter(routes);
-
-// The desktop bridge only delivers validated local routes.
-const desktop = (window as unknown as { cielDesktop?: { onDeepLink?: (cb: (route: string) => void) => () => void } }).cielDesktop;
-desktop?.onDeepLink?.((route) => {
-  if (route.startsWith('/') && !route.startsWith('//')) void router.navigate(route);
-});
-
-applyGlassMode();
-startWebProfileSync();
-startLinkRenderer();
+if (desktop?.onOpenLink) desktop.onOpenLink((route) => { void router.navigate(route); });
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

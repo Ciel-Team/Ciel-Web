@@ -7,8 +7,7 @@ import { lyricsGet } from '@/lyrics/http';
 import { normalized } from './apple/artistPage';
 
 export const MAX_SIGNATURE_API_URL_LENGTH = 500;
-export const DEFAULT_SIGNATURE_API_URL = 'https://signature.ciel.party';
-const USER_AGENT = 'Ciel/1.10.0 (Desktop; +https://ciel.party)';
+const USER_AGENT = 'Ciel/1.0 (Desktop)';
 const PAPER_LUMINANCE = 0.92;
 const SCAN_WHITE_FRACTION = 0.55;
 
@@ -42,8 +41,8 @@ export const useArtistSignatureSettings = create<{
 }>()(
   persist(
     (set) => ({
-      enabled: true,
-      apiUrl: DEFAULT_SIGNATURE_API_URL,
+      enabled: false,
+      apiUrl: '',
       setEnabled: (enabled) => set({ enabled }),
       setApiUrl: (raw) => set({ apiUrl: normalizeSignatureApiUrl(raw) }),
       hydrate: (patch) =>
@@ -52,13 +51,7 @@ export const useArtistSignatureSettings = create<{
           apiUrl: typeof patch.apiUrl === 'string' ? normalizeSignatureApiUrl(patch.apiUrl) : s.apiUrl,
         })),
     }),
-    {
-      name: 'ciel:signature', version: 2,
-      migrate: (saved) => {
-        const state = saved as { enabled?: boolean; apiUrl?: string };
-        return { ...state, ...(state.apiUrl?.trim() ? {} : { enabled: true, apiUrl: DEFAULT_SIGNATURE_API_URL }) };
-      },
-    },
+    { name: 'ciel:signature', version: 1 },
   ),
 );
 
@@ -184,7 +177,11 @@ export async function fetchArtistSignature(artistName: string, baseUrl: string):
   const body = await lyricsGet(`${base}/v1/signatures?artist=${encodeURIComponent(artistName.trim())}`, {
     patient: true,
   });
-  return body ? parseArtistSignature(body) : null;
+  if (body === null) throw new Error('Signature API request failed.');
+  let response: { signatures?: unknown; matches?: unknown };
+  try { response = JSON.parse(body); } catch { throw new Error('Signature API returned invalid JSON.'); }
+  if (!response || (!Array.isArray(response.signatures) && !Array.isArray(response.matches))) throw new Error('Unexpected signature API response.');
+  return parseArtistSignature(body);
 }
 
 /** Looks up the artist's handwritten signature when enabled & configured. */
@@ -198,7 +195,7 @@ export function useArtistSignature(artistName: string | undefined): ArtistSignat
     queryKey: ['artist-signature', key, baseUrl],
     queryFn: () => fetchArtistSignature(artistName!, baseUrl!),
     enabled: Boolean(artistName && baseUrl && key),
-    staleTime: Infinity,
+    staleTime: (query) => query.state.data ? Infinity : 60_000,
     gcTime: 30 * 60_000,
     // Bounded retries for self-hosted cold starts (e.g. Render free tier).
     retry: (count, error) => !(error instanceof Error && error.name === 'AbortError') && count < 3,

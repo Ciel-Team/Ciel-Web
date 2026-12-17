@@ -1,5 +1,5 @@
 /*
- * Design tokens, taken from the measurements in web/docs/apple-music-dom.md.
+ * Design tokens, taken from the measurements in docs/apple-music-dom.md.
  *
  * The names follow Apple's own token names, so a value can be checked against
  * the report by name. Light first, then dark under prefers-color-scheme.
@@ -35,7 +35,8 @@
   --footnote: 400 11px / 14px var(--font-family);
 
   /* ---- Layout ------------------------------------------------------------ */
-  --web-navigation-width: 260px;
+  --web-navigation-expanded-width: 260px;
+  --web-navigation-width: var(--web-navigation-expanded-width);
   --body-gutter: 25px;
   --player-pill-height: 56px;
   --player-bottom-offset: 20px;
@@ -87,19 +88,12 @@
   --systemSecondary-onDark: #ffffffa3;
   --systemTertiary-onDark: #ffffff66;
 
-  --keyColor: #3546ef;
-  --keyColor-rgb: 53, 70, 239;
-  --keyColor-rollover: #293bd8;
-  --keyColor-pressed: #2230bc;
-  --keyColorBG: #3546ef;
-  --keyGradient: linear-gradient(135deg, #a9b2ff 0%, #3546ef 50%, #151c9c 100%);
-  /* Blue and lavender from the looping background. */
-  --keyFlow-1: #e3e6ff;
-  --keyFlow-2: #a9b2ff;
-  --keyFlow-3: #3546ef;
-  --keyFlow-4: #151c9c;
-  --keyFlow-5: #090e50;
-  --selectionColor: #3546ef;
+  --keyColor: #d60017;
+  --keyColor-rgb: 214, 0, 23;
+  --keyColor-rollover: #a20000;
+  --keyColor-pressed: #bb0000;
+  --keyColorBG: #d60017;
+  --selectionColor: #d60017;
   --keyColor-focus-color: rgba(var(--keyColor-rgb), 0.6);
 
   --systemRed: #ff3b30;
@@ -162,7 +156,7 @@
 
 @media (min-width: 484px) and (max-width: 767.31px) {
   :root {
-    --web-navigation-width: 33.8842975207vw;
+    --web-navigation-expanded-width: 33.8842975207vw;
   }
 }
 
@@ -178,18 +172,12 @@
     --systemQuaternary: #ffffff1a;
     --systemQuinary: #ffffff0d;
 
-    --keyColor: #8994ff;
-    --keyColor-rgb: 137, 148, 255;
-    --keyColor-rollover: #a9b2ff;
-    --keyColor-pressed: #6876ff;
-    --keyColorBG: #4859ef;
-    --keyGradient: linear-gradient(135deg, #c6cdff 0%, #6876ff 50%, #2637d6 100%);
-    --keyFlow-1: #e3e6ff;
-    --keyFlow-2: #a9b2ff;
-    --keyFlow-3: #6876ff;
-    --keyFlow-4: #2637d6;
-    --keyFlow-5: #10186c;
-    --selectionColor: #4859ef;
+    --keyColor: #fa586a;
+    --keyColor-rgb: 250, 88, 106;
+    --keyColor-rollover: #ff5f7a;
+    --keyColor-pressed: #ff4661;
+    --keyColorBG: #fa233b;
+    --selectionColor: #c11b2e;
 
     --systemRed: #ff453a;
     --systemGreen: #32d74b;
@@ -300,57 +288,4 @@
   --systemQuaternary: #ffffff2e;
   --systemQuinary: #ffffff1a;
   --liquidGlassTint: #ffffff0f;
-}
-
-/*
- * Liquid Glass off (lib/glass.ts sets it for reduced transparency, increased
- * contrast, no backdrop-filter support, or the user's switch): every material
- * goes opaque and nothing samples the backdrop, so text never sits on blur.
- */
-:root[data-glass='off'] {
-  --glassMaterialBackground: #f2f2f2;
-  --menuMaterialBackground: #ffffff;
-  --glassMaterialBackdropFilter: none;
-  --liquidGlassTint: #f2f2f2;
-  --systemStandardThinMaterialSover: #f6f6f6;
-  --systemStandardThickMaterialSover: #f6f6f6;
-  --systemHeaderMaterialSover: #ffffff;
-}
-
-:root[data-glass='off'][data-theme='dark'] {
-  --glassMaterialBackground: #0e0e0e;
-  --menuMaterialBackground: #141414;
-  --liquidGlassTint: #0e0e0e;
-  --systemStandardThinMaterialSover: #282828;
-  --systemStandardThickMaterialSover: #282828;
-  --systemHeaderMaterialSover: #1e1e1e;
-}
-
-:root[data-glass='off'] *,
-:root[data-glass='off'] *::before,
-:root[data-glass='off'] *::after {
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-}
-
-/* Accent choices are applied before the app mounts and persist on this device. */
-:root[data-accent] {
-  --keyColor: var(--accent-base);
-  --keyColor-rgb: var(--accent-rgb);
-  --keyColor-rollover: color-mix(in srgb, var(--accent-base) 88%, black);
-  --keyColor-pressed: color-mix(in srgb, var(--accent-base) 76%, black);
-  --keyColorBG: var(--accent-base);
-  --keyGradient: linear-gradient(135deg, color-mix(in srgb, var(--accent-base) 48%, white), var(--accent-base) 50%, color-mix(in srgb, var(--accent-base) 60%, black));
-  --keyFlow-1: color-mix(in srgb, var(--accent-base) 18%, white);
-  --keyFlow-2: color-mix(in srgb, var(--accent-base) 48%, white);
-  --keyFlow-3: var(--accent-base);
-  --keyFlow-4: color-mix(in srgb, var(--accent-base) 60%, black);
-  --keyFlow-5: color-mix(in srgb, var(--accent-base) 30%, black);
-  --selectionColor: var(--accent-base);
-}
-
-:root[data-theme='dark'][data-accent] {
-  --keyColor: color-mix(in srgb, var(--accent-base) 58%, white);
-  --keyColor-rollover: color-mix(in srgb, var(--accent-base) 46%, white);
-  --keyColor-pressed: color-mix(in srgb, var(--accent-base) 75%, white);
 }

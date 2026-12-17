@@ -20,3 +20,4 @@ export function qualityOf(stream: Pick<StreamStats, 'codec' | 'bitDepth' | 'samp
   if ((stream?.bitrateKbps ?? 0) >= HI_QUALITY_KBPS) return 'high';
   return null;
 }
+

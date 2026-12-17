@@ -1,13 +1,13 @@
 import { useEffect, useRef } from 'react';
 import { PageHeader } from '@/components/PageHeader';
-import { PrefetchLink } from '@/components/PrefetchLink';
+import { CountryCharts } from '@/components/music/CountryCharts';
+import { useFeedCountries } from '@/state/feedCountries';
 import { Shelves, TrackShelf } from '@/components/music/ShelfView';
 import { LoadError, LoadMoreError, NeedsExtension } from '@/components/music/States';
 import { useHome, useLibrary, useYouTubeReady } from '@/data/music/queries';
 import type { Track } from '@/data/music/types';
 import { HomeSkeleton } from '@/skeletons/PageSkeletons';
 import { ShelfSkeleton } from '@/skeletons/ShelfSkeleton';
-import { hidesItem, hidesTrack, useAiMusic } from '@/state/aiMusic';
 
 const RECENT_TITLE = 'Recently Played';
 const RECENT_LIMIT = 20;
@@ -18,8 +18,8 @@ const RECENT_SOURCE = { title: RECENT_TITLE, type: 'home' as const };
  * (YtMusicRepository.recentlyPlayed): the first 20, signed in only. The same
  * query as Library's Recently Played, so either page warms the other.
  */
-function useRecentlyPlayed(): Track[] {
-  const history = useLibrary('recent');
+function useRecentlyPlayed(enabled: boolean): Track[] {
+  const history = useLibrary('recent', enabled);
   const first = history.data?.pages[0]?.data.tracks ?? [];
   const seen = new Set<string>();
   return first.filter((t) => !seen.has(t.videoId) && seen.add(t.videoId)).slice(0, RECENT_LIMIT);
@@ -27,10 +27,10 @@ function useRecentlyPlayed(): Track[] {
 
 /** YouTube Music's home feed, as Apple's Home: shelf after shelf, more as you scroll. */
 export default function HomePage() {
+  const countries = useFeedCountries((s) => s.countries);
   const { missing } = useYouTubeReady();
   const home = useHome();
-  const preferences = useAiMusic();
-  const recent = useRecentlyPlayed().filter((track) => !hidesTrack(track, preferences));
+  const recent = useRecentlyPlayed(countries.length === 0);
   const sentinel = useRef<HTMLDivElement>(null);
 
   // Loads the next shelves before the bottom comes into view; after a failed
@@ -47,6 +47,8 @@ export default function HomePage() {
     observer.observe(el);
     return () => observer.disconnect();
   }, [home.hasNextPage, home.isFetchingNextPage, home.isFetchNextPageError, home.fetchNextPage]);
+
+  if (countries.length) return <><PageHeader title="Home" /><CountryCharts countries={countries} page="home" /></>;
 
   if (missing) {
     return (
@@ -70,13 +72,10 @@ export default function HomePage() {
   // YouTube's feed can carry its own, older Recently Played; the history wins, as on the phone.
   const shelves = home.data.pages
     .flatMap((page) => page.data)
-    .map((shelf) => ({ ...shelf, items: shelf.items.filter((item) => !hidesItem(item, preferences)) }))
-    .filter((shelf) => shelf.items.length > 0)
     .filter((shelf) => !(recent.length > 0 && shelf.title.trim().toLowerCase() === RECENT_TITLE.toLowerCase()));
   return (
     <>
       <PageHeader title="Home" />
-      <PrefetchLink to="/radio" className="mx-4 mb-4 inline-flex text-key type-callout-emphasized">Your radio</PrefetchLink>
       {recent.length > 0 && <TrackShelf title={RECENT_TITLE} to="/library/recent" tracks={recent} source={RECENT_SOURCE} />}
       <Shelves shelves={shelves} />
       <div ref={sentinel} />

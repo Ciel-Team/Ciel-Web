@@ -16,7 +16,7 @@
 @custom-variant hover (&:hover);
 
 @theme {
-  /* The design is measured in px (web/docs/apple-music-dom.md): p-4 is 16px at any root font size. */
+  /* The design is measured in px (docs/apple-music-dom.md): p-4 is 16px at any root font size. */
   --spacing: 4px;
 
   /* CSS's own keywords, as the design was written, not Tailwind's curves. */
@@ -32,7 +32,7 @@
   --breakpoint-md: 768px;
   --breakpoint-lg: 1000px;
 
-  /* Film grain over the 2D mesh fallback (MeshBackdrop). */
+  /* Film grain for surfaces that use it. */
   --background-image-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 
   --animate-*: initial;
@@ -55,7 +55,6 @@
   --animate-repeat-badge: repeat-badge 0.5s var(--spring-hero) 0.15s both;
   --animate-shuffle-draw: shuffle-draw 0.48s var(--ease-out-panel) both;
   --animate-shuffle-head: shuffle-head 0.42s var(--spring-hero) both;
-  --animate-symbol-bounce: symbol-bounce 0.5s var(--ease-out-panel) both;
   /* The player's quality badge (the phone's ShimmerText, upgrading wave and pulse). */
   --animate-badge-shine: badge-shine 3s linear infinite;
   --animate-badge-pulse: badge-pulse 0.9s ease-in-out infinite alternate;
@@ -63,6 +62,12 @@
   --animate-lossless-resolve: lossless-resolve 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
   --animate-lossless-seal: lossless-seal 0.18s ease-out 0.44s both;
   --animate-lossless-bloom: lossless-bloom 0.42s var(--spring-hero) 0.36s both;
+  /* Version conversion (Convert to Audio/Video) scrubber sheen, matching Android ThinSlider. */
+  --animate-scrubber-sheen: scrubber-sheen 1s linear infinite alternate;
+  --animate-scrubber-sheen-in: scrubber-sheen-in 0.45s cubic-bezier(0.4, 0, 0.2, 1) both;
+  --animate-bitperfect-wave: bitperfect-wave 1.5s cubic-bezier(0.4, 0, 0.25, 1) infinite;
+  --animate-bitperfect-resolve: bitperfect-resolve 1.15s cubic-bezier(0.22, 1, 0.36, 1) 0.08s both;
+  --animate-bitperfect-bloom: lossless-bloom 0.55s var(--spring-hero) 1.08s both;
 
   @keyframes menu-in {
     from {
@@ -186,12 +191,6 @@
       transform: rotate(0deg);
     }
   }
-  /* Whole-glyph bounce for state changes such as a successful favorite (the Compose app bounces per layer). */
-  @keyframes symbol-bounce {
-    35% {
-      transform: scale(1.22);
-    }
-  }
   @keyframes repeat-badge {
     from {
       opacity: 0;
@@ -265,6 +264,36 @@
     }
     45% {
       transform: scale(1.09);
+    }
+  }
+  @keyframes scrubber-sheen {
+    from {
+      transform: translate3d(-100%, 0, 0);
+    }
+    to {
+      transform: translate3d(294.12%, 0, 0);
+    }
+  }
+  @keyframes scrubber-sheen-in {
+    from {
+      opacity: 0;
+      transform: scaleX(0);
+    }
+  }
+  @keyframes bitperfect-wave {
+    0% {
+      stroke-dashoffset: 1;
+    }
+    100% {
+      stroke-dashoffset: -1;
+    }
+  }
+  @keyframes bitperfect-resolve {
+    from {
+      stroke-dashoffset: 1;
+    }
+    to {
+      stroke-dashoffset: 0;
     }
   }
 }
@@ -508,6 +537,20 @@
     height: 100%;
   }
 
+  /* Keep mouse drags on the app surfaces from selecting labels and lyrics. */
+  html {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  /* Text entry still supports selection, copying and pasting. */
+  input,
+  textarea,
+  [contenteditable]:not([contenteditable='false']) {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+
   body {
     font: var(--body);
     color: var(--systemPrimary);
@@ -664,49 +707,5 @@
       scroll-behavior: auto !important;
       transition-duration: 0.01ms !important;
     }
-  }
-}
-
-/*
- * Accent fills: a live violet flow, after the still site background
- * (diimhaze.github.io/still): a soft highlight drifts slowly across a
- * light-to-deep palette under fine dot grain. Text and icons stay solid --keyColor.
- */
-@property --flow-x {
-  syntax: "<percentage>";
-  inherits: false;
-  initial-value: 20%;
-}
-@property --flow-angle {
-  syntax: "<angle>";
-  inherits: false;
-  initial-value: 135deg;
-}
-
-.bg-key,
-.bg-key-bg,
-.hover\:bg-key-bg:hover,
-.data-active\:bg-key-bg[data-active] {
-  background-image:
-    radial-gradient(circle, rgb(255 255 255 / 14%) 0.6px, transparent 0.9px),
-    radial-gradient(120% 160% at var(--flow-x) 20%, color-mix(in srgb, var(--keyFlow-1) 70%, transparent), transparent 58%),
-    linear-gradient(var(--flow-angle), var(--keyFlow-2) 0%, var(--keyFlow-3) 42%, var(--keyFlow-4) 78%, var(--keyFlow-5) 100%);
-  background-size: 4px 4px, 100% 100%, 100% 100%;
-  animation: ciel-accent-flow 14s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
-}
-
-@keyframes ciel-accent-flow {
-  0% { --flow-x: -15%; --flow-angle: 115deg; }
-  50% { --flow-x: 55%; --flow-angle: 165deg; }
-  100% { --flow-x: 115%; --flow-angle: 215deg; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .bg-key,
-  .bg-key-bg,
-  .hover\:bg-key-bg:hover,
-  .data-active\:bg-key-bg[data-active] {
-    background-image: var(--keyGradient);
-    animation: none;
   }
 }

@@ -80,8 +80,8 @@ export default function DebugPage() {
             className="h-9 flex-1 rounded-[10px] border-0 bg-quinary px-3.5 type-title-3"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="Video ID or YouTube link"
-            aria-label="Video ID or YouTube link"
+            placeholder="Video id or YouTube link"
+            aria-label="Video id or YouTube link"
           />
           <button className="h-9 rounded-pill bg-key-bg px-[18px] type-title-3-emphasized text-white disabled:opacity-40" type="submit" disabled={!id}>
             Play
@@ -89,7 +89,7 @@ export default function DebugPage() {
         </form>
         {nowPlaying?.streamInfo && <p className="mt-2 type-callout text-secondary">{nowPlaying.streamInfo}</p>}
 
-        <h2 className={sectionHeader}>Try with songs</h2>
+        <h2 className={sectionHeader}>Test tracks</h2>
         <ul className="grid grid-cols-[repeat(auto-fill,minmax(320px,1fr))] gap-x-5 gap-y-0.5">
           {TEST_TRACKS.map((t) => (
             <li key={t.id}>
@@ -106,7 +106,7 @@ export default function DebugPage() {
         </ul>
 
         <div className="flex items-baseline justify-between">
-          <h2 className={sectionHeader}>Song log</h2>
+          <h2 className={sectionHeader}>Track log</h2>
           <div className="flex gap-4 type-body text-key">
             <button onClick={() => setFilter(filter === 'all' ? 'current' : 'all')}>
               {filter === 'all' ? 'Show current track' : 'Show everything'}

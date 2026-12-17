@@ -14,10 +14,10 @@ export function NeedsExtension({ what = 'YouTube Music' }: { what?: string }) {
     <div className={stateStyles.state}>
       <p className={stateStyles.title}>Browse {what} with the Ciel extension</p>
       <p className={stateStyles.detail}>
-        With the extension, this page reaches YouTube Music through your own browser. Addons and lyrics don’t need it.
+        The extension lets this page reach YouTube Music from your own browser. Addons and lyrics work without it.
       </p>
       <PrefetchLink to="/extension" className={stateStyles.button}>
-        Get the extension
+        Get the Extension
       </PrefetchLink>
     </div>
   );
@@ -26,10 +26,10 @@ export function NeedsExtension({ what = 'YouTube Music' }: { what?: string }) {
 export function LoadError({ error, onRetry }: { error: unknown; onRetry: () => void }) {
   return (
     <div className={stateStyles.state}>
-      <p className={stateStyles.title}>This page didn’t load</p>
+      <p className={stateStyles.title}>Couldn’t load this page</p>
       <p className={stateStyles.detail}>{error instanceof Error ? error.message : String(error)}</p>
       <button className={stateStyles.button} onClick={onRetry}>
-        Try again
+        Try Again
       </button>
     </div>
   );
@@ -48,9 +48,9 @@ export function EmptyState({ title, detail }: { title: string; detail?: string }
 export function LoadMoreError({ onRetry }: { onRetry: () => void }) {
   return (
     <div className="flex items-center justify-center gap-2.5 px-(--body-gutter) pt-6 pb-10 type-callout text-secondary">
-      <span>No more would load.</span>
+      <span>Couldn’t load more.</span>
       <button className="type-callout-emphasized text-key" onClick={onRetry}>
-        Try again
+        Try Again
       </button>
     </div>
   );

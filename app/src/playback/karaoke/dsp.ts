@@ -1,11 +1,12 @@
 /**
  * VocalCut.kt (shared/src/jvmSharedMain/.../playback/karaoke) for the web: turns the lead
- * vocal down in interleaved PCM by a frequency mask, each bin keeping
+ * vocal down in interleaved PCM by the open-unmix mask, each bin keeping
  * `1 - (1 - level) * mask` of itself. Plain TypeScript with no imports so the karaoke
  * AudioWorklet can bundle it. Held to the same numbers as the Kotlin
- * (web/fixtures/karaoke-vectors.json); change both together.
+ * (fixtures/karaoke-vectors.json); change both together.
  *
- * Periodic Hann of FFT samples every HOP, frame f centred on sample f * HOP: the mask frame aligns with its audio. Output is the input LATENCY
+ * Periodic Hann of FFT samples every HOP, frame f centred on sample f * HOP: the model's
+ * own front end, so a mask frame lines up with its audio. Output is the input LATENCY
  * samples later. Wherever the last four frames were left untouched (no mask, level 1) the
  * output is that delayed input itself, so 100% is the original audio exactly.
  */
@@ -35,7 +36,7 @@ const REVERSED = (() => {
 /** Fills one channel's BINS mask values for the frame centred on a track sample; false when there is none yet. */
 export type MaskAt = (centreSample: number, channel: number, into: Float32Array) => boolean;
 
-/** The estimated vocal share of the mix in one bin. */
+/** The model's vocal estimate as a share of the mix in one bin. */
 export const maskOf = (estimate: number, mixture: number) =>
   mixture > 1e-9 ? Math.min(1, Math.max(0, estimate / mixture)) : 0;
 
@@ -134,7 +135,7 @@ export class VocalCut {
 }
 
 /** In-place radix-2 FFT of FFT points; the inverse is scaled by 1/N. */
-export function fft(re: Float32Array, im: Float32Array, inverse: boolean) {
+function fft(re: Float32Array, im: Float32Array, inverse: boolean) {
   for (let i = 0; i < FFT; i++) {
     const j = REVERSED[i]!;
     if (i < j) {

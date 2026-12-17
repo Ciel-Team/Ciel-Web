@@ -31,7 +31,7 @@ export const APPLICATION_ID = '1582195030787887228';
 const GATEWAY = 'wss://gateway.discord.gg/?v=9&encoding=json';
 const API = 'https://discord.com/api/v9';
 const PROJECT_URL = '';
-const DEFAULT_BUTTON_1 = 'Listen on Ciel';
+const DEFAULT_BUTTON_1 = 'Listen on YouTube Music';
 const DEFAULT_BUTTON_2 = 'Visit Ciel';
 const APP_NAME = 'Ciel';
 
@@ -394,10 +394,9 @@ export class Gateway {
 const ACTIVITY_TYPES = { playing: 0, listening: 2, watching: 3, competing: 5 } as const;
 
 export async function buildPresence(token: string, track: DiscordNowPlaying, options: DiscordPresenceOptions): Promise<Presence> {
-  if (!APPLICATION_ID) throw new Error("Ciel Discord application ID not configured");
   const now = Date.now();
   const rate = track.playbackRate > 0 ? track.playbackRate : 1;
-  const watchUrl = `https://web.ciel.party/watch?v=${track.videoId}`;
+  const watchUrl = `https://music.youtube.com/watch?v=${track.videoId}`;
   const buttons: [string, string][] = [];
   if (options.button1Visible) buttons.push([discordButtonLabel(options.button1Text, DEFAULT_BUTTON_1, track), watchUrl]);
   if (options.button2Visible && PROJECT_URL) buttons.push([discordButtonLabel(options.button2Text, DEFAULT_BUTTON_2, track), PROJECT_URL]);

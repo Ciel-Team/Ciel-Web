@@ -1,13 +1,12 @@
 # Ciel desktop: Windows (NSIS installer), macOS (DMG, Apple silicon and
 # Intel) and Linux (AppImage and .deb). Built in CI by
 # .github/workflows/desktop.yml, one runner per OS.
-appId: app.ciel.haze.desktop
-productName: Ciel
+appId: app.ciel.haze
 protocols:
   - name: Ciel links
-    schemes:
-      - ciel
-copyright: See bundled license and source notices
+    schemes: [ciel]
+productName: Ciel
+copyright: Copyright © haze
 directories:
   output: release
   buildResources: build
@@ -22,6 +21,7 @@ files:
 asar: true
 asarUnpack:
   - out/*.node
+  - renderer/assets/*.mp4
 npmRebuild: false
 artifactName: ${productName}-${version}-${os}-${arch}.${ext}
 
@@ -40,10 +40,14 @@ mac:
   target:
     - target: dmg
       arch: [arm64, x64]
-  # No Apple Developer ID yet: ad-hoc signed, so Apple silicon runs it, but
-  # Gatekeeper asks the user to allow it once (README).
+  # Ad-hoc signed by default, so Apple silicon runs it, but Gatekeeper asks
+  # the user to allow it once. A release with the Developer ID secrets set
+  # (Desktop workflow) overrides identity with the Apple team id and turns on
+  # the hardened runtime, and electron-builder notarizes it.
   identity: '-'
   hardenedRuntime: false
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
   gatekeeperAssess: false
 
 linux:

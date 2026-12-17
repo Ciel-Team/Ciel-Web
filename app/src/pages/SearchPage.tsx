@@ -22,7 +22,6 @@ import { PlayingIndicator } from '@/components/music/PlayingIndicator';
 import { SkeletonBlock, SkeletonLine } from '@/components/Skeleton';
 import { ShelfSkeleton } from '@/skeletons/ShelfSkeleton';
 import { usePlayer } from '@/state/player';
-import { searchYouTube } from '@/data/music/youtubeSearch';
 
 const KIND_LABEL: Record<MusicItem['kind'], string> = {
   song: 'Song',
@@ -144,13 +143,13 @@ function Results({ query }: { query: string }) {
   const results = search.data;
   const shelves = shelvesFor(results);
   if (!results.top.length && !shelves.length) {
-    return <EmptyState title="Nothing found" detail={`Try a new search for something other than “${query}”.`} />;
+    return <EmptyState title="No Results" detail={`Try a new search for something other than “${query}”.`} />;
   }
   return (
     <>
       {results.top.length > 0 && (
-        <section aria-label="Best matches">
-          <h2 className={sectionTitle}>Best matches</h2>
+        <section aria-label="Top Results">
+          <h2 className={sectionTitle}>Top Results</h2>
           <div className={topGrid}>
             {results.top.map((item) => (
               <TopResult key={item.id} item={item} />
@@ -191,7 +190,7 @@ function AddonResults({ query }: { query: string }) {
   if (results.isError) return <LoadError error={results.error} onRetry={() => void results.refetch()} />;
   if (!results.data) return <ResultsSkeleton />;
   if (!results.data.length) {
-    return <EmptyState title="Nothing found" detail={`None of your addons has anything for “${query}”.`} />;
+    return <EmptyState title="No Results" detail={`None of your addons has anything for “${query}”.`} />;
   }
   const tracks: Track[] = results.data.map(({ key, row, source }) => ({
     videoId: key,
@@ -212,36 +211,22 @@ function AddonResults({ query }: { query: string }) {
 }
 
 const scopeButton =
-  'rounded-full px-3 py-[3px] type-callout-emphasized text-secondary aria-pressed:bg-segmented-selected aria-pressed:text-primary aria-pressed:shadow-[0_1px_3px_rgb(0_0_0/0.12)]';
-
-function YouTubeResults({ query }: { query: string }) {
-  const results = useQuery({ queryKey: ['youtube', 'search', query], queryFn: () => searchYouTube(query), staleTime: 5 * 60_000 });
-  if (results.isError) return <LoadError error={results.error} onRetry={() => void results.refetch()} />;
-  if (!results.data) return <ResultsSkeleton />;
-  if (!results.data.length) return <EmptyState title="Nothing found" detail={`YouTube has no videos for “${query}”.`} />;
-  return <section aria-label="YouTube results" className="mt-3">
-    <TrackList tracks={results.data} variant="playlist" source={{ title: `YouTube: ${query}`, type: 'search' }} />
-  </section>;
-}
-
-type SearchScope = 'music' | 'youtube' | 'addons';
+  'rounded-[7px] px-3 py-[3px] type-callout-emphasized text-secondary aria-pressed:bg-segmented-selected aria-pressed:text-primary aria-pressed:shadow-[0_1px_3px_rgb(0_0_0/0.12)]';
 
 /** YouTube Music or your addons, under the field (the phone's search source chips). Desktop, with an addon on. */
-function ScopePicker({ scope, onChange }: { scope: SearchScope; onChange: (scope: SearchScope) => void }) {
+function ScopePicker({ scope, onChange }: { scope: 'music' | 'addons'; onChange: (scope: 'music' | 'addons') => void }) {
   const anyAddon = useAddons((s) => s.sources.some((x) => x.enabled));
   useEffect(() => void ensureAddonsLoaded(), []);
+  if (!config.desktop || !anyAddon) return null;
   return (
     <div className="mx-(--body-gutter) mt-1 flex">
-      <div className="inline-flex gap-0.5 rounded-full bg-segmented p-0.5" role="group" aria-label="Search in">
+      <div className="inline-flex gap-0.5 rounded-[9px] bg-segmented p-0.5" role="group" aria-label="Search in">
         <button className={scopeButton} aria-pressed={scope === 'music'} onClick={() => onChange('music')}>
           YouTube Music
         </button>
-        <button className={scopeButton} aria-pressed={scope === 'youtube'} onClick={() => onChange('youtube')}>
-          YouTube
-        </button>
-        {config.desktop && anyAddon && <button className={scopeButton} aria-pressed={scope === 'addons'} onClick={() => onChange('addons')}>
+        <button className={scopeButton} aria-pressed={scope === 'addons'} onClick={() => onChange('addons')}>
           Addons
-        </button>}
+        </button>
       </div>
     </div>
   );
@@ -252,12 +237,9 @@ export default function SearchPage() {
   const { missing } = useYouTubeReady();
   const [params, setParams] = useSearchParams();
   const query = params.get('q') ?? '';
-  const requested = params.get('in');
-  const scope: SearchScope = requested === 'youtube' ? 'youtube'
-    : config.desktop && requested === 'addons' ? 'addons'
-    : 'music';
-  const setSearch = (q: string, nextScope: SearchScope = scope) =>
-    setParams({ ...(q ? { q } : {}), ...(nextScope !== 'music' ? { in: nextScope } : {}) });
+  const scope = config.desktop && params.get('in') === 'addons' ? 'addons' : 'music';
+  const setSearch = (q: string, nextScope = scope) =>
+    setParams({ ...(q ? { q } : {}), ...(nextScope === 'addons' ? { in: 'addons' } : {}) });
 
   return (
     <>
@@ -266,17 +248,15 @@ export default function SearchPage() {
         a layer behind it, not on the bar: an element with a backdrop-filter is a backdrop root, so
         the suggestions inside it could only blur the bar itself and showed the page underneath unblurred.
       */}
-      <div className="sticky top-0 z-[calc(var(--z-default)+5)] flex justify-center px-(--body-gutter) py-3 before:absolute before:inset-0 before:-z-1 before:bg-header-material before:[backdrop-filter:saturate(180%)_blur(20px)]">
+      <div className="ciel-search-header sticky top-0 z-[calc(var(--z-default)+5)] flex justify-center px-(--body-gutter) py-3 before:absolute before:inset-0 before:-z-1">
         <SearchField initial={query} onSearch={(q) => setSearch(q)} />
       </div>
       <ScopePicker scope={scope} onChange={(next) => setSearch(query, next)} />
-      {scope === 'youtube' ? (
-        missing ? <NeedsExtension what="and search YouTube" /> : query ? <YouTubeResults query={query} /> : <EmptyState title="Search YouTube" detail="Find videos across YouTube." />
-      ) : scope === 'addons' ? (
+      {scope === 'addons' ? (
         query ? (
           <AddonResults query={query} />
         ) : (
-          <EmptyState title="Look through your addons" detail="Songs straight from your addons, in the quality they offer." />
+          <EmptyState title="Search Your Addons" detail="Songs straight from your addons, in the quality they offer." />
         )
       ) : missing ? (
         <NeedsExtension what="and search YouTube Music" />

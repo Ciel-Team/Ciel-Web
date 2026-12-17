@@ -24,9 +24,8 @@ import {
 } from '@/addons/store';
 import { Toggle } from './IntegrationSettings';
 import { settingsUi } from './settingsStyles';
-import { useBuiltinSources } from '@/addons/builtin';
 
-/** The phone's "Length difference allowed" slider, as a menu: 0 to 10 seconds. */
+/** The phone's "Track length tolerance" slider, as a menu: 0 to 10 seconds. */
 const SLACK_CHOICES = Array.from({ length: MAX_LENGTH_SLACK_SEC - MIN_LENGTH_SLACK_SEC + 1 }, (_, i) => {
   const sec = MIN_LENGTH_SLACK_SEC + i;
   return { value: sec, label: `${sec} s${sec === DEFAULT_LENGTH_SLACK_SEC ? ' (default)' : ''}` };
@@ -34,7 +33,6 @@ const SLACK_CHOICES = Array.from({ length: MAX_LENGTH_SLACK_SEC - MIN_LENGTH_SLA
 
 /** Addons (the phone's Sources screen, for addons): add, test, order, switch off, pick a quality. */
 export default function AddonsPage() {
-  const builtin = useBuiltinSources();
   const loaded = useAddons((s) => s.loaded);
   const sources = useAddons((s) => s.sources);
   const playFromAddons = useAddons((s) => s.playFromAddons);
@@ -46,20 +44,29 @@ export default function AddonsPage() {
   const inParty = useParty((s) => !!s.code);
   useEffect(() => void ensureAddonsLoaded(), []);
 
+  if (!config.desktop) {
+    return (
+      <div className={settingsUi.centered}>
+        <PageHeader title="Addons" back fallback="/settings" />
+        <p className={`${settingsUi.footer} mt-5`}>Addons are available in the Ciel desktop app and the Android app.</p>
+      </div>
+    );
+  }
+
   return (
     <div className={settingsUi.centered}>
-      <PageHeader title="Sources" back fallback="/settings" />
+      <PageHeader title="Addons" back fallback="/settings" />
       <div className={settingsUi.body}>
         <section className={settingsUi.group}>
           <Toggle
-            label="Play from addons"
+            label="Play From Addons"
             detail="When an addon has a song, play it from there, in the best quality it offers. YouTube Music plays the rest."
             checked={playFromAddons}
             onChange={setPlayFromAddons}
           />
           {/* Off for the length of a party, as on the phone: a sync must never wait on an addon. */}
           <Toggle
-            label="Stream straight from the source"
+            label="Direct Source Stream"
             detail={
               inParty
                 ? 'Off while you’re in a Listen Together party.'
@@ -70,12 +77,12 @@ export default function AddonsPage() {
             disabled={inParty}
           />
           <div className={settingsUi.integrationPlain}>
-            <span className={settingsUi.integrationName}>Length difference allowed</span>
+            <span className={settingsUi.integrationName}>Track Length Tolerance</span>
             <Select<number>
               value={lengthSlackSec}
               options={SLACK_CHOICES}
               onChange={setLengthSlackSec}
-              label="Length difference allowed"
+              label="Track length tolerance"
             />
           </div>
         </section>
@@ -86,14 +93,7 @@ export default function AddonsPage() {
           Original in the song’s menu do it by hand.
         </p>
 
-        {config.desktop && <><h2 className={settingsUi.sectionHeader}>Your sources</h2>
-        <section className={settingsUi.group}>
-          <Toggle label="YouTube Music" detail="Use YouTube Music as the fallback for songs. YouTube videos and browsing remain available."
-            checked={builtin.youtube} onChange={(v) => builtin.set('youtube', v)} />
-          <Toggle label="JioSaavn" detail="Find matching recordings in JioSaavn. Availability depends on the catalogue and region."
-            checked={builtin.jiosaavn} onChange={(v) => builtin.set('jiosaavn', v)} />
-        </section></>}
-        <h2 className={settingsUi.sectionHeader}>Addons</h2>
+        <h2 className={settingsUi.sectionHeader}>Your Addons</h2>
         <section className={settingsUi.group}>
           {loaded && sources.map((source, i) => <AddonRow key={source.id} source={source} first={i === 0} last={i === sources.length - 1} />)}
           <AddAddon />
@@ -101,7 +101,6 @@ export default function AddonsPage() {
         <p className={settingsUi.footer}>
           An addon is a server you host or were given a link to. Ciel asks it for songs over plain HTTP; no code is downloaded or run.
           Addons are asked in this order, before YouTube Music.
-          {!config.desktop && ' Web sources must allow browser requests. Their addresses are stored in this browser.'}
         </p>
       </div>
     </div>
@@ -117,7 +116,6 @@ function healthLine(health: AddonHealth | undefined, pending: boolean): { text: 
 
 function AddonRow({ source, first, last }: { source: AddonConfig; first: boolean; last: boolean }) {
   const [confirming, setConfirming] = useState(false);
-  const [explainOutdated, setExplainOutdated] = useState(false);
   const health = useQuery({
     queryKey: ['addons', 'health', source.id, source.baseUrl, source.pickedQuality],
     queryFn: () => checkHealth(source),
@@ -141,12 +139,7 @@ function AddonRow({ source, first, last }: { source: AddonConfig; first: boolean
           <span className="truncate">{addonName(source)}</span>
           <span className={`${settingsUi.rowDetail} truncate`}>{host}</span>
           <span className={`${settingsUi.rowDetail} ${line.tone}`}>{line.text}</span>
-          {source.cielAuth === false && (
-            <button className={`${settingsUi.rowDetail} w-fit text-start underline-offset-2 hover:underline`} onClick={() => setExplainOutdated(true)}>
-              Addon needs an update
-            </button>
-          )}
-          {source.cielAuth === true && <span className={settingsUi.rowDetail}>Needs Ciel to check it</span>}
+          {source.cielAuth === true && <span className={settingsUi.rowDetail}>Asks for Ciel verification</span>}
         </div>
       </div>
       <div className="flex flex-none items-center gap-1.5">
@@ -158,10 +151,10 @@ function AddonRow({ source, first, last }: { source: AddonConfig; first: boolean
             onChange={(value) => addonsEditor.setPickedQuality(source.id, value === source.qualityOptions[0]!.value ? null : value)}
           />
         )}
-        <button className={iconButton} disabled={first} onClick={() => addonsEditor.move(source.id, -1)} aria-label="Try it sooner">
+        <button className={iconButton} disabled={first} onClick={() => addonsEditor.move(source.id, -1)} aria-label="Ask it earlier">
           <ChevronUp size={16} />
         </button>
-        <button className={iconButton} disabled={last} onClick={() => addonsEditor.move(source.id, 1)} aria-label="Try it later">
+        <button className={iconButton} disabled={last} onClick={() => addonsEditor.move(source.id, 1)} aria-label="Ask it later">
           <ChevronDown size={16} />
         </button>
         <button className={iconButton} onClick={() => setConfirming(true)} aria-label={`Remove ${addonName(source)}`}>
@@ -185,12 +178,7 @@ function AddonRow({ source, first, last }: { source: AddonConfig; first: boolean
           }}
           onCancel={() => setConfirming(false)}
         >
-          Ciel won’t ask it for songs any more. Add it back any time with its address.
-        </ConfirmDialog>
-      )}
-      {explainOutdated && (
-        <ConfirmDialog title="Addon needs an update" confirmLabel="OK" onConfirm={() => setExplainOutdated(false)} onCancel={() => setExplainOutdated(false)}>
-          This addon is behind. It still works, but ask whoever made it to update it using the current Ciel addon guide.
+          Ciel stops asking it for songs. You can add it again with its URL.
         </ConfirmDialog>
       )}
     </div>
@@ -209,8 +197,8 @@ function AddAddon() {
           <Plus size={16} strokeWidth={2.4} />
         </span>
         <span className={settingsUi.rowText}>
-          <span className="text-key">Add an addon</span>
-          <span className={settingsUi.rowDetail}>Connect Ciel to an addon server you run or were sent a link to</span>
+          <span className="text-key">Add an Addon</span>
+          <span className={settingsUi.rowDetail}>Point Ciel at an addon server you host or were given a link to</span>
         </span>
       </button>
       {open && <AddAddonDialog onClose={() => setOpen(false)} />}
@@ -237,8 +225,8 @@ function AddAddonDialog({ onClose }: { onClose: () => void }) {
   };
   return (
     <Dialog
-      title="Add an addon"
-      description="Paste the addon's address, its root or its manifest.json. Ciel learns what it can search and stream and then asks it for songs over plain HTTP."
+      title="Add an Addon"
+      description="Paste the addon’s URL, either its root or its manifest.json. Ciel reads what it can search and stream, then asks it for tracks over plain HTTP."
       onClose={onClose}
       onSubmit={submit}
       actions={

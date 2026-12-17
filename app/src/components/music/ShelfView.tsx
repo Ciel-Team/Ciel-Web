@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { PrefetchLink } from '@/components/PrefetchLink';
 import { shelfHeader, shelfKinds, shelfList, shelfSection, type ShelfKind } from '@/components/shelf';
 import type { MusicItem, Shelf, Track } from '@/data/music/types';
@@ -28,7 +28,55 @@ function renderItem(shelf: Shelf, item: MusicItem): ReactNode {
 export function useShelfScroll<T extends HTMLElement>() {
   const ref = useRef<T>(null);
   const rafRef = useRef<number>(0);
+  const drag = useRef<{ id: number; x: number; scroll: number; active: boolean } | null>(null);
+  const suppressClick = useRef(false);
   const [edges, setEdges] = useState({ start: true, end: true });
+
+  const dragProps = {
+    onPointerDown: (event: ReactPointerEvent<T>) => {
+      suppressClick.current = false;
+      if (event.pointerType !== 'mouse' || event.button !== 0) return;
+      drag.current = { id: event.pointerId, x: event.clientX, scroll: event.currentTarget.scrollLeft, active: false };
+    },
+    onPointerMove: (event: ReactPointerEvent<T>) => {
+      const current = drag.current;
+      if (!current || current.id !== event.pointerId) return;
+      const delta = event.clientX - current.x;
+      if (!current.active && Math.abs(delta) < 6) return;
+      if (!current.active) {
+        current.active = true;
+        event.currentTarget.setPointerCapture(event.pointerId);
+        event.currentTarget.style.scrollSnapType = 'none';
+        event.currentTarget.style.cursor = 'grabbing';
+        event.currentTarget.style.userSelect = 'none';
+      }
+      event.preventDefault();
+      event.currentTarget.scrollLeft = current.scroll - delta;
+    },
+    onPointerUp: (event: ReactPointerEvent<T>) => {
+      if (drag.current?.id !== event.pointerId) return;
+      suppressClick.current = drag.current.active;
+      drag.current = null;
+      event.currentTarget.style.removeProperty('scroll-snap-type');
+      event.currentTarget.style.removeProperty('cursor');
+      event.currentTarget.style.removeProperty('user-select');
+      if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+    },
+    onPointerCancel: (event: ReactPointerEvent<T>) => {
+      drag.current = null;
+      event.currentTarget.style.removeProperty('scroll-snap-type');
+      event.currentTarget.style.removeProperty('cursor');
+      event.currentTarget.style.removeProperty('user-select');
+    },
+    onPointerLeave: () => { if (!drag.current?.active) drag.current = null; },
+    onDragStart: (event: React.DragEvent<T>) => event.preventDefault(),
+    onClickCapture: (event: React.MouseEvent<T>) => {
+      if (!suppressClick.current) return;
+      suppressClick.current = false;
+      event.preventDefault();
+      event.stopPropagation();
+    },
+  };
 
   const measure = useCallback(() => {
     const el = ref.current;
@@ -67,7 +115,7 @@ export function useShelfScroll<T extends HTMLElement>() {
     el.scrollBy({ left: direction * (el.clientWidth - gutter * 2), behavior: 'smooth' });
   }, []);
 
-  return { ref, edges, onScroll, page };
+  return { ref, edges, onScroll, page, dragProps };
 }
 
 export function ShelfArrows({
@@ -81,7 +129,7 @@ export function ShelfArrows({
     <>
       <button
         className={`${arrow} left-1.5`}
-        aria-label="Previous page"
+        aria-label="Previous Page"
         disabled={edges.start}
         onClick={() => page(-1)}
       >
@@ -89,7 +137,7 @@ export function ShelfArrows({
       </button>
       <button
         className={`${arrow} right-1.5`}
-        aria-label="Next page"
+        aria-label="Next Page"
         disabled={edges.end}
         onClick={() => page(1)}
       >
@@ -112,11 +160,11 @@ export function ShelfScroller({
   className?: string;
   children: ReactNode;
 }) {
-  const { ref, edges, onScroll, page } = useShelfScroll<HTMLUListElement>();
+  const { ref, edges, onScroll, page, dragProps } = useShelfScroll<HTMLUListElement>();
 
   return (
     <div className="group/shelf relative">
-      <ul ref={ref} className={`${shelfList} ${shelfKinds[kind]} ${className}`} onScroll={onScroll}>
+      <ul ref={ref} {...dragProps} className={`${shelfList} ${shelfKinds[kind]} ${className}`} onScroll={onScroll}>
         {children}
       </ul>
       <ShelfArrows edges={edges} page={page} />

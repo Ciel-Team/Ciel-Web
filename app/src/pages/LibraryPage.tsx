@@ -6,7 +6,7 @@ import { EmptyState, LoadError, LoadMoreError, NeedsExtension } from '@/componen
 import { TrackList } from '@/components/music/TrackList';
 import { isLibrarySection, LIBRARY_SECTIONS } from '@/data/music/library';
 import { useLibrary, useSignedIn, useYouTubeReady } from '@/data/music/queries';
-import { useGuestLibrary } from '@/data/music/guestLibrary';
+import { useYtAuth } from '@/extension/useYtAuth';
 import { PlainSkeleton } from '@/skeletons/PageSkeletons';
 import { seeAllGrid, seeAllTracks } from './pageStyles';
 
@@ -29,8 +29,8 @@ function useLoadMore(onVisible: (() => void) | null) {
 export default function LibraryPage() {
   const section = useParams().section ?? '';
   const { missing } = useYouTubeReady();
+  const auth = useYtAuth();
   const signedIn = useSignedIn();
-  const guest = useGuestLibrary();
   const library = useLibrary(isLibrarySection(section) ? section : 'playlists');
   const loadMore = useLoadMore(
     library.hasNextPage && !library.isFetchingNextPage && !library.isFetchNextPageError
@@ -40,23 +40,18 @@ export default function LibraryPage() {
 
   if (!isLibrarySection(section)) return <Navigate to="/home" replace />;
   const title = LIBRARY_SECTIONS[section].title;
-  if (!signedIn) {
-    const grid = guest.items.filter((item) => item.kind === (section === 'artists' ? 'artist' : section === 'albums' ? 'album' : section === 'playlists' ? 'playlist' : ''));
-    const tracks = section === 'songs' ? guest.tracks : [];
+  if (missing) return <NeedsExtension what="your library" />;
+  if (auth.state === 'ready' && !signedIn) {
     return (
       <>
-        <PageHeader title={title} />
-        {!grid.length && !tracks.length && <EmptyState title="Empty for now" detail="Your guest favorites are saved on this device." />}
-        {grid.length > 0 && <ul className={seeAllGrid}>
-          {grid.map((item) => <li key={item.id}>{item.kind === 'artist' ? <CircleLockup item={item} /> : <SquareLockup item={item} />}</li>)}
-        </ul>}
-        {tracks.length > 0 && <div className={seeAllTracks}>
-          <TrackList tracks={tracks} variant="playlist" source={{ title, type: 'library', id: section }} />
-        </div>}
+        <PageHeader title={title} back fallback="/library" />
+        <EmptyState
+          title="Sign in to see your library"
+          detail="Ciel uses the YouTube Music account this browser is signed in to. Sign in on music.youtube.com, then come back."
+        />
       </>
     );
   }
-  if (missing) return <NeedsExtension what="your library" />;
   if (library.isError && !library.data) return <LoadError error={library.error} onRetry={() => void library.refetch()} />;
   if (!library.data) return <PlainSkeleton />;
 
@@ -64,8 +59,8 @@ export default function LibraryPage() {
   const tracks = library.data.pages.flatMap((page) => page.data.tracks);
   return (
     <>
-      <PageHeader title={title} />
-      {!grid.length && !tracks.length && <EmptyState title="Empty for now" />}
+      <PageHeader title={title} back fallback="/library" />
+      {!grid.length && !tracks.length && <EmptyState title="Nothing here yet" />}
       {grid.length > 0 && (
         <ul className={seeAllGrid} data-wide={grid.every((i) => i.wide) || undefined}>
           {grid.map((item, i) => (

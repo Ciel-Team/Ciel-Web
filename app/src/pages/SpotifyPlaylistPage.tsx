@@ -70,7 +70,7 @@ export default function SpotifyPlaylistPage() {
       />
       <TrackList tracks={rows.rows} variant="playlist" source={context.source} />
       <footer className={detailFooter}>
-        <p>From Spotify. Each song is found on YouTube Music by its title, artist and length.</p>
+        <p>From Spotify. Songs are matched to YouTube Music by title, artist and length.</p>
       </footer>
     </>
   );
@@ -105,7 +105,7 @@ function ImportButton({ title, videoIds, ready }: { title: string; videoIds: str
       onBlur={() => setConfirming(false)}
     >
       <ListPlus size={18} strokeWidth={2.2} />
-      {confirming && <span>Create playlist</span>}
+      {confirming && <span>Make Playlist</span>}
     </button>
   );
 }

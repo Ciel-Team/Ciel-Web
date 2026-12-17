@@ -3,7 +3,7 @@
 // macOS and Linux builds skip it; the app there keeps its shared Chromium output.
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -22,6 +22,12 @@ function newestDir(base, match = () => true) {
 }
 
 function findNodeIncludeDir(requireNodeLib = false) {
+  const includeDir = process.env.CIEL_NODE_INCLUDE_DIR;
+  const libDir = process.env.CIEL_NODE_LIB_DIR;
+  if (includeDir && existsSync(join(includeDir, 'node_api.h')) &&
+      (!requireNodeLib || (libDir && existsSync(join(libDir, 'node.lib'))))) {
+    return { includeDir, libDir: libDir || null };
+  }
   const execPrefixInc = join(dirname(dirname(process.execPath)), 'include', 'node');
   if (!requireNodeLib && existsSync(join(execPrefixInc, 'node_api.h'))) {
     return { includeDir: execPrefixInc, libDir: null };
@@ -93,37 +99,15 @@ function findWindowsToolchain() {
   return { msvcTools, sdkInc, sdkLib, node };
 }
 
-async function buildWindows(force) {
+function buildWindows(force) {
   const srcPath = join(root, 'native', 'wasapi_exclusive.cpp');
   const outPath = join(outDir, 'wasapi_exclusive.node');
   if (!existsSync(srcPath)) return false;
   if (!force && existsSync(outPath) && statSync(outPath).mtimeMs >= statSync(srcPath).mtimeMs) return true;
 
   const { msvcTools, sdkInc, sdkLib, node } = findWindowsToolchain();
-  if (msvcTools && sdkInc && sdkLib && (!node.includeDir || !node.libDir)) {
-    const version = "22.14.0";
-    const cache = join(root, ".native-cache", "node-headers");
-    const includeDir = join(cache, "node-v" + version, "include", "node");
-    const libDir = join(cache, "x64");
-    mkdirSync(libDir, { recursive: true });
-    if (!existsSync(join(includeDir, "node_api.h"))) {
-      const response = await fetch("https://nodejs.org/dist/v" + version + "/node-v" + version + "-headers.tar.gz");
-      if (!response.ok) throw new Error("Node headers download failed: " + response.status);
-      const archive = join(cache, "headers.tar.gz");
-      writeFileSync(archive, Buffer.from(await response.arrayBuffer()));
-      execFileSync("tar", ["-xzf", "headers.tar.gz"], { cwd: cache, stdio: "inherit" });
-      rmSync(archive);
-    }
-    if (!existsSync(join(libDir, "node.lib"))) {
-      const response = await fetch("https://nodejs.org/dist/v" + version + "/win-x64/node.lib");
-      if (!response.ok) throw new Error("Node library download failed: " + response.status);
-      writeFileSync(join(libDir, "node.lib"), Buffer.from(await response.arrayBuffer()));
-    }
-    node.includeDir = includeDir;
-    node.libDir = libDir;
-  }
   if (!msvcTools || !sdkInc || !sdkLib || !node.includeDir || !node.libDir) {
-    console.warn('CielHaze: MSVC/Windows SDK/node-gyp headers missing; skipping native WASAPI exclusive build.');
+    console.warn('Ciel: MSVC/Windows SDK/node-gyp headers missing; skipping native WASAPI exclusive build.');
     return false;
   }
 
@@ -170,13 +154,13 @@ async function buildWindows(force) {
   return true;
 }
 
-export async function buildNativeAudio({ force = false } = {}) {
+export function buildNativeAudio({ force = false } = {}) {
   return process.platform === 'win32' ? buildWindows(force) : false;
 }
 
 export const buildNativeWasapi = buildNativeAudio;
 
 if (process.argv[1] && fileURLToPath(import.meta.url).toLowerCase() === process.argv[1].toLowerCase()) {
-  const ok = await buildNativeAudio({ force: process.argv.includes('--force') });
+  const ok = buildNativeAudio({ force: process.argv.includes('--force') });
   if (!ok && process.platform === 'win32') process.exitCode = 1;
 }

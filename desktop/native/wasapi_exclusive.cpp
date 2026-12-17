@@ -779,9 +779,9 @@ class ExclusiveSession {
     }
 
     // Compressed codecs (AAC/MP3) leave native bits unset: request 16-bit or 24-bit integer PCM at the exact native sample rate.
-    uint32_t requestedBits = (srcBits == 16 || srcBits == 24 || srcBits == 32) ? srcBits : 32;
+    uint32_t requestedBits = (srcBits == 16 || srcBits == 24 || srcBits == 32) ? srcBits : 16;
     bool typeSet = false;
-    for (uint32_t tryBits : {requestedBits, 32u}) {
+    for (uint32_t tryBits : {requestedBits, 16u, 32u}) {
       ComPtr<IMFMediaType> pcmReq;
       if (FAILED(MFCreateMediaType(pcmReq.put()))) continue;
       pcmReq->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Audio);
@@ -811,8 +811,8 @@ class ExclusiveSession {
     curType->GetUINT32(MF_MT_AUDIO_NUM_CHANNELS, &pcmChannels);
     curType->GetUINT32(MF_MT_AUDIO_BITS_PER_SAMPLE, &pcmBits);
 
-    if (pcmRate != srcRate || pcmChannels != srcChannels || (srcBits > 0 && pcmBits < srcBits)) {
-      errOut = "Native decoder changed the source format; refusing conversion";
+    if (pcmRate != srcRate) {
+      errOut = "Native decoder changed sample rate; refusing hidden resampling";
       return false;
     }
 
@@ -842,7 +842,6 @@ class ExclusiveSession {
     bool formatMatched = false;
 
     for (const auto& cand : CandidateWireFormats(pcmBits)) {
-      if (cand.validBits < pcmBits) continue;
       if (cand.extensible) {
         WAVEFORMATEXTENSIBLE wfx = MakePcmExtensible(pcmRate, pcmChannels, cand.containerBits, cand.validBits);
         HRESULT sup = audioClient_->IsFormatSupported(AUDCLNT_SHAREMODE_EXCLUSIVE, &wfx.Format, nullptr);

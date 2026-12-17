@@ -13,13 +13,10 @@ import { useSignedIn } from '@/data/music/queries';
 import { Glyph, LinkRow } from './SettingsPage';
 import { CanvasToggle, DiscordIntegration, SpotifyIntegration, Toggle } from './IntegrationSettings';
 import { settingsUi } from './settingsStyles';
-import { CielAccountSection } from './CielAccountSection';
-import { LocalProfileSection } from './LocalProfileSection';
-import { CustomizationSection } from './CustomizationSection';
 
 function youtubeText(auth: ReturnType<typeof useYtAuth>): string {
   if (auth.state === 'checking') return 'Checking…';
-  if (auth.state === 'unavailable') return 'Extension needed';
+  if (auth.state === 'unavailable') return 'Needs the extension';
   const { browserSignedIn, connected, active } = auth.auth;
   if (!browserSignedIn) return 'Not signed in';
   if (!connected) return 'Disconnected';
@@ -48,11 +45,8 @@ export default function AccountSettingsPage() {
 
   return (
     <div className={settingsUi.centered}>
-      <PageHeader title="Accounts and services" back fallback="/settings" />
+      <PageHeader title="Account & Integrations" back fallback="/settings" />
       <div className={settingsUi.body}>
-        <LocalProfileSection />
-        <CielAccountSection />
-        <CustomizationSection />
         <section className={settingsUi.group}>
           <div className={settingsUi.integration}>
             <Glyph Icon={SiYoutubemusic} color="#ffffff" ink="#ff0033" />
@@ -62,7 +56,7 @@ export default function AccountSettingsPage() {
           <div className={settingsUi.integration}>
             <Glyph Icon={SiSpotify} color="#1ed760" />
             <span className={settingsUi.integrationName}>Spotify</span>
-            {present ? <SpotifyIntegration /> : <span className={settingsUi.value}>Extension needed</span>}
+            {present ? <SpotifyIntegration /> : <span className={settingsUi.value}>Needs the extension</span>}
           </div>
           {present && discord.state === 'ready' && discord.discord.available && (
             <LinkRow to="/settings/discord" icon={<Glyph Icon={SiDiscord} color="#5865f2" />} title="Discord" value={discordText} />
@@ -78,7 +72,7 @@ export default function AccountSettingsPage() {
         </section>
         <section className={`${settingsUi.group} mt-3 empty:hidden`}>
           <Toggle
-            label="Send what you play to your YouTube history"
+            label="Share Listening Activity to YouTube"
             detail={
               present && !extension.extension.info.capabilities.includes('yt.stats')
                 ? 'Update the Ciel extension to share: this version can’t send plays to YouTube.'
@@ -91,7 +85,7 @@ export default function AccountSettingsPage() {
           {/* With the account because it's a claim about the account: only a signed-in Premium session is offered the higher Opus rung. */}
           {signedIn && (
             <Toggle
-              label="YouTube Premium audio"
+              label="YouTube Premium Audio"
               detail="I have Premium: stream the higher-quality ~256 kbps Opus instead of the standard 160 kbps. Applies from the next song."
               icon={<Sparkles size={18} />}
               checked={premiumAudio}

@@ -38,7 +38,7 @@ export function startLivePresence(): () => void {
   const endpoint = `${server}/api/presence`;
   const id = installId();
   // The desktop app sends its requests without an Origin, as the phone does
-  // (web/desktop/src/main.ts), and the server takes "browser" only with one.
+  // (desktop/src/main.ts), and the server takes "browser" only with one.
   const platform = desktop ? 'pc' : 'browser';
   let intervalSec = DEFAULT_INTERVAL_SEC;
   let announced = false;

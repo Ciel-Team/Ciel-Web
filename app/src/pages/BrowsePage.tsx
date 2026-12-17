@@ -25,7 +25,7 @@ export default function BrowsePage() {
   return (
     <>
       <PageHeader title={title} back />
-      {empty && <EmptyState title="Empty for now" />}
+      {empty && <EmptyState title="Nothing here yet" />}
       {page.grid.length > 0 && (
         <ul className={seeAllGrid} data-wide={page.grid.every((i) => i.wide) || undefined}>
           {page.grid.map((item, i) => (

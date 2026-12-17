@@ -1,38 +1,19 @@
-import { ArrowUpRight, ListMusic, Settings, Sparkles } from 'lucide-react';
-import type { MouseEvent } from 'react';
+import { CircleArrowDown, Library, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import type { CSSProperties, MouseEvent } from 'react';
 import { MdOutlineExtension } from 'react-icons/md';
-import { useLocation, useNavigate } from 'react-router';
+import { useLocation } from 'react-router';
 import { PrefetchLink, PrefetchNavLink } from '@/components/PrefetchLink';
 import { LogoMark } from '@/components/icons/LogoMark';
-import {
-  AlbumsIcon,
-  AllPlaylistsIcon,
-  ArtistsIcon,
-  HomeIcon,
-  MadeForYouIcon,
-  NewIcon,
-  RecentlyAddedIcon,
-  SearchIcon,
-  SongsIcon,
-  type NavIconProps,
-} from '@/components/icons/NavIcons';
-import { hrefFor } from '@/components/music/links';
-import { isQueueSourceCurrent } from '@/components/music/nowPlayingMatch';
-import { PlayingIndicator } from '@/components/music/PlayingIndicator';
+import { RadioIcon } from '@/components/icons/MenuIcons';
+import { HomeIcon, ExploreIcon, SearchIcon, type NavIconProps } from '@/components/icons/NavIcons';
 import { config } from '@/config';
-import { LIBRARY_SECTIONS, type LibrarySection } from '@/data/music/library';
-import { useLibraryPlaylists, useSignedIn } from '@/data/music/queries';
-import { useGuestLibrary } from '@/data/music/guestLibrary';
-import { useSpotifyPlaylists } from '@/data/spotify/queries';
+import { desktop } from '@/desktop';
 import { useExtensionUpdate } from '@/extension/useExtensionUpdate';
-import { useSpotifySignedIn } from '@/extension/useSpotifyAuth';
-import { usePlayer } from '@/state/player';
 import { useUi } from '@/state/ui';
 import { AccountButton } from './AccountButton';
+import { openUpdateDialog, useSoftwareUpdate } from './softwareUpdate';
 import {
-  getLastNonSettingsHref,
   getLastSearchHref,
-  isSettingsPath,
   scrollPageToTop,
 } from './navigationMemory';
 
@@ -42,50 +23,36 @@ interface NavItem {
   Icon: (props: NavIconProps) => React.ReactNode;
 }
 
-function StudioIcon(props: NavIconProps) { return <Sparkles size={props.size} className={props.className} />; }
-
 const PRIMARY: NavItem[] = [
   { to: '/search', label: 'Search', Icon: SearchIcon },
   { to: '/home', label: 'Home', Icon: HomeIcon },
-  { to: '/new', label: 'New', Icon: NewIcon },
-  { to: '/studio', label: 'Playlist Studio', Icon: StudioIcon },
+  { to: '/explore', label: 'Explore', Icon: ExploreIcon },
+  { to: '/radio', label: 'Radio', Icon: RadioIcon },
+  { to: '/library', label: 'Library', Icon: Library },
 ];
-
-const LIBRARY_ICONS: Record<Exclude<LibrarySection, 'playlists'>, NavItem['Icon']> = {
-  recent: RecentlyAddedIcon,
-  artists: ArtistsIcon,
-  albums: AlbumsIcon,
-  songs: SongsIcon,
-  'made-for-you': MadeForYouIcon,
-};
-
-const LIBRARY: NavItem[] = (Object.keys(LIBRARY_ICONS) as (keyof typeof LIBRARY_ICONS)[]).map((section) => ({
-  to: `/library/${section}`,
-  label: LIBRARY_SECTIONS[section].title,
-  Icon: LIBRARY_ICONS[section],
-}));
 
 // A sidebar row; NavLink sets aria-current on the page's own row.
 const item =
-  'group mb-1 flex h-10 items-center gap-3 rounded-[10px] px-3 py-1 type-body-reduced text-primary transition-[background-color] duration-150 hover:bg-quinary aria-[current=page]:bg-[color-mix(in_srgb,var(--keyColor)_14%,transparent)]';
+  'group flex h-9 items-center gap-2.5 mb-0.5 px-2.5 py-1 rounded-[11px] type-body-reduced text-primary transition-[background-color] duration-150 hover:bg-quinary aria-[current=page]:bg-[color-mix(in_srgb,var(--systemPrimary)_10%,transparent)]';
 // Apple's glyphs, drawn at 24px (their 24-unit box), which the user preferred to Apple's own 28px.
 const icon =
   'inline-grid size-6 flex-none place-items-center transition-colors duration-200 [color:var(--artist-icon,var(--systemPrimary))] group-aria-[current=page]:[color:var(--artist-icon,var(--keyColor))]';
-const navLabel = 'min-w-0 truncate';
+const navLabel = 'sidebar-label min-w-0 truncate';
 // "Library", "Playlists" (report §1: 12px/15px 600, secondary, padding 4px 8px).
-const sectionHeader = 'mt-6 mb-2 px-3 py-1 type-callout-emphasized text-secondary';
 const list = 'flex flex-col';
 
 function SectionNavLink({
   to,
   end,
   className,
+  label,
   onNavigate,
   children,
 }: {
   to: string;
   end?: boolean;
   className: string;
+  label: string;
   onNavigate: () => void;
   children: React.ReactNode;
 }) {
@@ -100,6 +67,8 @@ function SectionNavLink({
       end={end}
       state={{ restoreScroll: true }}
       className={className}
+      aria-label={label}
+      title={label}
       onClick={(e: MouseEvent<HTMLAnchorElement>) => {
         if (sameHref) {
           e.preventDefault();
@@ -121,7 +90,7 @@ function NavList({ items, onNavigate }: { items: NavItem[]; onNavigate: () => vo
     <ul className={list}>
       {items.map(({ to, label, Icon }) => (
         <li key={to}>
-          <SectionNavLink to={to} className={item} onNavigate={onNavigate}>
+          <SectionNavLink to={to} label={label} className={item} onNavigate={onNavigate}>
             <Icon size={24} className={icon} />
             <span className={navLabel}>{label}</span>
           </SectionNavLink>
@@ -131,114 +100,41 @@ function NavList({ items, onNavigate }: { items: NavItem[]; onNavigate: () => vo
   );
 }
 
-/** Library and Playlists (report §1), once YouTube requests are made as the user. */
-function LibraryNav({ onNavigate }: { onNavigate: () => void }) {
-  const playlists = useLibraryPlaylists();
-  const signedIn = useSignedIn();
-  const guestPlaylists = useGuestLibrary((s) => s.items).filter((item) => item.kind === 'playlist');
-  const activeSource = usePlayer((s) => (s.nowPlaying ? (s.queue[s.index]?.source ?? null) : null));
-  const playing = usePlayer((s) => s.status === 'playing' || s.status === 'buffering');
-  return (
-    <>
-      <h2 className={sectionHeader}>Library</h2>
-      <NavList items={LIBRARY} onNavigate={onNavigate} />
-      <h2 className={sectionHeader}>Playlists</h2>
-      <ul className={list}>
-        <li>
-          <SectionNavLink to="/library/playlists" className={item} onNavigate={onNavigate}>
-            <AllPlaylistsIcon size={24} className={icon} />
-            <span className={navLabel}>{LIBRARY_SECTIONS.playlists.title}</span>
-          </SectionNavLink>
-        </li>
-        {(signedIn ? (playlists.data ?? []) : guestPlaylists).map((playlist) => {
-          const isCurrent = isQueueSourceCurrent(activeSource, 'playlist', playlist.id);
-          return (
-            <li key={playlist.id}>
-              <SectionNavLink to={hrefFor(playlist) ?? '/library/playlists'} className={item} onNavigate={onNavigate}>
-                <span className={icon}>
-                  <ListMusic size={17} strokeWidth={1.8} />
-                </span>
-                <span className={navLabel}>{playlist.title}</span>
-                {isCurrent && (
-                  <PlayingIndicator
-                    playing={playing}
-                    plate={false}
-                    className="ml-auto shrink-0 [color:var(--artist-icon,var(--keyColor))]"
-                  />
-                )}
-              </SectionNavLink>
-            </li>
-          );
-        })}
-      </ul>
-    </>
-  );
-}
-
-/** Spotify's playlists, once the extension can read them as the user (prompt §7.1). */
-function SpotifyNav({ onNavigate }: { onNavigate: () => void }) {
-  const playlists = useSpotifyPlaylists();
-  const activeSource = usePlayer((s) => (s.nowPlaying ? (s.queue[s.index]?.source ?? null) : null));
-  const playing = usePlayer((s) => s.status === 'playing' || s.status === 'buffering');
-  return (
-    <>
-      <h2 className={sectionHeader}>Spotify</h2>
-      <ul className={list}>
-        <li>
-          <SectionNavLink to="/spotify" end className={item} onNavigate={onNavigate}>
-            <AllPlaylistsIcon size={24} className={icon} />
-            <span className={navLabel}>Every Spotify playlist</span>
-          </SectionNavLink>
-        </li>
-        {playlists.data?.map((playlist) => {
-          const isCurrent = isQueueSourceCurrent(activeSource, 'spotify-playlist', playlist.id);
-          return (
-            <li key={playlist.id}>
-              <SectionNavLink to={`/spotify/playlist/${encodeURIComponent(playlist.id)}`} className={item} onNavigate={onNavigate}>
-                <span className={icon}>
-                  <ListMusic size={17} strokeWidth={1.8} />
-                </span>
-                <span className={navLabel}>{playlist.name}</span>
-                {isCurrent && (
-                  <PlayingIndicator
-                    playing={playing}
-                    plate={false}
-                    className="ml-auto shrink-0 [color:var(--artist-icon,var(--keyColor))]"
-                  />
-                )}
-              </SectionNavLink>
-            </li>
-          );
-        })}
-      </ul>
-    </>
-  );
-}
+/**
+ * macOS draws its own window buttons (the traffic lights) at the top-left of
+ * the window, at desktop/src/main.ts's trafficLightPosition; the sidebar
+ * keeps that strip clear, and draggable, so the logo sits below them.
+ */
+const MAC_TRAFFIC_LIGHTS = desktop?.platform === 'darwin';
 
 /** The left glass sidebar (report §1). */
 export function Sidebar() {
   const location = useLocation();
-  const navigate = useNavigate();
+  const collapsed = useUi((s) => s.sidebarCollapsed);
+  const setCollapsed = useUi((s) => s.setSidebarCollapsed);
   const drawerOpen = useUi((s) => s.drawerOpen);
   const setDrawerOpen = useUi((s) => s.setDrawerOpen);
   const update = useExtensionUpdate();
-  const spotifySignedIn = useSpotifySignedIn();
+  const softwareUpdate = useSoftwareUpdate();
   const close = () => setDrawerOpen(false);
-  const inSettings = isSettingsPath(location.pathname);
 
   return (
     <>
       {/* Below 484px the sidebar is a drawer opened from the top bar's menu button. */}
       <nav
-        className="glass-pill absolute inset-y-0 left-0 z-(--z-web-chrome) flex w-(--web-navigation-width) flex-col overflow-hidden rounded-none shadow-none! [contain:layout_style] after:shadow-[inset_-1px_0_0_var(--glassMaterialInnerStroke)]! max-sm:w-[min(280px,100vw)] max-sm:-translate-x-full max-sm:transition-transform max-sm:duration-(--duration-panel) max-sm:ease-panel max-sm:will-change-transform max-sm:data-[open=true]:translate-none"
+        className="glass-pill ciel-glass-sidebar ciel-sidebar absolute inset-y-0 left-0 z-(--z-web-chrome) flex w-(--web-navigation-width) flex-col overflow-hidden rounded-none shadow-none! [contain:layout_style] after:shadow-[inset_-1px_0_0_var(--glassMaterialInnerStroke)]! max-sm:w-[min(280px,100vw)] max-sm:-translate-x-full max-sm:transition-transform max-sm:duration-(--duration-panel) max-sm:ease-panel max-sm:will-change-transform max-sm:data-[open=true]:translate-none"
         data-open={drawerOpen}
+        data-collapsed={collapsed}
         aria-label="Main"
       >
-        <div className="relative z-1 mt-2 flex h-16 items-center px-6">
+        {MAC_TRAFFIC_LIGHTS && (
+          <div className="relative z-1 h-10 flex-none" style={{ WebkitAppRegion: 'drag' } as CSSProperties} aria-hidden="true" />
+        )}
+        <div className={`sidebar-heading relative z-1 flex items-center justify-between px-4.5 ${MAC_TRAFFIC_LIGHTS ? 'h-12' : 'mt-1 h-15'}`}>
           <PrefetchLink
             to="/home"
             state={{ restoreScroll: true }}
-            className="inline-flex items-center gap-2 rounded-[6px]"
+            className="sidebar-brand inline-flex items-center gap-2 rounded-[6px]"
             aria-label="Ciel, Home"
             onClick={(e) => {
               if (location.pathname === '/home') {
@@ -250,57 +146,53 @@ export function Sidebar() {
           >
             {/* White on dark, as Apple's own wordmark; tints to the artist's colour on artist pages while leaving the text primary. */}
             <LogoMark size={22} className="transition-colors duration-200 [color:var(--artist-icon,var(--systemPrimary))]" />
-            <span className="type-[700_19px/24px] tracking-[-0.01em]">Ciel</span>
+            <span className="sidebar-label type-[700_19px/24px] tracking-[-0.01em]">Ciel</span>
           </PrefetchLink>
+
         </div>
-        <div className="relative z-1 min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-2 [mask-image:linear-gradient(180deg,transparent_0%,#000_10px,#000_calc(100%-12px),transparent_100%)] [scrollbar-width:none]">
+        <div className="relative z-1 min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-1 [mask-image:linear-gradient(180deg,transparent_0%,#000_10px,#000_calc(100%-12px),transparent_100%)] [scrollbar-width:none]">
           <NavList items={PRIMARY} onNavigate={close} />
-          <LibraryNav onNavigate={close} />
-          {spotifySignedIn && <SpotifyNav onNavigate={close} />}
+
         </div>
         <div className="relative z-1 flex flex-col gap-2 px-3 pt-2.5 pb-4">
           {!config.desktop && (
-            <SectionNavLink to="/extension" className={item} onNavigate={close}>
+            <SectionNavLink to="/extension" label="Ciel Extension" className={item} onNavigate={close}>
               {/* Chrome's own toolbar glyph for extensions (Material "extension"). */}
               <span className={icon}>
                 <MdOutlineExtension size={18} />
               </span>
               <span className={navLabel}>Ciel Extension</span>
               {update.state === 'available' && (
-                <span className="ml-auto rounded-[10px] bg-key px-[7px] py-0.5 type-subhead-emphasized text-white" title={`Version ${update.latest.version} is available`}>
+                <span className="sidebar-badge ml-auto rounded-[10px] bg-key px-[7px] py-0.5 type-subhead-emphasized text-white" title={`Version ${update.latest.version} is available`}>
                   Update
                 </span>
               )}
             </SectionNavLink>
           )}
-          {!config.desktop && <AccountButton />}
-          <div className="flex items-center justify-between gap-2">
-            {config.desktop ? (
-              <div className="min-w-0 flex-1">
-                <AccountButton />
-              </div>
-            ) : (
-              <a className="inline-flex items-center gap-1 ps-1 type-callout text-primary hover:underline" href={config.androidAppUrl} target="_blank" rel="noreferrer">
-                <span>Get the Android app</span>
-                <ArrowUpRight size={14} strokeWidth={2} className="transition-colors duration-200 [color:var(--artist-icon,currentColor)]" />
-              </a>
-            )}
-            <PrefetchNavLink
-              to="/settings"
-              className="grid size-7 flex-none place-items-center rounded-nav text-secondary hover:bg-quinary hover:text-primary aria-[current=page]:bg-quinary aria-[current=page]:text-primary"
-              aria-label={inSettings ? 'Close Settings' : 'Settings'}
-              title={inSettings ? 'Back to previous page' : 'Settings'}
-              onClick={(e) => {
-                if (inSettings) {
-                  e.preventDefault();
-                  navigate(getLastNonSettingsHref(), { state: { restoreScroll: true } });
-                }
-                close();
-              }}
-            >
-              <Settings size={17} strokeWidth={1.9} className="transition-colors duration-200 [color:var(--artist-icon,currentColor)]" />
-            </PrefetchNavLink>
-          </div>
+          {config.desktop && softwareUpdate?.available && (
+            <button type="button" className={`${item} w-full text-left`} aria-label="Software Update" title="Software Update" onClick={openUpdateDialog}>
+              <span className={icon}>
+                <CircleArrowDown size={18} />
+              </span>
+              <span className={navLabel}>
+                {softwareUpdate.download.state === 'ready'
+                  ? 'Install Update'
+                  : softwareUpdate.download.state === 'downloading'
+                    ? 'Downloading Update…'
+                    : 'Software Update'}
+              </span>
+              <span className="sidebar-badge ml-auto rounded-[10px] bg-key px-[7px] py-0.5 type-subhead-emphasized text-white" title={`Ciel ${softwareUpdate.available.version} is available`}>
+                {softwareUpdate.available.version}
+              </span>
+            </button>
+          )}
+          <button type="button" className="sidebar-collapse-toggle grid size-9 shrink-0 place-items-center rounded-[11px] text-secondary transition-[background-color] duration-150 hover:bg-quinary hover:text-primary max-sm:hidden"
+            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            aria-expanded={!collapsed} onClick={() => setCollapsed(!collapsed)}>
+            {collapsed ? <PanelLeftOpen size={19} /> : <PanelLeftClose size={19} />}
+          </button>
+          <AccountButton />
         </div>
       </nav>
       {drawerOpen && <div className="absolute inset-0 z-[calc(var(--z-web-chrome)-1)] hidden bg-scrim max-sm:block" onClick={close} aria-hidden="true" />}

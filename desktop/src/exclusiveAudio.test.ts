@@ -61,24 +61,18 @@ describe('exclusiveAudio device selection', () => {
       reason: 'No external speaker or USB DAC connected',
     });
 
-    expect(resolveExclusiveTargetDevice([internalSpeakers], null, false)).toEqual({
-      device: null,
-      reason: 'Bit-Perfect output is not available on built-in speakers',
-    });
-    expect(resolveExclusiveTargetDevice([internalSpeakers, usbDac], 'spk-internal', false)).toEqual({
-      device: null,
-      reason: 'Bit-Perfect output is not available on built-in speakers',
-    });
+    expect(resolveExclusiveTargetDevice([internalSpeakers], null, false).device?.id).toBe('spk-internal');
+    expect(resolveExclusiveTargetDevice([internalSpeakers, usbDac], 'spk-internal', false).device?.id).toBe('spk-internal');
     expect(isBitPerfectEligibleDevice(internalSpeakers)).toBe(false);
     expect(isBitPerfectEligibleDevice(usbDac)).toBe(true);
     expect(resolveExclusiveTargetDevice([internalSpeakers, usbDac], 'usb-dac', true).device?.id).toBe('usb-dac');
     expect(resolveExclusiveTargetDevice([internalSpeakers], 'missing-dac', true)).toEqual({
       device: null,
-      reason: 'Selected external DAC / audio device is disconnected',
+      reason: 'Selected audio device is disconnected',
     });
   });
 
-  it('blocks Bluetooth audio devices from Bit-Perfect in all selection modes', () => {
+  it('keeps Bluetooth out of automatic bit-perfect selection while allowing explicit exclusive output', () => {
     const btHeadphones: ExclusiveOutputDevice = {
       id: 'bt-hp',
       name: 'WH-1000XM5 (Stereo)',
@@ -109,14 +103,8 @@ describe('exclusiveAudio device selection', () => {
       device: null,
       reason: 'Bit-Perfect output is not available on Bluetooth devices',
     });
-    expect(resolveExclusiveTargetDevice([nonDefaultSpeakers, btHeadphones], null, false)).toEqual({
-      device: null,
-      reason: 'Bit-Perfect output is not available on Bluetooth devices',
-    });
-    expect(resolveExclusiveTargetDevice([nonDefaultSpeakers, btHeadphones, usbDac], 'bt-hp', false)).toEqual({
-      device: null,
-      reason: 'Bit-Perfect output is not available on Bluetooth devices',
-    });
+    expect(resolveExclusiveTargetDevice([nonDefaultSpeakers, btHeadphones], null, false).device?.id).toBe('bt-hp');
+    expect(resolveExclusiveTargetDevice([nonDefaultSpeakers, btHeadphones, usbDac], 'bt-hp', false).device?.id).toBe('bt-hp');
     expect(resolveExclusiveTargetDevice([internalSpeakers, btHeadphones, usbDac], null, true).device?.id).toBe('usb-dac');
   });
 

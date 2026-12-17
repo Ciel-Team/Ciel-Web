@@ -7,7 +7,7 @@ import { trackLog } from '../trackLog';
  * The page's YouTube.js instance, created on first use (YouTube.js is large,
  * prompt §3). All of its requests leave from the browser itself; the
  * extension's declarativeNetRequest rules supply the YouTube headers
- * (web/extension/lib/rules.ts).
+ * (extension/lib/rules.ts).
  */
 let instance: Promise<Innertube> | null = null;
 
@@ -51,6 +51,29 @@ export async function getMusicClient(): Promise<Innertube> {
   // does come later reloads what was read meanwhile (useYtAuth.adopt).
   noteMusicIdentity(auth ? identityOf(auth) : 'anonymous');
   return auth?.signedIn ? getSignedInnertube() : getInnertube();
+}
+
+// Feed clients have independent region contexts. Playback and account requests
+// keep using the regular clients above.
+const regionalClients = new Map<string, Promise<Innertube>>();
+export async function getRegionalMusicClient(region: string): Promise<Innertube> {
+  const auth = await ensureYtAuth().catch(() => null);
+  noteMusicIdentity(auth ? identityOf(auth) : 'anonymous');
+  const signed = Boolean(auth?.signedIn);
+  const key = `${signed ? identityOf(auth!) : 'anonymous'}:${region}`;
+  let client = regionalClients.get(key);
+  if (client) {
+    regionalClients.delete(key);
+    regionalClients.set(key, client);
+    return client;
+  }
+  client = create(signed ? signedFetch : simpleRequestFetch, region).catch((error: unknown) => {
+    regionalClients.delete(key);
+    throw error;
+  });
+  regionalClients.set(key, client);
+  if (regionalClients.size > 8) regionalClients.delete(regionalClients.keys().next().value!);
+  return client;
 }
 
 /** The Android Music version YouTube currently serves timed lyrics to. */
@@ -104,7 +127,7 @@ const YOUTUBE_HOSTS = new Set(['music.youtube.com', 'www.youtube.com', 'youtube.
 const SAFELISTED = new Set(['accept', 'accept-language', 'content-language']);
 
 /**
- * youtubei answers CORS preflights with 400 (measured; web/fixtures/README.md),
+ * youtubei answers CORS preflights with 400 (measured; fixtures/README.md),
  * so InnerTube calls must be "simple" requests: a text/plain body and no
  * custom headers. youtubei parses the JSON body regardless of the declared
  * type, and everything the dropped headers carried (client name and version,
@@ -186,7 +209,7 @@ async function isFirstRun(): Promise<boolean> {
   }
 }
 
-async function create(fetch: typeof globalThis.fetch = simpleRequestFetch): Promise<Innertube> {
+async function create(fetch: typeof globalThis.fetch = simpleRequestFetch, region?: string): Promise<Innertube> {
   const started = performance.now();
   const { Innertube, Platform, UniversalCache } = await import('youtubei.js/web');
 
@@ -204,8 +227,12 @@ async function create(fetch: typeof globalThis.fetch = simpleRequestFetch): Prom
     const yt = await Innertube.create({
       cache: new UniversalCache(true),
       fetch,
-      retrieve_player: true,
+      retrieve_player: !region,
+      ...(region && { location: region, enable_session_cache: false }),
     });
+    // The server bootstrap can return its own location. Apply the chosen
+    // region to the final context used by browse requests.
+    if (region) yt.session.context.client.gl = region;
     const client = yt.session.context.client;
     trackLog.i(
       `InnerTube ready in ${Math.round(performance.now() - started)}ms ` +

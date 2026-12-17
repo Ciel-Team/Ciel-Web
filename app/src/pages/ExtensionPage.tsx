@@ -101,7 +101,7 @@ function youtubeStatus(auth: YtAuthStatus): string | null {
 /** One integration's state, honest about what this extension version can do. */
 function integrationStatus(status: ExtensionStatus, integration: Integration, auth: YtAuthStatus): string {
   if (status.state === 'checking') return 'Checking…';
-  if (status.state === 'missing') return 'Extension needed';
+  if (status.state === 'missing') return 'Needs the extension';
   if (!status.extension.info.capabilities.includes(integration.capability)) return 'Not available in this version yet';
   return (integration.capability === 'yt' && youtubeStatus(auth)) || integration.ready;
 }
@@ -217,7 +217,7 @@ export default function ExtensionPage() {
             ))}
           </ol>
         ) : (
-          <p className={settingsUi.footer}>Choose your browser to get the extension and the steps to install it.</p>
+          <p className={settingsUi.footer}>Pick your browser to download the extension and see how to install it.</p>
         )}
 
         <h2 className={settingsUi.sectionHeader}>Integrations</h2>
@@ -242,7 +242,7 @@ export default function ExtensionPage() {
           <p className={settingsUi.footer}>YouTube Music: {auth.auth.problem}.</p>
         )}
         <p className={settingsUi.footer}>
-          Sign-ins live inside the extension. This page only gets results, never your cookies or tokens.
+          Sign-ins stay inside the extension: this page only ever sees results, never your cookies or tokens.
         </p>
         <p className={settingsUi.footer}>
           Spotify Canvas, Discord presence and Listen Together are in{' '}

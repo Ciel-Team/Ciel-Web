@@ -10,12 +10,7 @@
 
 import shaka from 'shaka-player/dist/shaka-player.compiled';
 
-import {
-  createSegmentCacheKeyFromMetadata,
-  getUniqueFormatId,
-  type CacheManager,
-  type RequestMetadataManager
-} from 'googlevideo/utils';
+import { FormatKeyUtils, type CacheManager, type RequestMetadataManager, isGoogleVideoURL } from 'googlevideo/utils';
 
 import type { SabrFormat } from 'googlevideo/shared-types';
 
@@ -35,28 +30,6 @@ import {
   makeResponse
 } from './shakaHelpers';
 
-// googlevideo 5 no longer exports the URL classifier. Keep its previous
-// SABR-routing behavior local so all HTTP schemes still reach Shaka normally.
-function isGoogleVideoURL(url: string): boolean {
-  if (url.startsWith('sabr://')) return true;
-
-  const [urlPart, queryPart = ''] = url.split('?');
-  if (urlPart!.endsWith('/videoplayback')) {
-    const params = new URLSearchParams(queryPart);
-    return params.get('source') === 'youtube' ||
-      params.has('sabr') ||
-      params.has('lsig') ||
-      params.has('expire');
-  }
-
-  if (urlPart!.includes('/videoplayback/')) {
-    const pathParts = urlPart!.split('/');
-    return ['videoplayback', 'sabr', 'lsig', 'expire'].some((part) => pathParts.includes(part));
-  }
-
-  return false;
-}
-
 interface ShakaResponseArgs {
   uri: string;
   request: shaka.extern.Request;
@@ -69,7 +42,7 @@ export class ShakaPlayerAdapter implements SabrPlayerAdapter {
   protected player: shaka.Player | null = null;
   private requestMetadataManager?: RequestMetadataManager;
   private cacheManager?: CacheManager;
-  private abortController?: AbortController;
+  private readonly abortControllers = new Set<AbortController>();
 
   private requestFilter?: (type: shaka.net.NetworkingEngine.RequestType, request: shaka.extern.Request, context?: shaka.extern.RequestContext) => Promise<void>;
   private responseFilter?: (type: shaka.net.NetworkingEngine.RequestType, response: shaka.extern.Response, context?: shaka.extern.RequestContext) => Promise<void>;
@@ -111,13 +84,13 @@ export class ShakaPlayerAdapter implements SabrPlayerAdapter {
     });
 
     const controller = new AbortController();
-    this.abortController = controller;
+    this.abortControllers.add(controller);
 
     const init: RequestInit = {
       body: request.body as any || undefined,
       headers,
       method: request.method,
-      signal: this.abortController.signal,
+      signal: controller.signal,
       credentials: request.allowCrossSiteCredentials ? 'include' : undefined
     };
 
@@ -125,7 +98,9 @@ export class ShakaPlayerAdapter implements SabrPlayerAdapter {
 
     const minBytes = config.minBytesForProgressEvents || 0;
 
-    const pendingRequest = this.request(uri, request, requestType, init, controller, abortStatus, progressUpdated, headersReceived, minBytes);
+    const pendingRequest = this.request(uri, request, requestType, init, controller, abortStatus, progressUpdated, headersReceived, minBytes).finally(() => {
+      this.abortControllers.delete(controller);
+    });
 
     const operation = new shaka.util.AbortableOperation(
       pendingRequest,
@@ -162,7 +137,7 @@ export class ShakaPlayerAdapter implements SabrPlayerAdapter {
       return null;
     }
 
-    const segmentKey = createSegmentCacheKeyFromMetadata(requestMetadata);
+    const segmentKey = FormatKeyUtils.createSegmentCacheKeyFromMetadata(requestMetadata);
 
     let arrayBuffer = (
       requestMetadata.isInit ?
@@ -260,7 +235,7 @@ export class ShakaPlayerAdapter implements SabrPlayerAdapter {
         const { value, done } = readObj;
 
         if (done) {
-          // If we got here, we read the whole response but there was no segment data; it means we must follow a
+          // If we got here, we read the whole response but there was no segment data; it means we must follow a 
           // redirect, or handle protocol updates.
           if (shouldReturnEmptyResponse()) {
             return this.createShakaResponse({ uri, request, requestType, response, arrayBuffer: undefined });
@@ -274,7 +249,7 @@ export class ShakaPlayerAdapter implements SabrPlayerAdapter {
 
         if (segmentInfo) {
           if (!contentLength) {
-            contentLength = segmentInfo.mediaHeader.segmentLengthBytes ?? requestMetadata.format?.contentLength?.toString();
+            contentLength = segmentInfo.mediaHeader.contentLength;
           }
 
           loaded += segmentInfo.lastChunkSize || 0;
@@ -339,7 +314,7 @@ export class ShakaPlayerAdapter implements SabrPlayerAdapter {
       const response = await fetch(uri, init);
       headersReceived(headersToGenericObject(response.headers));
 
-      if (requestMetadata && init.method !== 'HEAD' && response.headers.get('content-type') === 'application/vnd.yt-ump') {
+      if (requestMetadata && init.method !== 'HEAD' && response.ok && response.headers.get('content-type') === 'application/vnd.yt-ump') {
         return this.handleUmpResponse(response, requestMetadata, uri, request, requestType, progressUpdated, abortController, minBytes);
       }
 
@@ -411,14 +386,14 @@ export class ShakaPlayerAdapter implements SabrPlayerAdapter {
     this.checkPlayerStatus();
 
     const activeVariant = this.player.getVariantTracks().find((track) =>
-      getUniqueFormatId(activeFormat) === (activeFormat.width ? track.originalVideoId : track.originalAudioId)
+      FormatKeyUtils.getUniqueFormatId(activeFormat) === (activeFormat.width ? track.originalVideoId : track.originalAudioId)
     );
 
     if (!activeVariant) {
       return { videoFormat: undefined, audioFormat: undefined };
     }
 
-    const formatMap = new Map(sabrFormats.map((format) => [ getUniqueFormatId(format), format ]));
+    const formatMap = new Map(sabrFormats.map((format) => [ FormatKeyUtils.getUniqueFormatId(format), format ]));
 
     return {
       videoFormat: activeVariant.originalVideoId ? formatMap.get(activeVariant.originalVideoId) : undefined,
@@ -510,14 +485,12 @@ export class ShakaPlayerAdapter implements SabrPlayerAdapter {
   }
 
   public dispose(): void {
-    if (this.abortController) {
-      this.abortController.abort();
-      this.abortController = undefined;
-    }
+    for (const controller of this.abortControllers) controller.abort();
+    this.abortControllers.clear();
 
     if (this.player) {
       const networkingEngine = this.player.getNetworkingEngine();
-
+     
       if (networkingEngine && this.requestFilter && this.responseFilter) {
         networkingEngine.unregisterRequestFilter(this.requestFilter);
         networkingEngine.unregisterResponseFilter(this.responseFilter);

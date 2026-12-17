@@ -1,6 +1,7 @@
-import type { YTMusic, YTNodes } from 'youtubei.js/web';
+import type { Innertube, YTMusic, YTNodes } from 'youtubei.js/web';
 import type { Candidate } from '@/playback/queue/builder';
-import { getInnertube, getMusicClient, getSignedInnertube } from '@/playback/youtube/innertube';
+import { getInnertube, getMusicClient, getRegionalMusicClient, getSignedInnertube } from '@/playback/youtube/innertube';
+import { collectRegions, mergeRegionalPages, mergeRegionalShelves } from './regionalFeeds';
 import { isExactArtistMatch, normalizedArtistName } from '@/lib/artistCredits';
 import { best, queries, type MatchTarget } from '@/data/match/trackMatcher';
 import { LIBRARY_SECTIONS, LIKED_MUSIC_PLAYLIST, type LibrarySection } from './library';
@@ -61,22 +62,47 @@ function homePage(feed: YTMusic.HomeFeed): Paged<Shelf[]> {
   };
 }
 
-export async function fetchHome(): Promise<Paged<Shelf[]>> {
-  const yt = await getMusicClient();
-  return homePage(await yt.music.getHomeFeed());
+export async function fetchHome(countries: readonly string[]): Promise<Paged<Shelf[]>> {
+  const pages = await collectRegions(countries.map((country) => async () => {
+    const yt = await getRegionalMusicClient(country);
+    return homePage(await yt.music.getHomeFeed());
+  }));
+  return mergeRegionalPages(pages);
 }
 
 /** The New page: YouTube Music's Explore, minus its podcast and mood carousels (mappers drop those). */
-export async function fetchExplore(): Promise<Shelf[]> {
-  const yt = await getMusicClient();
-  return mapShelves((await yt.music.getExplore()).sections);
+export async function fetchExplore(countries: readonly string[]): Promise<Shelf[]> {
+  const shelves = await collectRegions(countries.map((country) => async () => {
+    const yt = await getRegionalMusicClient(country);
+    return mapShelves((await yt.music.getExplore()).sections);
+  }));
+  return mergeRegionalShelves(shelves);
 }
 
 /** Moods & genres, read raw because YouTube.js drops the tiles' colours. */
-export async function fetchCategories(): Promise<CategoryGroup[]> {
-  const yt = await getInnertube();
-  const response = await yt.actions.execute('/browse', { browseId: 'FEmusic_moods_and_genres', client: 'YTMUSIC' });
-  return mapCategories(response.data);
+export async function fetchCategories(countries: readonly string[]): Promise<CategoryGroup[]> {
+  const regions = await collectRegions(countries.map((country) => async () => {
+    const yt = await getRegionalMusicClient(country);
+    const response = await yt.actions.execute('/browse', { browseId: 'FEmusic_moods_and_genres', client: 'YTMUSIC' });
+    return mapCategories(response.data);
+  }));
+  const groups = new Map<string, CategoryGroup>();
+  for (const region of regions) for (const group of region) {
+    const existing = groups.get(group.title) ?? { ...group, categories: [] };
+    const seen = new Set(existing.categories.map((item) => item.link.browseId + ':' + item.link.params));
+    for (const item of group.categories) {
+      const key = item.link.browseId + ':' + item.link.params;
+      if (!seen.has(key)) { existing.categories.push(item); seen.add(key); }
+    }
+    groups.set(group.title, existing);
+  }
+  return [...groups.values()];
+}
+
+export async function fetchExploreReleases(countries: readonly string[]): Promise<Shelf[]> {
+  const pages = await collectRegions(countries.map((country) => async () =>
+    browseWithClient(await getRegionalMusicClient(country), { browseId: 'FEmusic_new_releases', params: null })));
+  return mergeRegionalShelves(pages.map((page) => page.shelves));
 }
 
 export async function fetchSearch(query: string): Promise<SearchResults> {
@@ -85,8 +111,8 @@ export async function fetchSearch(query: string): Promise<SearchResults> {
 }
 
 /** YouTube Music's Songs shelf for [query]: what an import or a match is chosen from. */
-export async function searchSongs(query: string): Promise<Track[]> {
-  const yt = await getMusicClient();
+export async function searchSongs(query: string, country?: string): Promise<Track[]> {
+  const yt = country ? await getRegionalMusicClient(country) : await getMusicClient();
   const search = await yt.music.search(query, { type: 'song' });
   const shelf = search.songs ?? search.contents?.find((c) => c.type === 'MusicShelf');
   return mapPlaylistTracks((shelf as { contents?: readonly unknown[] } | undefined)?.contents ?? []);
@@ -157,6 +183,10 @@ export async function fetchPlaylist(id: string): Promise<{ page: PlaylistPage; m
 /** See All, moods and genres: whatever the browse id renders as. */
 export async function fetchBrowse({ browseId, params }: BrowseLink): Promise<BrowsePage> {
   const yt = await getMusicClient();
+  return browseWithClient(yt, { browseId, params });
+}
+
+async function browseWithClient(yt: Innertube, { browseId, params }: BrowseLink): Promise<BrowsePage> {
   const { YTNodes } = await import('youtubei.js/web');
   const response = await yt.actions.execute('/browse', {
     browseId,
@@ -177,10 +207,10 @@ export async function fetchBrowse({ browseId, params }: BrowseLink): Promise<Bro
 
 // ---- Signed in (prompt §5.3) ------------------------------------------------------
 
-type Raw = Record<string, unknown>;
+export type Raw = Record<string, unknown>;
 
 /** Every object stored under [key], anywhere inside a raw response. */
-function collect(root: unknown, key: string, out: Raw[] = []): Raw[] {
+export function collect(root: unknown, key: string, out: Raw[] = []): Raw[] {
   if (Array.isArray(root)) for (const item of root) collect(item, key, out);
   else if (root && typeof root === 'object') {
     for (const [k, v] of Object.entries(root)) {
@@ -191,7 +221,7 @@ function collect(root: unknown, key: string, out: Raw[] = []): Raw[] {
   return out;
 }
 
-function runsText(node: unknown): string {
+export function runsText(node: unknown): string {
   const n = node as { runs?: { text?: string }[]; simpleText?: string } | undefined;
   return n?.runs?.map((r) => r.text ?? '').join('') ?? n?.simpleText ?? '';
 }
@@ -306,11 +336,17 @@ export async function fetchPlaylistOptions(videoId: string): Promise<PlaylistOpt
     .filter((option) => option.playlistId && option.playlistId !== LIKED_MUSIC_PLAYLIST && option.title);
 }
 
-export async function addToPlaylist(playlistId: string, videoId: string): Promise<void> {
+export async function addToPlaylist(playlistId: string, videoId: string | string[]): Promise<void> {
+  const ids = (Array.isArray(videoId) ? videoId : [videoId]).filter(Boolean);
+  if (ids.length === 0) return;
   const yt = await getSignedInnertube();
   await yt.actions.execute('/browse/edit_playlist', {
     playlistId: playlistId.replace(/^VL/, ''),
-    actions: [{ action: 'ACTION_ADD_VIDEO', addedVideoId: videoId, dedupeOption: 'DEDUPE_OPTION_SKIP' }],
+    actions: ids.map((id) => ({
+      action: 'ACTION_ADD_VIDEO',
+      addedVideoId: id,
+      dedupeOption: 'DEDUPE_OPTION_SKIP',
+    })),
     client: 'YTMUSIC',
   });
 }

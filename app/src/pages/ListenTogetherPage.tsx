@@ -85,14 +85,14 @@ function StartOrJoin({ signedIn }: { signedIn: boolean }) {
   return (
     <>
       <p className={lede}>
-        Hear the same thing at the same time on up to five devices. Everyone in the party can play, pause and skip.
+        Listen to the same music at the same moment with up to five devices. Anyone in the party can play, pause and skip.
       </p>
       {!signedIn && <SignInFirst />}
       <section className={settingsUi.group}>
         <div className={settingsUi.row}>
           <span className={settingsUi.rowText}>
-            <span>Start a party</span>
-            <span className={settingsUi.rowDetail}>What’s playing goes where you go.</span>
+            <span>Start a Party</span>
+            <span className={settingsUi.rowDetail}>Whatever you’re playing comes with you.</span>
           </span>
           <button className={primary} disabled={!signedIn || create.isPending} onClick={() => create.mutate()}>
             {create.isPending ? 'Starting…' : 'Start'}
@@ -106,10 +106,10 @@ function StartOrJoin({ signedIn }: { signedIn: boolean }) {
             if (cleaned) navigate(`/invite/${cleaned}`);
           }}
         >
-          <span>Join with a code</span>
+          <span>Join with a Code</span>
           <span className="flex gap-2">
             <input
-              className="w-[110px] flex-none rounded-full border-0 bg-quaternary px-2.5 py-[5px] text-center type-body tracking-[0.12em] text-primary uppercase"
+              className="w-[110px] flex-none rounded-[8px] border-0 bg-quaternary px-2.5 py-[5px] text-center type-body tracking-[0.12em] text-primary uppercase"
               value={code}
               maxLength={7}
               placeholder="ABC123"
@@ -126,10 +126,10 @@ function StartOrJoin({ signedIn }: { signedIn: boolean }) {
       <h2 className={settingsUi.sectionHeader}>You</h2>
       <section className={settingsUi.group}>
         <label className={settingsUi.controlRow}>
-          <span>Your party name</span>
+          <span>Name in parties</span>
           <input
             className={settingsUi.input}
-            placeholder="Your name on YouTube"
+            placeholder="Your YouTube name"
             value={settings.nickname}
             maxLength={80}
             onChange={(e) => update({ nickname: e.currentTarget.value })}
@@ -145,7 +145,7 @@ function StartOrJoin({ signedIn }: { signedIn: boolean }) {
           />
         </label>
       </section>
-      <p className={settingsUi.footer}>Leave the server blank for Ciel’s own. People who join use whichever server your party is on.</p>
+      <p className={settingsUi.footer}>Leave the server empty to use Ciel’s. Anyone joining your party uses the server it’s on.</p>
     </>
   );
 }
@@ -158,7 +158,7 @@ function InviteCard({ code, server, signedIn }: { code: string; server: string |
   return (
     <div className={invite}>
       <p className={inviteCode}>{code}</p>
-      {preview.isPending && <p className={settingsUi.footer}>Finding the party…</p>}
+      {preview.isPending && <p className={settingsUi.footer}>Looking up the party…</p>}
       {preview.isError && <p className={error}>{messageOf(preview.error)}</p>}
       {data && (
         <>
@@ -247,7 +247,7 @@ function InParty() {
               {m.isHost && <Crown size={14} aria-label="Host" />}
               <span className="size-2 rounded-full bg-quaternary data-on:bg-green" data-on={m.connected || undefined} title={m.connected ? 'Connected' : 'Reconnecting'} />
               {isHost && m.memberId !== state.you?.memberId && (
-                <button className={settingsUi.inlineButton} onClick={() => party.kick(m.memberId)} title="Remove from party">
+                <button className={settingsUi.inlineButton} onClick={() => party.kick(m.memberId)} title="Remove from the party">
                   <UserMinus size={13} />
                 </button>
               )}
@@ -266,14 +266,14 @@ function InParty() {
         />
         {isHost && (
           <Toggle
-            label="Only I run the music"
+            label="Only I control the music"
             detail="Others can listen but not play, pause, skip or change the queue."
             checked={state.hostOnlyControl}
             onChange={party.setHostOnlyControl}
           />
         )}
       </section>
-      {locked && <p className={settingsUi.footer}>The host runs the music here. You can still pause on your own device.</p>}
+      {locked && <p className={settingsUi.footer}>The host controls the music in this party. You can still pause your own device.</p>}
 
       {state.activity.length > 0 && (
         <>
@@ -296,7 +296,7 @@ function InParty() {
 
       <button className="mx-4 mt-6 inline-flex items-center gap-1.5 type-body-emphasized text-red" onClick={() => void leaveParty().then(() => navigate('/settings/listen-together'))}>
         <LogOut size={15} />
-        Leave the party
+        Leave Party
       </button>
     </>
   );

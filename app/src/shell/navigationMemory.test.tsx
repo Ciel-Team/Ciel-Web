@@ -22,8 +22,11 @@ vi.mock('@/extension/useSpotifyAuth', () => ({
   useSpotifySignedIn: () => false,
 }));
 
-vi.mock('./AccountButton', () => ({
-  AccountButton: () => null,
+vi.mock('@/extension/useYtAuth', () => ({
+  useYtAuth: () => ({ state: 'ready', auth: { browserSignedIn: false, connected: false } }),
+  useSelectChannel: () => ({ mutate: () => {} }),
+  useSetConnected: () => ({ mutate: () => {} }),
+  useRefreshYtAuth: () => ({ mutate: () => {} }),
 }));
 
 import { Sidebar } from './Sidebar';
@@ -86,11 +89,19 @@ afterEach(() => {
 });
 
 function clickLink(selector: string) {
-  const el = host.querySelector<HTMLElement>(selector);
+  const el = document.querySelector<HTMLElement>(selector);
   expect(el).not.toBeNull();
   act(() => {
     el!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }));
   });
+}
+
+function toggleSettings(close = false) {
+  clickLink('button[aria-label="Account menu"]');
+  const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+    .find((el) => el.textContent?.trim() === (close ? 'Close Settings' : 'Settings'));
+  expect(item).toBeDefined();
+  act(() => item!.click());
 }
 
 function getLocationText(): string {
@@ -146,8 +157,8 @@ describe('navigationMemory', () => {
     scrollPageTo(640);
     expect(getSavedRouteScroll('/search?q=khalid')).toBe(640);
 
-    // Open Settings via sidebar gear icon.
-    clickLink('a[aria-label="Settings"]');
+    // Open Settings from the account menu.
+    toggleSettings();
     expect(getLocationText()).toBe('/settings');
     expect(host.querySelector<HTMLElement>('#scrollable-page')!.scrollTop).toBe(0);
 
@@ -156,10 +167,10 @@ describe('navigationMemory', () => {
     expect(getLocationText()).toBe('/search?q=khalid');
     expect(host.querySelector<HTMLElement>('#scrollable-page')!.scrollTop).toBe(640);
 
-    // Open Settings again and click Settings a second time to exit back to Search.
-    clickLink('a[aria-label="Settings"]');
+    // Close Settings from the account menu.
+    toggleSettings();
     expect(getLocationText()).toBe('/settings');
-    clickLink('a[aria-label="Close Settings"]');
+    toggleSettings(true);
     expect(getLocationText()).toBe('/search?q=khalid');
     expect(host.querySelector<HTMLElement>('#scrollable-page')!.scrollTop).toBe(640);
   });
@@ -173,7 +184,7 @@ describe('navigationMemory', () => {
     scrollPageTo(1180);
     expect(getSavedRouteScroll('/home')).toBe(1180);
 
-    clickLink('a[aria-label="Settings"]');
+    toggleSettings();
     expect(getLocationText()).toBe('/settings');
 
     // Exit Settings via Home link -> restores Home at y = 1180.
@@ -182,9 +193,9 @@ describe('navigationMemory', () => {
     expect(host.querySelector<HTMLElement>('#scrollable-page')!.scrollTop).toBe(1180);
 
     // Clicking Settings then clicking Settings again also returns to Home at y = 1180.
-    clickLink('a[aria-label="Settings"]');
+    toggleSettings();
     expect(getLocationText()).toBe('/settings');
-    clickLink('a[aria-label="Close Settings"]');
+    toggleSettings(true);
     expect(getLocationText()).toBe('/home');
     expect(host.querySelector<HTMLElement>('#scrollable-page')!.scrollTop).toBe(1180);
   });

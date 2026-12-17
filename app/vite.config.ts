@@ -2,10 +2,10 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath, URL } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vite';
+import { defineConfig } from 'vitest/config';
 
 // The development extension's id, pinned by its manifest `key`
-// (web/extension/dev-key/). Read at build time so the page can message it.
+// (extension/dev-key/). Read at build time so the page can message it.
 function devExtensionId(): string {
   try {
     return readFileSync(new URL('../extension/dev-key/extension-id.txt', import.meta.url), 'utf8').trim();
@@ -19,7 +19,6 @@ export default defineConfig(() => {
     plugins: [react(), tailwindcss()],
     define: {
       DEV_EXTENSION_ID: JSON.stringify(devExtensionId()),
-      CIEL_SOURCE_REF: JSON.stringify(/^[0-9a-f]{40}$/i.test(process.env.GITHUB_SHA ?? '') ? process.env.GITHUB_SHA : 'main'),
     },
     resolve: {
       alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
@@ -28,6 +27,10 @@ export default defineConfig(() => {
     // Emscripten glue breaks under dep pre-bundling, and the worker is a module.
     optimizeDeps: { exclude: ['essentia.js'] },
     worker: { format: 'es' as const },
+    test: {
+      setupFiles: ['./src/test/setup.ts'],
+      environmentOptions: { happyDOM: { settings: { enableIframePageLoading: false } } },
+    },
     server: {
       // The extension's externally_connectable and DNR rules name this origin
       // exactly, so the port must not drift to 5174 when 5173 is busy.

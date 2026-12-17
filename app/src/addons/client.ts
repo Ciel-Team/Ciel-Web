@@ -1,6 +1,5 @@
 import { BridgeCallError } from '@ciel/shared/bridge';
 import { getBridge } from '@/extension/bridge';
-import { config } from '@/config';
 import { trackLog } from '@/playback/trackLog';
 import { parseManifest, parseSearch, parseStream, isPlayable, QUALITY_KEY, type AddonManifest, type AddonStream, type AddonTrack } from './models';
 
@@ -215,21 +214,14 @@ export class AddonClient {
 
   /** One GET through the main process, with the addon's own back-pressure honoured. */
   private async fetchJson(url: string): Promise<unknown> {
-    const bridge = config.desktop ? getBridge() : null;
-    if (!bridge && config.desktop) throw new AddonUnavailable('The desktop bridge is unavailable');
+    const bridge = getBridge();
+    if (!bridge) throw new AddonUnavailable('Addons need the Ciel desktop app');
     for (let attempt = 0; ; attempt++) {
       const wait = this.quietUntil - Date.now();
       if (wait > 0) await new Promise((r) => setTimeout(r, wait));
       let response;
       try {
-        if (bridge) response = await bridge.call('addon.fetch', { url, auth: this.authRequired }, { timeoutMs: CALL_TIMEOUT_MS });
-        else {
-          if (this.authRequired) throw new AddonRejected('This addon requires the desktop app to sign in');
-          const result = await fetch(url, { credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(CALL_TIMEOUT_MS) });
-          const headers: Record<string, string> = {};
-          result.headers.forEach((value, key) => { headers[key] = value; });
-          response = { status: result.status, headers, body: await result.text(), bodyEncoding: 'text', url, authed: false };
-        }
+        response = await bridge.call('addon.fetch', { url, auth: this.authRequired }, { timeoutMs: CALL_TIMEOUT_MS });
       } catch (error) {
         if (error instanceof BridgeCallError) {
           if (error.code === 'unauthenticated' || error.code === 'forbidden') throw new AddonRejected(error.message);
@@ -260,8 +252,8 @@ export class AddonClient {
 
   /** Whether this computer can get addon auth's credentials for this addon, without asking the addon. */
   async checkAuth(): Promise<void> {
-    const bridge = config.desktop ? getBridge() : null;
-    if (!bridge) throw new AddonUnavailable('This addon requires the desktop app to sign in');
+    const bridge = getBridge();
+    if (!bridge) throw new AddonUnavailable('Addons need the Ciel desktop app');
     try {
       await bridge.call('addon.checkAuth', { url: this.baseUrl }, { timeoutMs: 30_000 });
     } catch (error) {

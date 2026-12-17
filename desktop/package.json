@@ -4,14 +4,13 @@
   "version": "2.0.0",
   "description": "Ciel for Windows, macOS and Linux",
   "author": "haze",
-  "homepage": "https://github.com/diimhaze/Ciel-Desktop",
   "main": "out/main.cjs",
   "scripts": {
     "build": "node scripts/build.mjs",
     "build:app": "node scripts/build.mjs --with-app",
     "start": "node scripts/build.mjs && electron .",
     "dev": "node scripts/build.mjs && electron . --dev",
-    "dist": "node scripts/build-native.mjs && node scripts/icon.mjs && node scripts/build.mjs --with-app && electron-builder --publish never",
+    "dist": "node scripts/build.mjs --with-app && electron-builder --publish never",
     "typecheck": "tsc -p .",
     "test": "vitest run --passWithNoTests",
     "icon": "node scripts/icon.mjs"
@@ -19,16 +18,12 @@
   "devDependencies": {
     "@ciel/shared": "workspace:*",
     "@resvg/resvg-js": "^2.6.2",
-    "@types/node": "^26.6.12",
-    "@types/ws": "^8.18.2",
-    "electron": "^45.7.0",
+    "@types/node": "^22.20.5",
+    "electron": "^45.5.0",
     "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2",
     "typescript": "^7.0.2",
-    "vitest": "^5.1.2"
+    "vitest": "^5.0.4"
   },
-  "dependencies": {
-    "bonjour-service": "^1.4.4",
-    "ws": "^8.23.2"
-  }
+  "versionCode": 1
 }

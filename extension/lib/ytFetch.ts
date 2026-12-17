@@ -4,6 +4,7 @@ import { activeIdentity, signedFetch, SignedOutError } from './ytAuth';
 
 /** Where an anonymous `yt.fetch` may go: BotGuard, which a page can't call with YouTube's Origin. */
 const ALLOWED = [/^https:\/\/www\.youtube\.com\/api\/jnn\//];
+const COUNTRY_CHART = /^https:\/\/rss\.marketingtools\.apple\.com\/api\/v2\/[a-z]{2}\/music\/most-played\/25\/(songs|albums|music-videos)\.json$/;
 /** Where a signed one may go: InnerTube only, never an account or settings page. */
 const ALLOWED_SIGNED = [/^https:\/\/(music|www)\.youtube\.com\/youtubei\/v1\//];
 /**
@@ -44,6 +45,9 @@ function forbidden(url: string): Error {
  */
 export async function ytFetch(request: YtFetchParams): Promise<HttpResponse> {
   if (request.auth) return signedYtFetch(request);
+  if (COUNTRY_CHART.test(request.url) && (request.method ?? 'GET') === 'GET' && request.body === undefined) {
+    return serialise(await fetch(request.url, { credentials: 'omit', redirect: 'error' }));
+  }
   if (!ALLOWED.some((pattern) => pattern.test(request.url))) throw forbidden(request.url);
   ruleReady ??= installExtensionFetchRule().catch((error: unknown) => {
     ruleReady = null;
@@ -96,3 +100,4 @@ async function serialise(response: Response): Promise<HttpResponse> {
     body: textual ? await response.text() : toBase64(new Uint8Array(await response.arrayBuffer())),
   };
 }
+

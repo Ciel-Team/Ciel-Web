@@ -7,14 +7,14 @@ import { closeUpdateDialog, useSoftwareUpdate, useUpdateDialog } from './softwar
 /**
  * The desktop app's Software Update popup, the Android app's
  * UpdateAvailableDialog: it opens by itself once per session for each new
- * release of the configured repository, and the sidebar's Update row opens it
+ * release of the configured Ciel repository, and the sidebar's Update row opens it
  * again. Download Now fetches this machine's installer (progress fills the
  * bar), then Install Now runs it. Closing it never cancels a download.
  */
 export function SoftwareUpdateHost() {
   const snapshot = useSoftwareUpdate();
   const open = useUpdateDialog((s) => s.open);
-  const version = snapshot?.available?.id ?? snapshot?.available?.version ?? null;
+  const version = snapshot?.available?.version ?? null;
 
   useEffect(() => {
     if (!version) {

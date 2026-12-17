@@ -1,4 +1,6 @@
-import { connectAudioEffects } from '../effects/graph';
+import { createAudioLabGraph } from '@/playback/audioLabGraph';
+import { attachSpectrum } from '@/playback/spectrum';
+import { useAudioLab } from '@/state/audioLab';
 import { AutoDJ, type AutomixHost, type AutoDJSnapshot } from './engine/autodj';
 import { Deck } from './engine/deck';
 import { LoopDeck } from './engine/loopDeck';
@@ -9,6 +11,18 @@ export type { MixWindow } from './engine/autodj';
 export type { LoopMixPlan, SungSpans } from './engine/loopMix';
 export { sungSpansFromLines } from './engine/loopMix';
 export { analyzer } from './analysis/analyzer';
+export {
+  buildMixTransitionView,
+  cachedWavePalette,
+  DEFAULT_WAVE_PALETTE,
+  loadMixWaveform,
+  loadWavePalette,
+  MIX_BOX_END,
+  MIX_BOX_START,
+  type MixDeckView,
+  type MixTransitionView,
+  type WavePalette,
+} from './mixOverview';
 
 export { AUTOMIX_BARS } from './choices';
 
@@ -34,11 +48,16 @@ export function createAutomixGraph(
   const ctx = new AudioContext({ latencyHint: 'playback' });
   void ctx.resume();
   const master = new GainNode(ctx, { gain: 1 });
-  connectAudioEffects(ctx, master, ctx.destination);
-  const decks = audios.map((audio, n) => new Deck(n === 0 ? 'A' : 'B', ctx, audio, master));
+  master.connect(ctx.destination);
+  attachSpectrum(ctx, master);
+  const mixBus = new GainNode(ctx, { gain: 1 });
+  const effects = createAudioLabGraph(ctx, mixBus, master);
+  effects.apply(useAudioLab.getState());
+  useAudioLab.subscribe(effects.apply);
+  const decks = audios.map((audio, n) => new Deck(n === 0 ? 'A' : 'B', ctx, audio, mixBus));
   // the loop mix's stretch decks (AutoMix's own), built the first time a loop mix is prepared
   let loops: Promise<[LoopDeck, LoopDeck]> | null = null;
-  const loopDecks = () => (loops ??= Promise.all([LoopDeck.create(ctx, master), LoopDeck.create(ctx, master)]));
+  const loopDecks = () => (loops ??= Promise.all([LoopDeck.create(ctx, mixBus), LoopDeck.create(ctx, mixBus)]));
   const dj = new AutoDJ({ ctx, loopDecks, ...host(decks) }, onUpdate);
   return { ctx, master, decks, dj };
 }

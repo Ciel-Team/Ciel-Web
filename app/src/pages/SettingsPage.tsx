@@ -1,11 +1,12 @@
 import { useEffect, useState, type ComponentType, type ReactNode } from 'react';
-import { ChevronRight, Download, Link2, LockKeyhole, Monitor, Palette, PlayCircle, Puzzle, Search, Sparkles, User, Users, Video, X } from 'lucide-react';
+import { AudioLines, ChevronRight, Download, Laptop, Monitor, Palette, PlayCircle, Puzzle, Search, User, Users, Video, X } from 'lucide-react';
 import { ensureAddonsLoaded, useAddons } from '@/addons/store';
 import { config } from '@/config';
 import { desktop } from '@/desktop';
 import { PageHeader } from '@/components/PageHeader';
 import { PrefetchLink } from '@/components/PrefetchLink';
 import { useParty } from '@/party/useParty';
+import { useConnect } from '@/connect/session';
 import { settingsUi } from './settingsStyles';
 
 export function Glyph({ Icon, color, ink }: { Icon: ComponentType<{ size?: number }>; color: string; ink?: string }) {
@@ -41,7 +42,19 @@ function AddonsLinkRow() {
   useEffect(() => void ensureAddonsLoaded(), []);
   const on = sources.filter((s) => s.enabled).length;
   const value = !loaded ? null : sources.length === 0 ? 'None' : on === 1 ? '1 on' : `${on} on`;
-  return <LinkRow to="/settings/addons" icon={<Puzzle size={20} />} title="Sources" value={value} />;
+  return <LinkRow to="/settings/addons" icon={<Puzzle size={20} />} title="Addons" value={value} />;
+}
+
+/** Settings -> Connect to Phone, under Listen Together as on the phone. */
+function ConnectLinkRow() {
+  const snapshot = useConnect((s) => s.snapshot);
+  const connected = snapshot?.devices.filter((d) => d.connected) ?? [];
+  const value = !snapshot?.enabled
+    ? 'Off'
+    : connected.length
+      ? `Connected to ${connected.map((d) => d.name).join(', ')}`
+      : 'Play on your phone over Wi-Fi, hotspot or USB';
+  return <LinkRow to="/settings/connect" icon={<Laptop size={20} />} title="Connect to Phone" value={value} />;
 }
 
 const DESKTOP_DETAIL = desktop?.platform === 'darwin' ? 'Menu bar' : 'System tray';
@@ -52,13 +65,19 @@ export default function SettingsPage() {
   const [query, setQuery] = useState('');
   const q = query.trim().toLowerCase();
   const match = (title: string) => !q || title.toLowerCase().includes(q);
-  const accountMatch = match('Accounts') || match('Accounts and services');
-  const addonsMatch = match('Addons') || match('Sources');
+  const accountMatch = match('Accounts') || match('Account & Integrations');
+  const listenTogetherMatch = match('Listen Together');
+  const addonsMatch = config.desktop && (match('Addons') || match('Sources'));
   const desktopMatch = config.desktop && (match('Desktop') || match('Tray') || match('Menu Bar'));
-  const connectMatch = config.desktop && (match('Ciel Connect') || match('Devices') || match('Pairing'));
-  const intelligenceMatch = match('Ciel Intelligence') || match('Playlist Studio') || match('Year by Year');
+  const playbackMatch =
+    match('Playback') || (config.desktop && (match('Bit-Perfect') || match('Bit Perfect') || match('DAC') || match('WASAPI')));
   const generalMatch =
-    addonsMatch || desktopMatch || connectMatch || ['Downloads', 'Playback', 'App lock', 'What you see', 'Appearance'].some((title) => match(title));
+    addonsMatch ||
+    desktopMatch ||
+    playbackMatch ||
+    ['Downloads', 'Content Preference', 'Appearance', 'Audio Lab', 'Equalizer', 'Reverb', '8D audio', 'Spatial'].some((title) => match(title));
+  const connectMatch = config.desktop && match('Connect to Phone');
+  const anyMatch = accountMatch || listenTogetherMatch || connectMatch || generalMatch;
 
   return (
     <div className={settingsUi.centered}>
@@ -91,63 +110,52 @@ export default function SettingsPage() {
         </div>
 
         {/* Accounts */}
-        {(accountMatch || match('Listen Together')) && (
+        {(accountMatch || listenTogetherMatch || connectMatch) && (
           <>
             <h2 className={settingsUi.sectionHeaderFirst}>Accounts</h2>
             <Card>
               {accountMatch && (
-                <LinkRow to="/settings/account" icon={<User size={20} />} title="Accounts and services" value="YouTube Music, Spotify, Discord and more" />
+                <LinkRow to="/settings/account" icon={<User size={20} />} title="Account & Integrations" value="YouTube Music, Spotify, Discord and more" />
               )}
-              {match('Listen Together') && (
+              {listenTogetherMatch && (
                 <LinkRow to="/settings/listen-together" icon={<Users size={20} />} title="Listen Together" value={party.code ? `In party ${party.code}` : 'Listen in sync with friends'} />
               )}
+              {connectMatch && <ConnectLinkRow />}
             </Card>
           </>
         )}
-
 
         {/* General settings */}
-        {intelligenceMatch && (
-          <>
-            <h2 className={settingsUi.sectionHeader}>Ciel Intelligence</h2>
-            <Card>
-              <LinkRow to="/settings/intelligence" icon={<span className="grid size-6 place-items-center text-key"><Sparkles size={20} /></span>}
-                title="Ciel Intelligence" value="Playlist Studio" />
-            </Card>
-          </>
-        )}
         {generalMatch && (
           <Card>
             {addonsMatch && <AddonsLinkRow />}
             {match('Downloads') && (
               <LinkRow to="/settings/downloads" icon={<Download size={20} />} title="Downloads" value="Offline playback" />
             )}
-            {match('Playback') && (
+            {playbackMatch && (
               <LinkRow to="/settings/playback" icon={<PlayCircle size={20} />} title="Playback" value="Autoplay, crossfade, Automix" />
             )}
-            {match('App lock') && (
-              <LinkRow to="/settings/app-lock" icon={<LockKeyhole size={20} />} title="App lock" value="Local PIN" />
+            {(match('Audio Lab') || match('Equalizer') || match('Reverb') || match('8D audio') || match('Spatial')) && (
+              <LinkRow to="/settings/audio-lab" icon={<AudioLines size={20} />} title="Audio Lab" value="Spatial, 8D, reverb, equalizer" />
             )}
-            {match('What you see') && (
-              <LinkRow to="/settings/content" icon={<Video size={20} />} title="What you see" value="Music-only playback" />
+            {match('Content Preference') && (
+              <LinkRow to="/settings/content" icon={<Video size={20} />} title="Content Preference" value="Music-only playback" />
             )}
             {match('Appearance') && (
-              <LinkRow to="/settings/appearance" icon={<Palette size={20} />} title="Appearance" value="Theme, accent and background" />
+              <LinkRow to="/settings/appearance" icon={<Palette size={20} />} title="Appearance" value="Theme and artwork" />
             )}
             {desktopMatch && (
               <LinkRow to="/settings/desktop" icon={<Monitor size={20} />} title="Desktop" value={DESKTOP_DETAIL} />
             )}
-            {connectMatch && (
-              <LinkRow to="/settings/connect" icon={<Link2 size={20} />} title="Ciel Connect" value="Pair and control devices" />
-            )}
           </Card>
         )}
-        {match('Source code') && (
-          <p className={settingsUi.footer}>
-            Ciel includes AutoMix under AGPL-3.0.{' '}
-            <a className={settingsUi.inlineLink} href={`https://github.com/diimhaze/Ciel-Desktop/tree/${CIEL_SOURCE_REF}`}
-              target="_blank" rel="noreferrer">View corresponding source</a>
-          </p>
+
+        {q && !anyMatch && (
+          <p className="py-10 text-center type-body text-secondary">No settings match “{query.trim()}”</p>
+        )}
+
+        {!q && (
+          <footer className="mt-6 mb-2 text-center type-caption-1 text-secondary">Ciel · by haze</footer>
         )}
       </div>
     </div>

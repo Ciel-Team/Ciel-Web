@@ -20,14 +20,15 @@ export function HomeSkeleton() {
   );
 }
 
-export function NewSkeleton() {
+export function ExploreSkeleton({ title = true }: { title?: boolean }) {
   return (
     <div aria-busy="true">
-      <PageHeader title="New" />
-      <ShelfSkeleton kind="editorial" title={false} />
-      <ShelfSkeleton kind="tracks" />
-      <ShelfSkeleton kind="square" />
-      <ShelfSkeleton kind="square" />
+      {title && <PageHeader title="Explore" />}
+      <div className="mx-(--body-gutter) mt-5 mb-8 grid grid-cols-2 gap-3 min-[760px]:grid-cols-3 min-[1000px]:grid-cols-4 min-[1240px]:grid-cols-5 min-[1480px]:grid-cols-6" aria-hidden="true">
+        {Array.from({ length: 16 }, (_, i) => (
+          <SkeletonBlock key={i} aspectRatio="1.72" radius="18px" />
+        ))}
+      </div>
     </div>
   );
 }

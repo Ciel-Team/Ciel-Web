@@ -11,7 +11,7 @@ const STORE_BUILD = process.env.CIEL_STORE_BUILD === '1';
  * flag: on for the site's own zips, off for a Web Store upload unless
  * DISCORD_PRESENCE=1 says otherwise.
  */
-const DISCORD_PRESENCE = process.env.DISCORD_PRESENCE ? process.env.DISCORD_PRESENCE === '1' : process.env.CIEL_STORE_BUILD !== '1';
+const DISCORD_PRESENCE = process.env.DISCORD_PRESENCE ? process.env.DISCORD_PRESENCE === '1' : !STORE_BUILD;
 const DISCORD_ORIGINS = ['https://discord.com/*'];
 
 const devPublicKey = readFileSync(new URL('./dev-key/public-key.txt', import.meta.url), 'utf8').trim();
@@ -28,7 +28,7 @@ export default defineConfig({
   manifest: ({ browser }) => ({
     name: 'Ciel',
     description: 'Connects the Ciel web player to YouTube Music, Spotify and Discord.',
-    homepage_url: SITE_ORIGINS[0],
+    ...(SITE_ORIGINS[0]?.startsWith('https://') ? { homepage_url: SITE_ORIGINS[0] } : {}),
     // `cookies` reads the YouTube session for signed-in requests (phase 5);
     // the cookies themselves never leave the extension (lib/ytAuth.ts).
     // `scripting` reads the Discord token from a discord.com tab, and only on
@@ -39,6 +39,7 @@ export default defineConfig({
     // because header rules need host access to the initiator as well as the
     // target.
     host_permissions: [
+      'https://rss.marketingtools.apple.com/*',
       'https://music.youtube.com/*',
       'https://www.youtube.com/*',
       'https://*.youtube.com/*',
@@ -86,3 +87,4 @@ export default defineConfig({
     },
   },
 });
+

@@ -9,7 +9,7 @@ import {
 
 /**
  * The desktop app's half of the bridge's relay transport, the one the
- * Firefox extension's content script (web/extension/entrypoints/relay.content.ts)
+ * Firefox extension's content script (extension/entrypoints/relay.content.ts)
  * provides: the page's window messages go to the main process over IPC, and
  * the answers and pushes come back as window messages. The page's own code
  * (detectExtension, relayBridge) is unchanged.
@@ -18,42 +18,16 @@ import {
  */
 
 /**
- * Tells the site it's the desktop app (web/app/src/config.ts), so it doesn't
+ * Tells the site it's the desktop app (app/src/config.ts), so it doesn't
  * ask for the extension, and gives its Settings page the app's own settings
- * (web/app/src/desktop.ts).
+ * (app/src/desktop.ts).
  */
 contextBridge.exposeInMainWorld('cielDesktop', {
   platform: process.platform,
-  onDeepLink: (callback: (route: string) => void) => {
-    const handler = (_event: unknown, route: string) => callback(route);
-    ipcRenderer.on('ciel-desktop:deep-link', handler);
-    void ipcRenderer.invoke('ciel-desktop:deep-link-ready');
-    return () => ipcRenderer.removeListener('ciel-desktop:deep-link', handler);
-  },
-  link: {
-    snapshot: () => ipcRenderer.invoke('ciel-link:snapshot'),
-    open: () => ipcRenderer.invoke('ciel-link:open'),
-    close: () => ipcRenderer.invoke('ciel-link:close'),
-    stopDiscovery: () => ipcRenderer.invoke('ciel-link:stop-discovery'),
-    pair: (host: string, port: number, code: string) => ipcRenderer.invoke('ciel-link:pair', host, port, code),
-    forget: (id: string) => ipcRenderer.invoke('ciel-link:forget', id),
-    sharing: (value: boolean) => ipcRenderer.invoke('ciel-link:sharing', value),
-    fileSharing: (value: boolean) => ipcRenderer.invoke('ciel-link:file-sharing', value),
-    forgetAudio: (id: string) => ipcRenderer.invoke('ciel-link:forget-audio', id),
-    importAudio: () => ipcRenderer.invoke('ciel-link:import-audio'),
-    bluetooth: () => ipcRenderer.invoke('ciel-link:bluetooth'),
-    relay: (value: boolean) => ipcRenderer.invoke('ciel-link:relay', value),
-    call: (id: string, method: string, path: string, body?: unknown) => ipcRenderer.invoke('ciel-link:call', id, method, path, body),
-    respond: (id: string, value: unknown, error?: string) => ipcRenderer.invoke('ciel-link:respond', id, value, error),
-    onRequest: (callback: (request: { id: string; path: string; body: unknown }) => void) => {
-      const handler = (_event: unknown, request: { id: string; path: string; body: unknown }) => callback(request);
-      ipcRenderer.on('ciel-link:request', handler);
-      return () => ipcRenderer.removeListener('ciel-link:request', handler);
-    },
-  },
-  jiosaavn: {
-    search: (query: string) => ipcRenderer.invoke('ciel-jiosaavn:search', query),
-    stream: (id: string) => ipcRenderer.invoke('ciel-jiosaavn:stream', id),
+  onOpenLink: (callback: (route: string) => void) => {
+    const handler = (_event: Electron.IpcRendererEvent, route: string) => callback(route);
+    ipcRenderer.on('ciel-desktop:open-link', handler);
+    return () => ipcRenderer.removeListener('ciel-desktop:open-link', handler);
   },
   settings: {
     get: () => ipcRenderer.invoke('ciel-desktop:settings'),
@@ -65,8 +39,17 @@ contextBridge.exposeInMainWorld('cielDesktop', {
   downloads: {
     save: (name: string, extension: string, bytes: Uint8Array) =>
       ipcRenderer.invoke('ciel-downloads:save', name, extension, bytes),
+    saveLyrics: (name: string, extension: string, content: string) =>
+      ipcRenderer.invoke('ciel-downloads:save-lyrics', name, extension, content),
+    readLyrics: (path: string) => ipcRenderer.invoke('ciel-downloads:read-lyrics', path),
+    saveAnimatedArt: (name: string, extension: string, bytes: Uint8Array) =>
+      ipcRenderer.invoke('ciel-downloads:save-animated-art', name, extension, bytes),
+    findAnimatedArt: (query: { songPath?: string | null; title?: string | null; artist?: string | null; album?: string | null }) =>
+      ipcRenderer.invoke('ciel-downloads:find-animated-art', query),
+    exists: (path: string) => ipcRenderer.invoke('ciel-downloads:exists', path),
+    list: () => ipcRenderer.invoke('ciel-downloads:list'),
+    remove: (path: string) => ipcRenderer.invoke('ciel-downloads:remove', path),
     reveal: (path: string | null) => ipcRenderer.invoke('ciel-downloads:reveal', path),
-    existing: (paths: string[]) => ipcRenderer.invoke('ciel-downloads:existing', paths),
   },
   config: {
     get: () => ipcRenderer.invoke('ciel-config:get'),
@@ -89,54 +72,101 @@ contextBridge.exposeInMainWorld('cielDesktop', {
       ipcRenderer.on('ciel-playback:thumbar-action', handler);
       return () => ipcRenderer.removeListener('ciel-playback:thumbar-action', handler);
     },
+    updateTray: (state: {
+      hasTrack: boolean;
+      playing: boolean;
+      hasNext: boolean;
+      shuffle: boolean;
+      repeat: 'off' | 'all' | 'one';
+      muted: boolean;
+      canRate: boolean;
+      canRadio?: boolean;
+      radioActive?: boolean;
+      liked: boolean;
+      title: string | null;
+      artist: string | null;
+      artworkUrl: string | null;
+    }) => ipcRenderer.send('ciel-playback:tray', state),
+    onTrayAction: (
+      callback: (
+        action:
+          | 'togglePlay'
+          | 'previous'
+          | 'next'
+          | 'toggleShuffle'
+          | 'cycleRepeat'
+          | 'repeatOff'
+          | 'repeatAll'
+          | 'repeatOne'
+          | 'toggleMute'
+          | 'toggleLike'
+          | 'startRadio'
+          | 'openArtist'
+          | 'openSong',
+      ) => void,
+    ) => {
+      const handler = (
+        _event: unknown,
+        action:
+          | 'togglePlay'
+          | 'previous'
+          | 'next'
+          | 'toggleShuffle'
+          | 'cycleRepeat'
+          | 'repeatOff'
+          | 'repeatAll'
+          | 'repeatOne'
+          | 'toggleMute'
+          | 'toggleLike'
+          | 'startRadio'
+          | 'openArtist'
+          | 'openSong',
+      ) => callback(action);
+      ipcRenderer.on('ciel-playback:tray-action', handler);
+      return () => ipcRenderer.removeListener('ciel-playback:tray-action', handler);
+    },
+    onTrayRpc: (
+      callback: (request: { id: number; type: 'getPlaylists' } | { id: number; type: 'addToPlaylist'; playlistId: string }) => void,
+    ) => {
+      const handler = (
+        _event: unknown,
+        request: { id: number; type: 'getPlaylists' } | { id: number; type: 'addToPlaylist'; playlistId: string },
+      ) => callback(request);
+      ipcRenderer.on('ciel-playback:tray-rpc', handler);
+      return () => ipcRenderer.removeListener('ciel-playback:tray-rpc', handler);
+    },
+    sendTrayRpcResult: (result: {
+      id: number;
+      ok: boolean;
+      playlists?: { playlistId: string; title: string }[];
+      error?: string;
+    }) => ipcRenderer.send('ciel-playback:tray-rpc-result', result),
   },
-  replay: {
-    get: () => ipcRenderer.invoke('ciel-replay:get'),
-    save: (buckets: unknown) => ipcRenderer.invoke('ciel-replay:save', buckets),
-    saveNow: (buckets: unknown) => ipcRenderer.send('ciel-replay:save-now', buckets),
-    exportBackup: () => ipcRenderer.invoke('ciel-replay:export'),
-    importBackup: () => ipcRenderer.invoke('ciel-replay:import'),
-  },
-  drive: {
-    status: () => ipcRenderer.invoke('ciel-drive:status'),
-    signIn: () => ipcRenderer.invoke('ciel-drive:sign-in'),
-    signOut: () => ipcRenderer.invoke('ciel-drive:sign-out'),
-    sync: () => ipcRenderer.invoke('ciel-drive:sync'),
-  },
-  account: {
-    session: () => ipcRenderer.invoke('ciel-account:session'),
-    signIn: (server: string, provider: string) => ipcRenderer.invoke('ciel-account:sign-in', server, provider),
-    signOut: (server: string, everywhere: boolean) => ipcRenderer.invoke('ciel-account:sign-out', server, everywhere),
-    forget: () => ipcRenderer.invoke('ciel-account:forget'),
-    updateUser: (user: unknown) => ipcRenderer.invoke('ciel-account:update-user', user),
-  },
-  exclusiveAudio: process.platform !== 'win32' ? undefined : {
-    capabilities: () => ipcRenderer.invoke('ciel-exclusive:capabilities'),
-    listDevices: () => ipcRenderer.invoke('ciel-exclusive:devices'),
-    state: () => ipcRenderer.invoke('ciel-exclusive:state'),
-    start: (options: unknown) => ipcRenderer.invoke('ciel-exclusive:start', options),
-    pause: () => ipcRenderer.invoke('ciel-exclusive:pause'),
-    resume: () => ipcRenderer.invoke('ciel-exclusive:resume'),
-    seek: (sec: number) => ipcRenderer.invoke('ciel-exclusive:seek', sec),
-    stop: () => ipcRenderer.invoke('ciel-exclusive:stop'),
-    onStateChange: (callback: (state: unknown) => void) => {
-      const handler = (_event: unknown, state: unknown) => callback(state);
-      ipcRenderer.on('ciel-exclusive:state', handler);
-      return () => ipcRenderer.removeListener('ciel-exclusive:state', handler);
+  connect: {
+    snapshot: () => ipcRenderer.invoke('ciel-connect:snapshot'),
+    set: (change: unknown) => ipcRenderer.invoke('ciel-connect:set', change),
+    pair: (id: string) => ipcRenderer.invoke('ciel-connect:pair', id),
+    cancelPairing: () => ipcRenderer.invoke('ciel-connect:cancel-pairing'),
+    forget: (id: string) => ipcRenderer.invoke('ciel-connect:forget', id),
+    rescan: () => ipcRenderer.invoke('ciel-connect:rescan'),
+    send: (id: string, message: unknown) => ipcRenderer.invoke('ciel-connect:send', id, message),
+    onEvent: (callback: (event: unknown) => void) => {
+      const handler = (_event: unknown, value: unknown) => callback(value);
+      ipcRenderer.on('ciel-connect:event', handler);
+      return () => ipcRenderer.removeListener('ciel-connect:event', handler);
     },
   },
   updates: {
-    snapshot: () => ipcRenderer.invoke('cielhaze-update:snapshot'),
-    setChannel: (channel: 'stable' | 'nightly') => ipcRenderer.invoke('cielhaze-update:channel', channel),
-    check: () => ipcRenderer.invoke('cielhaze-update:check'),
-    download: () => ipcRenderer.invoke('cielhaze-update:download'),
-    cancel: () => ipcRenderer.invoke('cielhaze-update:cancel'),
-    install: () => ipcRenderer.invoke('cielhaze-update:install'),
-    openRelease: () => ipcRenderer.invoke('cielhaze-update:open-release'),
+    snapshot: () => ipcRenderer.invoke('ciel-update:snapshot'),
+    check: () => ipcRenderer.invoke('ciel-update:check'),
+    download: () => ipcRenderer.invoke('ciel-update:download'),
+    cancel: () => ipcRenderer.invoke('ciel-update:cancel'),
+    install: () => ipcRenderer.invoke('ciel-update:install'),
+    openRelease: () => ipcRenderer.invoke('ciel-update:open-release'),
     onChange: (callback: (snapshot: unknown) => void) => {
       const handler = (_event: unknown, value: unknown) => callback(value);
-      ipcRenderer.on('cielhaze-update:event', handler);
-      return () => ipcRenderer.removeListener('cielhaze-update:event', handler);
+      ipcRenderer.on('ciel-update:event', handler);
+      return () => ipcRenderer.removeListener('ciel-update:event', handler);
     },
   },
   windowControls: {
@@ -151,6 +181,24 @@ contextBridge.exposeInMainWorld('cielDesktop', {
       const handler = (_event: unknown, value: { maximized: boolean; fullscreen: boolean }) => callback(value);
       ipcRenderer.on('ciel-desktop:window-state', handler);
       return () => ipcRenderer.removeListener('ciel-desktop:window-state', handler);
+    },
+  },
+  openExternal: (url: string) => ipcRenderer.send('ciel-desktop:open-external', url),
+  // Bit-Perfect (WASAPI Exclusive) is Windows-only: elsewhere the page sees no bridge and keeps shared output.
+  exclusiveAudio: process.platform !== 'win32' ? undefined : {
+    supported: () => ipcRenderer.invoke('ciel-exclusive:supported'),
+    capabilities: () => ipcRenderer.invoke('ciel-exclusive:capabilities'),
+    listDevices: () => ipcRenderer.invoke('ciel-exclusive:devices'),
+    state: () => ipcRenderer.invoke('ciel-exclusive:state'),
+    start: (options: unknown) => ipcRenderer.invoke('ciel-exclusive:start', options),
+    pause: () => ipcRenderer.invoke('ciel-exclusive:pause'),
+    resume: () => ipcRenderer.invoke('ciel-exclusive:resume'),
+    seek: (sec: number) => ipcRenderer.invoke('ciel-exclusive:seek', sec),
+    stop: () => ipcRenderer.invoke('ciel-exclusive:stop'),
+    onStateChange: (callback: (state: unknown) => void) => {
+      const handler = (_event: unknown, state: unknown) => callback(state);
+      ipcRenderer.on('ciel-exclusive:state', handler);
+      return () => ipcRenderer.removeListener('ciel-exclusive:state', handler);
     },
   },
 });

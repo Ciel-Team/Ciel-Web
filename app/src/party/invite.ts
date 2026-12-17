@@ -1,10 +1,10 @@
 /**
- * Party invites (JamInviteLink.kt): `https://ciel.party/invite/<CODE>`,
+ * Party invites (JamInviteLink.kt): `https://example.invalid/invite/<CODE>`,
  * optionally `?server=<custom server>`, and `ciel://party/<CODE>`. On the
  * web the first is a route of this app (`/invite/:code`).
  */
 
-export const INVITE_ORIGIN = 'https://ciel.party';
+export const INVITE_ORIGIN = import.meta.env.VITE_PUBLIC_SITE_URL || 'https://ciel.party';
 export const CODE_LENGTH = 6;
 
 /** Letters and digits only, upper case; null unless it's six of them. */

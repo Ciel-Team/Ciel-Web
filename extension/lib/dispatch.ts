@@ -17,7 +17,7 @@ import { ytFetch } from './ytFetch';
 
 /**
  * The bridge's method table, apart from how messages arrive. The extension's
- * background serves it over runtime messaging; the desktop app (web/desktop)
+ * background serves it over runtime messaging; the desktop app (desktop)
  * serves the same table over Electron IPC, with its own `browser` underneath.
  */
 export interface DispatchHost {

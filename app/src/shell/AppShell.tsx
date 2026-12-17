@@ -1,11 +1,11 @@
-﻿import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { resumeSession } from '@/party/listenTogether';
 import { startPartySync } from '@/party/partySync';
+import { startConnect } from '@/connect/session';
 import { useDiscordPresence } from '@/playback/discordPresence';
 import { startHistoryReporting } from '@/playback/historyReporting';
-import { startListeningHistory } from '@/playback/desktopReplay';
 import { startLivePresence } from '@/playback/livePresence';
-import { Outlet } from 'react-router';
+import { Outlet, useNavigate } from 'react-router';
 import { PrefetchLink } from '@/components/PrefetchLink';
 import { config } from '@/config';
 import { useExtension } from '@/extension/useExtension';
@@ -21,13 +21,15 @@ import { SidePanel } from './SidePanel';
 import { Sidebar } from './Sidebar';
 import { WindowControls } from './WindowControls';
 import { AudioPipelineDialog } from './AudioPipelineDialog';
+import { AutomixOverviewDialog } from './AutomixOverviewDialog';
 import { SongInfoDialog } from './SongInfoDialog';
+import { SoftwareUpdateHost } from './UpdateDialog';
 import { Toaster } from '@/components/Toaster';
 import { FullScreenPlayer } from './fullScreenLoader';
 import { useRouteMemoryAndScroll } from './navigationMemory';
-import { SignInGateDialog } from './SignInGateDialog';
-import { MotionBackground } from './MotionBackground';
-import { SoftwareUpdateHost } from './UpdateDialog';
+import { useCielAppearance } from '@/state/cielAppearance';
+import { CielBackdrop } from './CielBackdrop';
+import { CielWelcome } from './CielWelcome';
 
 const mobile = isMobileBrowser();
 
@@ -46,6 +48,8 @@ function FullScreenHost() {
   );
 }
 export function AppShell() {
+  const sidebarCollapsed = useUi((state) => state.sidebarCollapsed);
+  const navigate = useNavigate();
   useKeyboardShortcuts();
   useDiscordPresence();
   // Listen Together: pick a party back up after a reload, and keep the player in step with it.
@@ -55,18 +59,21 @@ export function AppShell() {
   }, []);
   // Plays into the account's YouTube Music history (Settings › Share Listening Activity).
   useEffect(() => startHistoryReporting(), []);
-  // Keep a local, Android-compatible record of what was actually heard.
-  useEffect(() => startListeningHistory(), []);
   // Counts this tab in the "listening now" figure beside the phone and PC apps.
   useEffect(() => startLivePresence(), []);
   // Desktop app: mirror settings into the user's Music folder config file.
   useEffect(() => startConfigSync(), []);
+  // Desktop app: Ciel Connect, phones running Ciel on this network.
+  useEffect(() => startConnect(), []);
   // Desktop app: persist & restore last played track + timestamp (local or YouTube account).
-  useDesktopPlaybackSync();
+  useDesktopPlaybackSync(navigate);
   const extension = useExtension();
   const bannerDismissed = useUi((s) => s.installBannerDismissed);
   const dismissBanner = useUi((s) => s.dismissInstallBanner);
   const fullScreen = useUi((s) => s.fullScreen);
+  const fullScreenPhase = useUi((s) => s.fullScreenPhase);
+  const liveBackground = useCielAppearance((s) => s.liveBackground);
+  const welcomeComplete = useCielAppearance((s) => s.welcomeComplete);
   const [fullScreenMounted, setFullScreenMounted] = useState(fullScreen);
   if (fullScreen && !fullScreenMounted) setFullScreenMounted(true);
   useEffect(() => { if (!fullScreen) setFullScreenMounted(false); }, [fullScreen]);
@@ -103,15 +110,25 @@ export function AppShell() {
     });
   }, []);
 
+  if (!welcomeComplete) {
+    return (
+      <>
+        {config.desktop && <div className="fixed inset-x-0 top-0 z-(--z-web-chrome) h-8" style={{ WebkitAppRegion: 'drag' } as React.CSSProperties} />}
+        <WindowControls />
+        <CielWelcome />
+      </>
+    );
+  }
+
   let banner = null;
   if (mobile) {
     banner = (
       <Banner
-        title="Ciel works best in the app."
+        title="Ciel is better in the app."
         detail="Phone browsers can’t run the Ciel extension. The Android app has everything."
         action={
           <a className={bannerButtonClass} href={config.androidAppUrl} target="_blank" rel="noreferrer">
-            Get the app
+            Get the App
           </a>
         }
       />
@@ -119,11 +136,11 @@ export function AppShell() {
   } else if (extension.state === 'missing' && !bannerDismissed) {
     banner = (
       <Banner
-        title="Play YouTube Music through the Ciel extension."
+        title="Play YouTube Music with the Ciel extension."
         detail="Playback, YouTube Music sign-in, Spotify and Discord need the extension. Addons and lyrics work without it."
         action={
           <PrefetchLink className={bannerButtonClass} to="/extension">
-            Get the extension
+            Get the Extension
           </PrefetchLink>
         }
         onDismiss={dismissBanner}
@@ -132,7 +149,7 @@ export function AppShell() {
   }
 
   return (
-    <div className="grid h-full grid-rows-[minmax(0,1fr)_auto]">
+    <div className="ciel-shell grid h-full grid-rows-[minmax(0,1fr)_auto]" data-sidebar-collapsed={sidebarCollapsed}>
       {/* Frameless window drag region for the desktop app. */}
       {config.desktop && (
         <div
@@ -142,17 +159,20 @@ export function AppShell() {
       )}
       <WindowControls />
       <div ref={canvasRef} className="relative min-h-0 overflow-hidden">
+        {liveBackground && fullScreenPhase === 'closed' && (
+          <div className="ciel-app-atmosphere"><CielBackdrop /></div>
+        )}
         <div
           ref={depthRef}
           className="absolute inset-0 origin-center overflow-hidden bg-page [contain:strict]"
           style={{
+            backgroundColor: liveBackground && fullScreenPhase === 'closed' ? 'transparent' : undefined,
             transform: 'translate3d(0, 0, 0) scale(1)',
             opacity: 1,
             borderRadius: '0px',
             willChange: 'transform, opacity',
           }}
         >
-          <MotionBackground />
           <Sidebar />
           <MobileTopBar />
           <main
@@ -165,10 +185,10 @@ export function AppShell() {
             </div>
           </main>
           {/* Fade page tint out into the app background as it approaches and passes under the sidebar. */}
-          <div
+          {!liveBackground && <div
             className="pointer-events-none absolute inset-y-0 left-0 z-(--z-default) w-(--web-navigation-width) bg-[linear-gradient(90deg_in_oklab,var(--pageBG)_0%,var(--pageBG)_12%,color-mix(in_oklab,var(--pageBG)_99.0%,transparent)_17.5%,color-mix(in_oklab,var(--pageBG)_96.2%,transparent)_23.0%,color-mix(in_oklab,var(--pageBG)_91.6%,transparent)_28.5%,color-mix(in_oklab,var(--pageBG)_85.4%,transparent)_34.0%,color-mix(in_oklab,var(--pageBG)_77.8%,transparent)_39.5%,color-mix(in_oklab,var(--pageBG)_69.1%,transparent)_45.0%,color-mix(in_oklab,var(--pageBG)_59.8%,transparent)_50.5%,color-mix(in_oklab,var(--pageBG)_50.0%,transparent)_56.0%,color-mix(in_oklab,var(--pageBG)_40.2%,transparent)_61.5%,color-mix(in_oklab,var(--pageBG)_30.9%,transparent)_67.0%,color-mix(in_oklab,var(--pageBG)_22.2%,transparent)_72.5%,color-mix(in_oklab,var(--pageBG)_14.6%,transparent)_78.0%,color-mix(in_oklab,var(--pageBG)_8.4%,transparent)_83.5%,color-mix(in_oklab,var(--pageBG)_3.8%,transparent)_89.0%,color-mix(in_oklab,var(--pageBG)_1.0%,transparent)_94.5%,transparent_100%)] max-sm:hidden"
             aria-hidden="true"
-          />
+          />}
           <SidePanel />
         </div>
         <PlayerBar />
@@ -176,10 +196,18 @@ export function AppShell() {
       {banner}
 <FullScreenHost />
       <AudioPipelineDialog />
+      <AutomixOverviewDialog />
       <SongInfoDialog />
-      <SignInGateDialog />
       {config.desktop && <SoftwareUpdateHost />}
       <Toaster />
     </div>
   );
 }
+
+
+
+
+
+
+
+

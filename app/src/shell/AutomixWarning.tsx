@@ -25,7 +25,7 @@ export function useTurnOnAutomix(): { turnOn: () => void; dialog: ReactNode } {
           Automix listens to each new song with on-device models to find its beats, key and vocals. While it does, for about a
           minute each time a new song comes up, Ciel can use up to around 1 GB of memory.
         </p>
-        <p>Otherwise it uses no more than normal. If your computer is short on memory, other apps may slow down while it works.</p>
+        <p>The rest of the time it uses no more than usual. On a computer with little memory free, other apps may slow down meanwhile.</p>
       </>
     ),
   });

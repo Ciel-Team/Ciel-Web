@@ -1,7 +1,6 @@
-import { app, net } from 'electron';
+import { app, net, utilityProcess, type UtilityProcess } from 'electron';
 import { existsSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
-import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
 
@@ -69,30 +68,6 @@ export interface ExclusiveStartResult {
   state: ExclusiveState;
 }
 
-interface NativeWasapiModule {
-  listDevices(): ExclusiveOutputDevice[];
-  start(options: {
-    path?: string;
-    bytes?: Uint8Array;
-    deviceId?: string;
-    startSec?: number;
-    paused?: boolean;
-  }): { ok: boolean; error: string; state: ExclusiveState };
-  startAsync(options: {
-    path?: string;
-    bytes?: Uint8Array;
-    deviceId?: string;
-    startSec?: number;
-    paused?: boolean;
-  }): Promise<{ ok: boolean; error: string; state: ExclusiveState }>;
-  pause(): void;
-  resume(): void;
-  seek(sec: number): void;
-  stop(): void;
-  stopAsync(): Promise<void>;
-  getState(): ExclusiveState;
-}
-
 export const EMPTY_EXCLUSIVE_STATE: ExclusiveState = {
   active: false,
   paused: false,
@@ -114,7 +89,11 @@ export const EMPTY_EXCLUSIVE_STATE: ExclusiveState = {
   error: '',
 };
 
-let nativeCache: NativeWasapiModule | null | undefined;
+let audioHost: UtilityProcess | null = null;
+let hostFailed = false;
+let requestId = 0;
+let lastState: ExclusiveState = { ...EMPTY_EXCLUSIVE_STATE };
+const pending = new Map<number, { resolve: (value: unknown) => void; reject: (error: Error) => void; timer: NodeJS.Timeout }>();
 let capabilitiesCache: ExclusiveCapabilities | null = null;
 let pollTimer: NodeJS.Timeout | null = null;
 let stateListener: ((state: ExclusiveState) => void) | null = null;
@@ -125,38 +104,76 @@ function nativeFilenameForPlatform(platform: NodeJS.Platform): string | null {
   return platform === 'win32' ? 'wasapi_exclusive.node' : null;
 }
 
-function loadNativeAddon(): NativeWasapiModule | null {
-  if (nativeCache !== undefined) return nativeCache;
+function nativeAddonPath(): string | null {
   const addonFile = nativeFilenameForPlatform(process.platform);
-  if (!addonFile) {
-    nativeCache = null;
-    return null;
-  }
-
+  if (!addonFile || hostFailed) return null;
   const candidates = [join(__dirname, addonFile), join(__dirname, '..', 'out', addonFile)].map((p) =>
     p.includes('app.asar') ? p.replace('app.asar', 'app.asar.unpacked') : p,
   );
 
-  const target = candidates.find((p) => existsSync(p));
-  if (!target) {
-    nativeCache = null;
-    return null;
-  }
+  return candidates.find((p) => existsSync(p)) ?? null;
+}
 
-  try {
-    const req = createRequire(typeof __filename !== 'undefined' ? __filename : import.meta.url);
-    nativeCache = req(target) as NativeWasapiModule;
-    return nativeCache;
-  } catch (error) {
-    console.warn(`CielHaze: failed to load native audio addon at ${target}:`, error);
-    nativeCache = null;
-    return null;
+function failHost(host: UtilityProcess): void {
+  if (audioHost !== host) return;
+  audioHost = null;
+  hostFailed = true;
+  capabilitiesCache = null;
+  const error = new Error('The exclusive audio engine stopped. Shared output is available.');
+  for (const request of pending.values()) {
+    clearTimeout(request.timer);
+    request.reject(error);
   }
+  pending.clear();
+  stopPolling();
+  closeStreamProxy();
+  if (lastState.active) {
+    lastState = { ...lastState, active: false, deviceLost: true, error: error.message };
+    stateListener?.(lastState);
+  }
+}
+
+function getAudioHost(): UtilityProcess {
+  if (audioHost) return audioHost;
+  const addon = nativeAddonPath();
+  if (!addon) throw new Error('Exclusive audio is unavailable');
+  const host = utilityProcess.fork(join(__dirname, 'wasapiHost.cjs'), [addon], { serviceName: 'Ciel Exclusive Audio' });
+  audioHost = host;
+  host.on('message', (message: { id: number; result?: unknown; error?: string }) => {
+    const request = pending.get(message.id);
+    if (!request) return;
+    pending.delete(message.id);
+    clearTimeout(request.timer);
+    if (message.error) request.reject(new Error(message.error));
+    else request.resolve(message.result);
+  });
+  host.on('exit', () => failHost(host));
+  host.on('error', () => { failHost(host); host.kill(); });
+  return host;
+}
+
+function audioRequest<T>(command: string, ...args: unknown[]): Promise<T> {
+  return new Promise((resolve, reject) => {
+    let host: UtilityProcess;
+    try { host = getAudioHost(); } catch (error) { reject(error); return; }
+    const id = ++requestId;
+    const timer = setTimeout(() => {
+      failHost(host);
+      host.kill();
+    }, 45_000);
+    pending.set(id, { resolve: (value) => resolve(value as T), reject, timer });
+    try { host.postMessage({ id, command, args }); }
+    catch (error) {
+      clearTimeout(timer);
+      pending.delete(id);
+      reject(error);
+    }
+  });
 }
 
 export function detectExclusiveCapabilities(
   platform: NodeJS.Platform = process.platform,
-  nativeAvailable = platform === process.platform ? loadNativeAddon() !== null : false,
+  nativeAvailable = platform === process.platform ? nativeAddonPath() !== null : false,
 ): ExclusiveCapabilities {
   switch (platform) {
     case 'win32':
@@ -167,7 +184,9 @@ export function detectExclusiveCapabilities(
         backendLabel: 'WASAPI Exclusive',
         decoderLabel: 'Windows Media Foundation (Native)',
         supported: nativeAvailable,
-        ...(nativeAvailable ? {} : { reason: 'Native WASAPI Exclusive module (wasapi_exclusive.node) is not built' }),
+        ...(nativeAvailable ? {} : { reason: hostFailed
+          ? 'Exclusive audio stopped. Restart Ciel to try it again.'
+          : 'Native WASAPI Exclusive module (wasapi_exclusive.node) is not built' }),
       };
     default:
       return {
@@ -185,7 +204,7 @@ export function detectExclusiveCapabilities(
 /** Auto-detects the OS native bit-perfect backend once and caches it in main-process memory. */
 export function getExclusiveCapabilities(): ExclusiveCapabilities {
   if (!capabilitiesCache) {
-    capabilitiesCache = detectExclusiveCapabilities(process.platform, loadNativeAddon() !== null);
+    capabilitiesCache = detectExclusiveCapabilities(process.platform, nativeAddonPath() !== null);
   }
   return capabilitiesCache;
 }
@@ -194,13 +213,12 @@ export function isExclusiveSupported(): boolean {
   return getExclusiveCapabilities().supported;
 }
 
-export function listExclusiveDevices(): ExclusiveOutputDevice[] {
-  const mod = loadNativeAddon();
-  if (!mod) return [];
+export async function listExclusiveDevices(): Promise<ExclusiveOutputDevice[]> {
+  if (!nativeAddonPath()) return [];
   try {
-    return mod.listDevices();
+    return await audioRequest<ExclusiveOutputDevice[]>('devices');
   } catch (error) {
-    console.warn('CielHaze: listExclusiveDevices failed:', error);
+    console.warn('Ciel: listExclusiveDevices failed:', error);
     return [];
   }
 }
@@ -234,7 +252,7 @@ export function pickAutoExternalDevice(devices: ExclusiveOutputDevice[]): Exclus
   return eligible[0] ?? null;
 }
 
-/** Resolves the WASAPI endpoint to open, honoring [requestedId], Auto-External gating, and built-in/Bluetooth exclusion. */
+/** Resolve the selected endpoint, or the Windows default in automatic mode. */
 export function resolveExclusiveTargetDevice(
   devices: ExclusiveOutputDevice[],
   requestedId: string | null | undefined,
@@ -244,13 +262,7 @@ export function resolveExclusiveTargetDevice(
   const cleanId = typeof requestedId === 'string' && requestedId.trim() ? requestedId.trim() : null;
   if (cleanId) {
     const exact = devices.find((d) => d.id === cleanId);
-    if (!exact) return { device: null, reason: 'Selected external DAC / audio device is disconnected' };
-    if (isBluetoothAudioDevice(exact)) {
-      return { device: null, reason: 'Bit-Perfect output is not available on Bluetooth devices' };
-    }
-    if (!exact.isExternal) {
-      return { device: null, reason: 'Bit-Perfect output is not available on built-in speakers' };
-    }
+    if (!exact) return { device: null, reason: 'Selected audio device is disconnected' };
     return { device: exact };
   }
   const defaultDev = devices.find((d) => d.isDefault);
@@ -266,23 +278,12 @@ export function resolveExclusiveTargetDevice(
     }
     return { device: ext };
   }
-  if (defaultDev) {
-    if (isBluetoothAudioDevice(defaultDev)) {
-      return { device: null, reason: 'Bit-Perfect output is not available on Bluetooth devices' };
-    }
-    if (!defaultDev.isExternal) {
-      return { device: null, reason: 'Bit-Perfect output is not available on built-in speakers' };
-    }
-    return { device: defaultDev };
-  }
-  const candidate = pickAutoExternalDevice(devices);
-  if (!candidate) {
-    return { device: null, reason: 'Bit-Perfect output is not available on built-in speakers' };
-  }
-  return { device: candidate };
+  return { device: defaultDev ?? devices[0] ?? null };
 }
 
+let pollGeneration = 0;
 function stopPolling(): void {
+  pollGeneration++;
   if (pollTimer) {
     clearInterval(pollTimer);
     pollTimer = null;
@@ -303,7 +304,7 @@ function closeStreamProxy(): void {
 
 async function openLoopbackHttpProxy(remoteUrl: string): Promise<string> {
   closeStreamProxy();
-  const userAgent = `CielHaze/v${app.getVersion()} (desktop; ${process.platform})`;
+  const userAgent = `Ciel/v${app.getVersion()} (desktop; ${process.platform})`;
   const server = createServer(async (req: IncomingMessage, res: ServerResponse) => {
     const abort = new AbortController();
     res.on('close', () => abort.abort());
@@ -351,21 +352,29 @@ async function openLoopbackHttpProxy(remoteUrl: string): Promise<string> {
   return `http://127.0.0.1:${addr.port}/audio`;
 }
 
-function startPolling(mod: NativeWasapiModule): void {
+let polling = false;
+function startPolling(): void {
   stopPolling();
-  pollTimer = setInterval(() => {
+  const generation = pollGeneration;
+  pollTimer = setInterval(async () => {
+    if (polling || !audioHost) return;
+    polling = true;
     try {
-      const state = mod.getState();
+      const state = await audioRequest<ExclusiveState>('state');
+      if (generation !== pollGeneration) return;
+      lastState = state;
       stateListener?.(state);
       if (!state.active || state.ended || state.deviceLost) {
         if (state.ended || state.deviceLost) {
-          mod.stop();
+          await audioRequest('stop');
           closeStreamProxy();
         }
         stopPolling();
       }
     } catch {
       stopPolling();
+    } finally {
+      polling = false;
     }
   }, 50);
 }
@@ -375,10 +384,19 @@ export function onExclusiveState(listener: (state: ExclusiveState) => void): voi
 }
 
 export async function startExclusivePlayback(options: ExclusiveStartOptions): Promise<ExclusiveStartResult> {
+  try { return await startPlayback(options); }
+  catch (error) {
+    closeStreamProxy();
+    stopPolling();
+    const message = error instanceof Error ? error.message : 'Exclusive audio failed';
+    return { ok: false, error: message, fallbackReason: message, state: { ...EMPTY_EXCLUSIVE_STATE } };
+  }
+}
+
+async function startPlayback(options: ExclusiveStartOptions): Promise<ExclusiveStartResult> {
   const mySeq = ++opSeq;
-  const mod = loadNativeAddon();
   const caps = getExclusiveCapabilities();
-  if (!mod || !caps.supported) {
+  if (!caps.supported) {
     return {
       ok: false,
       error: caps.reason ?? `Bit-Perfect output is unavailable on ${caps.osName}`,
@@ -386,10 +404,11 @@ export async function startExclusivePlayback(options: ExclusiveStartOptions): Pr
     };
   }
 
-  const devices = listExclusiveDevices();
-  const target = resolveExclusiveTargetDevice(devices, options.deviceId, options.autoExternalOnly !== false);
+  const devices = await listExclusiveDevices();
+  if (mySeq !== opSeq) return { ok: false, error: 'Cancelled by newer playback request', state: { ...EMPTY_EXCLUSIVE_STATE } };
+  const target = resolveExclusiveTargetDevice(devices, options.deviceId, options.autoExternalOnly === true);
   if (!target.device) {
-    await mod.stopAsync().catch(() => mod.stop());
+    if (audioHost) await audioRequest('stop').catch(() => {});
     closeStreamProxy();
     stopPolling();
     const empty = { ...EMPTY_EXCLUSIVE_STATE };
@@ -409,7 +428,7 @@ export async function startExclusivePlayback(options: ExclusiveStartOptions): Pr
     bytes = new Uint8Array(view.buffer, view.byteOffset, view.byteLength);
   }
 
-  await mod.stopAsync().catch(() => mod.stop());
+  if (audioHost) await audioRequest('stop');
   closeStreamProxy();
   if (mySeq !== opSeq) {
     return { ok: false, error: 'Cancelled by newer playback request', state: { ...EMPTY_EXCLUSIVE_STATE } };
@@ -424,7 +443,7 @@ export async function startExclusivePlayback(options: ExclusiveStartOptions): Pr
     }
   }
 
-  const res = await mod.startAsync({
+  const res = await audioRequest<ExclusiveStartResult>('start', {
     path: sourcePath,
     bytes,
     deviceId: target.device.id,
@@ -433,59 +452,53 @@ export async function startExclusivePlayback(options: ExclusiveStartOptions): Pr
   });
 
   if (mySeq !== opSeq) {
-    await mod.stopAsync().catch(() => mod.stop());
-    closeStreamProxy();
-    stopPolling();
     return { ok: false, error: 'Cancelled by newer playback request', state: { ...EMPTY_EXCLUSIVE_STATE } };
   }
 
   if (!res.ok) closeStreamProxy();
+  lastState = res.state;
   stateListener?.(res.state);
-  if (res.ok) startPolling(mod);
+  if (res.ok) startPolling();
   else stopPolling();
   return res;
 }
 
 export function pauseExclusivePlayback(): void {
-  const mod = loadNativeAddon();
-  if (!mod) return;
-  mod.pause();
-  stateListener?.(mod.getState());
+  if (audioHost) void audioRequest('pause').catch(() => {});
 }
 
 export function resumeExclusivePlayback(): void {
-  const mod = loadNativeAddon();
-  if (!mod) return;
-  mod.resume();
-  stateListener?.(mod.getState());
+  if (audioHost) void audioRequest('resume').catch(() => {});
 }
 
 export function seekExclusivePlayback(sec: number): void {
-  const mod = loadNativeAddon();
-  if (!mod) return;
-  mod.seek(Number.isFinite(sec) ? Math.max(0, sec) : 0);
-  stateListener?.(mod.getState());
+  if (audioHost) void audioRequest('seek', Number.isFinite(sec) ? Math.max(0, sec) : 0).catch(() => {});
 }
 
 export async function stopExclusivePlayback(): Promise<void> {
-  opSeq++;
+  const seq = ++opSeq;
   stopPolling();
-  const mod = loadNativeAddon();
-  if (mod) await mod.stopAsync().catch(() => mod.stop());
+  if (audioHost) await audioRequest('stop').catch(() => {});
+  if (seq !== opSeq) return;
   closeStreamProxy();
-  stateListener?.({ ...EMPTY_EXCLUSIVE_STATE });
+  lastState = { ...EMPTY_EXCLUSIVE_STATE };
+  stateListener?.(lastState);
 }
 
 export function disposeExclusiveSync(): void {
   opSeq++;
   stopPolling();
-  const mod = loadNativeAddon();
-  if (mod) mod.stop();
+  const host = audioHost;
+  audioHost = null;
+  if (host) host.kill();
+  for (const request of pending.values()) {
+    clearTimeout(request.timer);
+    request.reject(new Error('Ciel is closing'));
+  }
+  pending.clear();
   closeStreamProxy();
 }
 
 export function getExclusivePlaybackState(): ExclusiveState {
-  const mod = loadNativeAddon();
-  if (!mod) return { ...EMPTY_EXCLUSIVE_STATE };
-  return mod.getState();
+  return lastState;
 }

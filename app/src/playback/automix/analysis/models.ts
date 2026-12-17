@@ -6,7 +6,7 @@
  * (https://github.com/SFG5453/Orchard).
  *
  * Copyright (C) 2026 SFG545 (original Orchard implementation)
- * Copyright (C) 2026 Kushagra Singh (BitChord adaptation)
+ * Copyright (C) 2026 Kushagra Singh (Ciel adaptation)
  *
  * Orchard's source is AGPL-3.0-or-later; per AGPLv3 §13 this file is
  * combined into Ciel (GPL-3.0) and remains governed by the AGPLv3. Both

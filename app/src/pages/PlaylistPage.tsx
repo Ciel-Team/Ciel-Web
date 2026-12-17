@@ -1,18 +1,20 @@
+import { sharePlaylist } from '@ciel/shared/ciel-links';
+import { Share2 } from 'lucide-react';
+import { copyText } from '@/state/toast';
 import { useCallback } from 'react';
 import { useParams } from 'react-router';
 import { DetailHeader } from '@/components/music/DetailHeader';
 import { playList, shuffleList } from '@/components/music/play';
-import { EmptyState, LoadError, LoadMoreError, NeedsExtension } from '@/components/music/States';
+import { LoadError, LoadMoreError, NeedsExtension } from '@/components/music/States';
 import { TrackList } from '@/components/music/TrackList';
 import { usePlaylist, useYouTubeReady } from '@/data/music/queries';
 import { useArtworkColor } from '@/lib/artworkColor';
 import { usePageTint } from '@/lib/usePageTint';
 import { PlaylistSkeleton } from '@/skeletons/PageSkeletons';
 import { detailFooter } from './pageStyles';
-import { localLists } from '@/link/renderer';
 
 /** A playlist (report §14): header, then the artwork track list, loading on as you scroll. */
-function RemotePlaylistPage() {
+export default function PlaylistPage() {
   const id = decodeURIComponent(useParams().id ?? '');
   const { missing } = useYouTubeReady();
   const playlist = usePlaylist(id);
@@ -34,32 +36,21 @@ function RemotePlaylistPage() {
     <>
       <DetailHeader
         info={header}
+        extra={<button type="button" className="grid size-9 place-items-center rounded-full bg-quaternary text-primary"
+          aria-label="Share playlist" title="Share" onClick={() => { const url = sharePlaylist(id); if (url) void copyText(url, 'Link copied'); }}>
+          <Share2 size={17} />
+        </button>}
         source={context.source}
         canPlay={tracks.length > 0}
         onPlay={() => playList(tracks, 0, context)}
         onShuffle={() => shuffleList(tracks, context)}
       />
       <TrackList tracks={tracks} variant="playlist" onNearEnd={onNearEnd} source={context.source} />
-      {isFetchingNextPage && <div className="flex justify-center py-5 type-callout text-secondary">Getting more songs…</div>}
+      {isFetchingNextPage && <div className="flex justify-center py-5 type-callout text-secondary">Loading more songs…</div>}
       {playlist.isFetchNextPageError && <LoadMoreError onRetry={() => void fetchNextPage()} />}
       <footer className={detailFooter}>
         <p>{header.meta}</p>
       </footer>
     </>
   );
-}
-
-export default function PlaylistPage() {
-  const id = decodeURIComponent(useParams().id ?? '');
-  if (!id.startsWith('local:offline:')) return <RemotePlaylistPage />;
-  const list = localLists().find((l) => l.id === id.slice('local:offline:'.length));
-  if (!list) return <EmptyState title="Playlist not found" />;
-  const context = { source: { title: list.title, type: 'playlist' as const, id } };
-  return <>
-    <DetailHeader info={{ title: list.title, subtitle: 'Local playlist', meta: `${list.songs.length} songs`, description: null,
-      thumbnail: list.songs[0]?.thumbnail ?? null, artists: [], explicit: false, library: null }}
-      source={context.source} canPlay={!!list.songs.length} onPlay={() => playList(list.songs, 0, context)}
-      onShuffle={() => shuffleList(list.songs, context)} />
-    <TrackList tracks={list.songs} variant="playlist" source={context.source} />
-  </>;
 }

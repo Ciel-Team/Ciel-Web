@@ -27,7 +27,7 @@ import { Select } from '@/components/Select';
 
 /** Allowed, or an Allow button that opens the extension's permission page. */
 function HostAccessValue({ access, request }: ReturnType<typeof useHostAccess>) {
-  const text = { checking: 'Checking…', unavailable: 'Extension needed', granted: 'Allowed', needed: 'Not allowed' }[access];
+  const text = { checking: 'Checking…', unavailable: 'Needs the extension', granted: 'Allowed', needed: 'Not allowed' }[access];
   return (
     <span className={settingsUi.value}>
       <span>{text}</span>
@@ -51,14 +51,14 @@ export function AppleMusicToggles() {
   return (
     <>
       <Toggle
-        label="Artist images"
+        label="Artist Art"
         detail="Artist pages take Apple Music’s photo, logo and colour."
         icon={<Image size={18} />}
         checked={artistArt}
         onChange={setArtistArt}
       />
       <Toggle
-        label="Moving covers"
+        label="Animated Artwork"
         detail="Apple Music’s moving covers in the full-screen player and on album pages. Not on metered connections or with reduced motion."
         icon={<Sparkles size={18} />}
         checked={motion}
@@ -218,7 +218,7 @@ export function DiscordSettings() {
   return (
     <>
       <section className={settingsUi.group}>
-        <Toggle label="Show what's playing" checked={on} onChange={(v) => setEnabled.mutate(v)} />
+        <Toggle label="Show what you’re playing" checked={on} onChange={(v) => setEnabled.mutate(v)} />
         {on && (
           <>
             <label className={settingsUi.controlRow}>
@@ -255,7 +255,7 @@ export function DiscordSettings() {
                 <span>Listen button text</span>
                 <input
                   className={settingsUi.input}
-                  placeholder="Listen on Ciel"
+                  placeholder="Listen on YouTube Music"
                   value={options.button1Text}
                   onChange={(e) => set({ button1Text: e.currentTarget.value })}
                 />
@@ -267,7 +267,7 @@ export function DiscordSettings() {
                 <span>Ciel button text</span>
                 <input
                   className={settingsUi.input}
-                  placeholder="Go to Ciel"
+                  placeholder="Visit Ciel"
                   value={options.button2Text}
                   onChange={(e) => set({ button2Text: e.currentTarget.value })}
                 />

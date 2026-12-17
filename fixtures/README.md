@@ -1,6 +1,6 @@
 # Fixtures
 
-Real responses, captured by `node web/scripts/capture-fixtures.mjs [innertube|lyrics]`. Parsers are tested against these files, never against hand-written JSON (build prompt §0).
+Real responses, captured by `node scripts/capture-fixtures.mjs [innertube|lyrics]`. Parsers are tested against these files, never against hand-written JSON (build prompt §0).
 
 `index.json` records, for every capture:
 

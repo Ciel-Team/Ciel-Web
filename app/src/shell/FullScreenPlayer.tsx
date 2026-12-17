@@ -21,6 +21,7 @@ import { MotionArtwork } from '@/components/music/MotionArtwork';
 import { VideoSurface } from '@/components/music/VideoSurface';
 import { useTrackMotion } from '@/data/apple/motionArt';
 import { highestArtwork, sizedArtwork } from '@/lib/artwork';
+import { useDownloads } from '@/playback/downloadedStore';
 import { usePlayer } from '@/state/player';
 import { useUi } from '@/state/ui';
 import { desktop } from '@/desktop';
@@ -28,12 +29,14 @@ import { useHasVideo } from '@/state/video';
 import { useLyrics } from '@/lyrics/useLyrics';
 import { Credits, PageLink, pageLink } from './Lcd';
 import { LyricsPanel, preloadLyricFont } from './LyricsPanel';
-import { MeshBackdrop } from './MeshBackdrop';
+import { CielBackdrop } from './CielBackdrop';
+import { useCielAppearance } from '@/state/cielAppearance';
 import { albumPageFor } from './nowPlayingLinks';
 import { UpNext } from './UpNext';
 import { MixWindowHighlight, NerdStats } from './NerdStats';
 import { QualityBadge } from './QualityBadge';
 import { useScrubber } from './useScrubber';
+import { VersionLoadingSheen, useVersionSwitching } from './VersionSheen';
 import { VideoQuality } from './VideoQuality';
 import { VOLUME_LEAVE_GRACE_MS, VolumeControl } from './VolumeControl';
 
@@ -110,6 +113,7 @@ function useWindowFullScreen(open: boolean): { maximized: boolean; fullscreen: b
 /** The seek line under the track's names: thicker on hover, with the times beneath its ends. */
 function Scrubber({ paused = false }: { paused?: boolean }) {
   const { bar, elapsed, remaining, mixLabel, dragging, handlers } = useScrubber(paused);
+  const { sheenVisible } = useVersionSwitching();
   return (
     <div className="group/scrub" data-dragging={dragging || undefined}>
       {/* A taller hit area than the line it carries. */}
@@ -120,9 +124,16 @@ function Scrubber({ paused = false }: { paused?: boolean }) {
         >
           <MixWindowHighlight />
           <div
-            ref={bar}
-            className="relative size-full origin-left [transform:scaleX(0)] bg-secondary transition-[background-color] duration-120 ease-in group-hover/hit:bg-primary group-data-dragging/scrub:bg-primary"
-          />
+            className={`size-full transition-opacity duration-[450ms] ease-[cubic-bezier(0.4,0,0.2,1)] ${
+              sheenVisible ? 'opacity-0' : 'opacity-100'
+            }`}
+          >
+            <div
+              ref={bar}
+              className="relative size-full origin-left [transform:scaleX(0)] bg-secondary transition-[background-color] duration-120 ease-in group-hover/hit:bg-primary group-data-dragging/scrub:bg-primary"
+            />
+          </div>
+          <VersionLoadingSheen visible={sheenVisible} />
         </div>
       </div>
       <div className="relative mt-0.5 flex justify-between type-[500_11px/14px] tabular-nums text-tertiary">
@@ -131,7 +142,19 @@ function Scrubber({ paused = false }: { paused?: boolean }) {
         <span className="pointer-events-none absolute inset-x-0 flex justify-center">
           <QualityBadge />
         </span>
-        <span ref={mixLabel} className="pointer-events-none absolute inset-x-0 text-center text-secondary opacity-0" aria-hidden="true">
+        <span
+          ref={mixLabel}
+          role="button"
+          tabIndex={-1}
+          onClick={(e) => {
+            if (!usePlayer.getState().mixing) return;
+            e.stopPropagation();
+            useUi.getState().setAutomixOverviewOpen(true);
+          }}
+          className="pointer-events-none absolute inset-x-0 text-center text-secondary opacity-0 data-active:pointer-events-auto data-active:cursor-pointer"
+          data-active={usePlayer((s) => s.mixing) || undefined}
+          aria-hidden="true"
+        >
           Mixing
         </span>
         <span ref={remaining} />
@@ -150,7 +173,9 @@ const skip = `${transportButton} size-12 text-primary`;
 function Transport() {
   const hasTrack = usePlayer((s) => s.nowPlaying !== null);
   const playing = usePlayer((s) => s.status === 'playing');
-  const loading = usePlayer((s) => s.status === 'loading' || s.status === 'buffering');
+  const statusLoading = usePlayer((s) => s.status === 'loading' || s.status === 'buffering');
+  const { switching } = useVersionSwitching();
+  const loading = statusLoading || switching;
   const hasNext = usePlayer((s) => s.index + 1 < s.queue.length || s.repeat !== 'off' || (s.autoplay && s.index >= 0));
   const shuffle = usePlayer((s) => s.shuffle);
   const repeat = usePlayer((s) => s.repeat);
@@ -293,17 +318,19 @@ function LyricsPrewarmer() {
 }
 
 function DeferredMotionArtwork({
+  videoId,
   title,
   artist,
   album,
   playing,
 }: {
+  videoId: string | undefined;
   title: string | undefined;
   artist: string | undefined;
   album: string | undefined;
   playing: boolean;
 }) {
-  const motion = useTrackMotion(title, artist, album);
+  const motion = useTrackMotion(title, artist, album, videoId);
   if (!motion) return null;
   return (
     <MotionArtwork
@@ -333,11 +360,15 @@ export function FullScreenPlayer() {
     const entry = s.queue[s.index]?.track;
     return entry && entry.videoId === s.nowPlaying?.videoId ? entry : null;
   });
+  const downloadedAlbum = useDownloads((s) =>
+    s.meta[nowPlaying?.videoId ?? '']?.track.album?.name ?? undefined,
+  );
   const { pathname } = useLocation();
   const openedAt = useRef(pathname);
   const playing = usePlayer((s) => s.status === 'playing' || s.status === 'buffering');
   const fullScreenPhase = useUi((s) => s.fullScreenPhase);
   const fullScreenTheme = useUi((s) => s.fullScreenTheme);
+  const liveBackground = useCielAppearance((s) => s.liveBackground);
   const modalOpen = useUi((s) => s.modalDepth > 0);
   const panel = useUi((s) => s.fullScreenPanel);
   const setPanel = useUi((s) => s.setFullScreenPanel);
@@ -782,20 +813,16 @@ export function FullScreenPlayer() {
         className={`fixed inset-0 z-[calc(var(--z-contextual-menus)-2)] isolate overflow-hidden text-primary [contain:strict] [transform:translate3d(0,0,0)] [--art:min(32vw,calc(100dvh-330px),720px)] max-md:[--art:min(84vw,calc(100dvh-330px),420px)]${isClosing ? ' pointer-events-none' : ''}${theater && playing && idle ? ' cursor-none' : ''}`}
         role="dialog"
         aria-modal="true"
-        aria-label="Playing now"
+        aria-label="Now Playing"
         data-full-screen
         data-paused={!playing || undefined}
         onPointerMove={wake}
         onPointerDown={handleTopPullDown}
         onKeyDown={wake}
       >
-      <MeshBackdrop
-        artworkUrl={nowPlaying.artworkUrl}
-        playing={playing && !theater}
-        active={settled && !theater}
-        paused={isClosing}
-        variant={fullScreenTheme}
-      />
+      <div className="absolute inset-0 -z-1 bg-[#121212]">
+        {liveBackground && settled && !theater && <CielBackdrop />}
+      </div>
       {theater && (
         <div className="pointer-events-none absolute inset-0 animate-fade-in bg-black">
           <VideoSurface fit="contain" className="size-full" />
@@ -806,8 +833,8 @@ export function FullScreenPlayer() {
         type="button"
         data-fs-grabber
         className={`group/grabber absolute top-0 left-1/2 z-2 flex h-9 w-28 -translate-x-1/2 touch-none cursor-grab items-start justify-center pt-2.5 transition-opacity duration-300 focus-visible:outline-none active:cursor-grabbing${hidden}`}
-        aria-label="Shrink player"
-        title="Slide down or click to shrink"
+        aria-label="Minimize player"
+        title="Slide down or click to minimize"
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
@@ -916,9 +943,10 @@ export function FullScreenPlayer() {
                 )}
                 {blurReady && !isClosing && !video && (
                   <DeferredMotionArtwork
+                    videoId={nowPlaying.videoId}
                     title={nowPlaying.title}
                     artist={nowPlaying.artist}
-                    album={track?.album?.name}
+                    album={track?.album?.name ?? downloadedAlbum}
                     playing={playing}
                   />
                 )}
@@ -962,7 +990,6 @@ export function FullScreenPlayer() {
             </div>
             <FavoriteButton
               videoId={nowPlaying.videoId}
-              track={track}
               className={actionPillStyle}
               size={18}
             />

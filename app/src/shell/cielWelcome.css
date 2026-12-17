@@ -1,0 +1,209 @@
+.ciel-backdrop {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  isolation: isolate;
+  pointer-events: none;
+  background: #02040a;
+}
+.ciel-app-atmosphere {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.ciel-backdrop video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  filter: blur(8px) saturate(1.1);
+  transform: scale(1.05);
+}
+.ciel-backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 35%, rgba(3, 8, 22, .56), rgba(2, 4, 12, .76) 78%);
+}
+[data-theme="light"] .ciel-app-atmosphere .ciel-backdrop::after {
+  background: rgba(255, 255, 255, .76);
+}
+.ciel-glass-sidebar {
+  background: rgba(17, 21, 35, .34);
+  backdrop-filter: blur(24px) saturate(150%);
+  border-right: 1px solid #ffffff26;
+}
+.ciel-glass-search {
+  background: rgba(28, 34, 51, .38);
+  backdrop-filter: blur(20px) saturate(150%);
+  border-color: #ffffff38;
+  box-shadow: inset 0 1px 0 #ffffff14;
+}
+.ciel-glass-dropdown { background: rgba(22, 27, 43, .76); }
+.ciel-search-header::before {
+  background: rgba(12, 17, 32, .25);
+  backdrop-filter: blur(18px) saturate(150%);
+}
+[data-theme="light"] .ciel-glass-sidebar,
+[data-theme="light"] .ciel-glass-search,
+[data-theme="light"] .ciel-glass-dropdown,
+[data-theme="light"] .ciel-search-header::before {
+  background: rgba(255, 255, 255, .38);
+  border-color: #00000020;
+}
+.ciel-welcome {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  color: #fff;
+  background: #10162b;
+}
+.ciel-welcome-top, .ciel-welcome-footer {
+  position: absolute;
+  left: clamp(24px, 5vw, 80px);
+  z-index: 1;
+}
+.ciel-welcome-top {
+  top: clamp(24px, 5vh, 60px);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+}
+.ciel-welcome-top img { width: 34px; height: 34px; border-radius: 10px; }
+.ciel-welcome-content {
+  position: relative;
+  z-index: 1;
+  width: min(460px, calc(100vw - 48px));
+  margin: 94px 0 70px;
+}
+.ciel-welcome-mark {
+  width: 80px;
+  height: 80px;
+  margin-bottom: 28px;
+  border-radius: 23px;
+  overflow: hidden;
+  box-shadow: 0 12px 40px #080c2460;
+}
+.ciel-welcome-mark img { width: 100%; height: 100%; }
+.ciel-welcome-kicker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #c3d2ff;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .18em;
+}
+.ciel-welcome h1 {
+  margin: 10px 0 12px;
+  font-size: clamp(42px, 6vw, 68px);
+  line-height: 1.03;
+  font-weight: 700;
+  letter-spacing: -.065em;
+}
+.ciel-welcome p { margin: 0 0 26px; color: #e1e7ff; font-size: 18px; line-height: 1.5; }
+.ciel-welcome-option {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 15px;
+  border: 1px solid #ffffff32;
+  border-radius: 18px;
+  background: #111a3b66;
+  backdrop-filter: blur(18px);
+}
+.ciel-option-icon { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; background: #ffffff18; }
+.ciel-option-copy { display: grid; gap: 3px; flex: 1; }
+.ciel-option-copy small { color: #c9d2ef; font-size: 13px; }
+.ciel-switch { width: 44px; height: 26px; padding: 3px; border: 0; border-radius: 30px; background: #ffffff40; cursor: pointer; }
+.ciel-switch[aria-checked="true"] { background: var(--keyColorBG); }
+.ciel-switch span { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: white; color: #4964c9; transition: transform .2s; }
+.ciel-switch[aria-checked="true"] span { transform: translateX(18px); }
+.ciel-enter {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin-top: 16px;
+  padding: 15px 20px;
+  border: 0;
+  border-radius: 16px;
+  background: white;
+  color: #13182a;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ciel-enter:hover { background: #e5eaff; }
+.ciel-enter:focus-visible, .ciel-switch:focus-visible { outline: 3px solid #a9bfff; outline-offset: 4px; }
+.ciel-welcome-footer { bottom: 24px; color: #d0d8f0; font-size: 13px; }
+.ciel-welcome-footer span { padding: 0 4px; }
+@media (max-height: 620px) {
+  .ciel-welcome-mark { width: 48px; height: 48px; margin-bottom: 12px; border-radius: 14px; }
+  .ciel-welcome-content { margin: 70px 0 40px; }
+  .ciel-welcome-top { top: 12px; }
+  .ciel-welcome-footer { bottom: 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ciel-switch span { transition: none; }
+}
+@media (prefers-contrast: more) {
+  .ciel-glass-sidebar, .ciel-glass-search { background: var(--pageBG); }
+}
+
+/* Animate the shared width so the page and player move with the sidebar. */
+@property --ciel-sidebar-width {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 260px;
+}
+@media (min-width: 484px) {
+  .ciel-shell {
+    --ciel-sidebar-width: var(--web-navigation-expanded-width);
+    --web-navigation-width: var(--ciel-sidebar-width);
+    transition: --ciel-sidebar-width 500ms cubic-bezier(.22, 1, .36, 1);
+  }
+  .ciel-shell[data-sidebar-collapsed="true"] { --ciel-sidebar-width: 64px; }
+  .ciel-sidebar .sidebar-label {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 180px;
+    overflow: hidden;
+    white-space: nowrap;
+    opacity: 1;
+    transition: max-width 500ms cubic-bezier(.22, 1, .36, 1), opacity 220ms ease 100ms;
+  }
+  .ciel-sidebar a, .ciel-sidebar button[aria-label="Account menu"] {
+    transition: column-gap 500ms cubic-bezier(.22, 1, .36, 1), background-color 150ms ease;
+  }
+  .ciel-sidebar .sidebar-heading {
+    transition: padding-inline 500ms cubic-bezier(.22, 1, .36, 1);
+  }
+  .ciel-sidebar .sidebar-collapse-toggle {
+    margin-left: 0;
+    transition: margin-left 500ms cubic-bezier(.22, 1, .36, 1), background-color 150ms ease;
+  }
+  .ciel-sidebar[data-collapsed="true"] .sidebar-label {
+    max-width: 0;
+    opacity: 0;
+    transition: max-width 500ms cubic-bezier(.22, 1, .36, 1), opacity 140ms ease;
+  }
+  .ciel-sidebar[data-collapsed="true"] a,
+  .ciel-sidebar[data-collapsed="true"] button[aria-label="Account menu"] { column-gap: 0; }
+  .ciel-sidebar[data-collapsed="true"] .sidebar-heading { padding-inline: 21px; }
+  .ciel-sidebar[data-collapsed="true"] .sidebar-collapse-toggle { margin-left: 2px; }
+  .ciel-sidebar[data-collapsed="true"] .sidebar-badge { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ciel-shell, .ciel-sidebar .sidebar-label, .ciel-sidebar a,
+  .ciel-sidebar button[aria-label="Account menu"], .ciel-sidebar .sidebar-heading,
+  .ciel-sidebar .sidebar-collapse-toggle { transition: none !important; }
+}

@@ -29,3 +29,4 @@ export const LYRIC_ORIGINS = [
 ] as const;
 
 export const patternOf = (origin: string) => `${origin}/*`;
+

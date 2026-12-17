@@ -1,6 +1,4 @@
 import { create } from 'zustand';
-import { readMotionBackground, writeMotionBackground } from './motionBackground';
-import { applyAccent, readAccent, writeAccent, type Accent } from './accent';
 
 export type SidePanel = 'up-next' | 'lyrics' | null;
 export type FullScreenPanel = 'lyrics' | 'queue' | null;
@@ -25,6 +23,8 @@ interface UiState {
   setFullScreen: (open: boolean) => void;
   setFullScreenPhase: (phase: FullScreenPhase) => void;
   finishCloseFullScreen: () => void;
+  sidebarCollapsed: boolean;
+  setSidebarCollapsed: (collapsed: boolean) => void;
   /** The sidebar as a drawer, below 484px where it's otherwise hidden. */
   drawerOpen: boolean;
   setDrawerOpen: (open: boolean) => void;
@@ -32,10 +32,6 @@ interface UiState {
   installBannerDismissed: boolean;
   dismissInstallBanner: () => void;
   /** Appearance: follows the OS ('system'), or forced 'light' / 'dark'. */
-  motionBackground: boolean;
-  setMotionBackground: (enabled: boolean) => void;
-  accent: Accent;
-  setAccent: (accent: Accent) => void;
   theme: ThemePreference;
   setTheme: (theme: ThemePreference) => void;
   /** Open modals that push the underlying surface back. */
@@ -45,11 +41,15 @@ interface UiState {
   /** Audio Pipeline telemetry sheet opened from QualityBadge (miniplayer or full-screen). */
   audioPipelineOpen: boolean;
   setAudioPipelineOpen: (open: boolean) => void;
+  /** Android-parity Automix overview popup opened from player menu or Mixing label. */
+  automixOverviewOpen: boolean;
+  setAutomixOverviewOpen: (open: boolean) => void;
   /** Monotonic token bumped by keyboard volume/mute shortcuts to briefly slide out the VolumeControl. */
   volumeRevealToken: number;
   revealVolume: () => void;
 }
 
+const SIDEBAR_KEY = 'ciel:sidebar-collapsed';
 const BANNER_KEY = 'ciel:install-banner-dismissed';
 const THEME_KEY = 'ciel:theme';
 const FS_PANEL_KEY = 'ciel:fs-panel';
@@ -91,17 +91,7 @@ function readInitialTheme(): ThemePreference {
   return pref;
 }
 
-const initialAccent = readAccent();
-applyAccent(initialAccent);
-
 export const useUi = create<UiState>()((set) => ({
-  accent: initialAccent,
-  setAccent: (accent) => { writeAccent(accent); set({ accent }); },
-  motionBackground: readMotionBackground(),
-  setMotionBackground: (enabled) => {
-    writeMotionBackground(enabled);
-    set({ motionBackground: enabled });
-  },
   sidePanel: null,
   toggleSidePanel: (panel) => set((s) => ({ sidePanel: s.sidePanel === panel ? null : panel })),
   closeSidePanel: () => set({ sidePanel: null }),
@@ -130,6 +120,11 @@ export const useUi = create<UiState>()((set) => ({
   setFullScreenPhase: (phase) => set({ fullScreenPhase: phase, fullScreen: phase !== 'closed' }),
   finishCloseFullScreen: () =>
     set((s) => (s.fullScreenPhase === 'closing' ? { fullScreenPhase: 'closed', fullScreen: false } : s)),
+  sidebarCollapsed: localStorage.getItem(SIDEBAR_KEY) === '1',
+  setSidebarCollapsed: (sidebarCollapsed) => {
+    localStorage.setItem(SIDEBAR_KEY, sidebarCollapsed ? '1' : '0');
+    set({ sidebarCollapsed });
+  },
   drawerOpen: false,
   setDrawerOpen: (drawerOpen) => set({ drawerOpen }),
   installBannerDismissed: sessionStorage.getItem(BANNER_KEY) === '1',
@@ -148,6 +143,8 @@ export const useUi = create<UiState>()((set) => ({
   popModalDepth: () => set((s) => ({ modalDepth: Math.max(0, s.modalDepth - 1) })),
   audioPipelineOpen: false,
   setAudioPipelineOpen: (audioPipelineOpen) => set({ audioPipelineOpen }),
+  automixOverviewOpen: false,
+  setAutomixOverviewOpen: (automixOverviewOpen) => set({ automixOverviewOpen }),
   volumeRevealToken: 0,
   revealVolume: () => set((s) => ({ volumeRevealToken: s.volumeRevealToken + 1 })),
 }));

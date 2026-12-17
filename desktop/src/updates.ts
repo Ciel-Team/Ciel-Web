@@ -6,12 +6,11 @@ import { chmod, copyFile, rename, rm } from 'node:fs/promises';
 import { once } from 'node:events';
 import { join } from 'node:path';
 import { openExternally } from './windows';
-import { configGet, configSet } from './configStore';
-import { buildReleaseMeta, LATEST_RELEASE_API, RELEASES_API, RELEASES_PAGE, UPDATE_REPO, trustedAsset, readRelease, selectNightlyUpdate, type AvailableUpdate, type InstallKind } from './updateRelease';
+import { LATEST_RELEASE_API, RELEASES_PAGE, readRelease, type AvailableUpdate, type InstallKind } from './updateRelease';
 
 /**
  * Software updates, as the Android app does them (AppUpdateChecker): the
- * latest release of the configured repository is checked shortly after launch
+ * latest release of the configured Ciel repository is checked shortly after launch
  * and every few hours while the app stays open, and the page asks the user
  * (app/src/shell/UpdateDialog.tsx). The installer for this machine is
  * downloaded into the app's own folder, checked against the size and SHA-256
@@ -33,7 +32,6 @@ export type UpdateDownload =
 
 export interface UpdateSnapshot {
   currentVersion: string;
-  channel: 'stable' | 'nightly';
   available: AvailableUpdate | null;
   download: UpdateDownload;
   /** What Install does here, so the dialog can say so. */
@@ -58,17 +56,8 @@ let push: (snapshot: UpdateSnapshot) => void = () => {};
 
 const updatesDir = () => join(app.getPath('userData'), 'updates');
 
-/** Keep the selected channel across installs, including nightly-to-stable promotion. */
-function updateChannel(): 'stable' | 'nightly' {
-  const saved = configGet().updateChannel;
-  if (saved === 'stable' || saved === 'nightly') return saved;
-  const initial = buildReleaseMeta(app.getVersion()).channel;
-  if (initial === 'nightly') configSet({ updateChannel: initial });
-  return initial;
-}
-
 function snapshot(): UpdateSnapshot {
-  return { currentVersion: app.getVersion(), channel: updateChannel(), available, download, installKind };
+  return { currentVersion: app.getVersion(), available, download, installKind };
 }
 
 function setDownload(next: UpdateDownload): void {
@@ -81,22 +70,13 @@ export function checkForUpdate(): Promise<void> {
   if (!LATEST_RELEASE_API) return Promise.resolve();
   checking ??= (async () => {
     try {
-      const options = {
+      const response = await net.fetch(LATEST_RELEASE_API, {
         headers: { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
-        cache: 'no-store' as const,
-      };
-      const build = buildReleaseMeta(app.getVersion());
-      const channel = updateChannel();
-      const needsHistory = channel === 'nightly' || build.channel === 'nightly';
-      const response = await net.fetch(needsHistory ? RELEASES_API : LATEST_RELEASE_API, options);
+        cache: 'no-store',
+      });
       // 404: the repository has no release yet.
       if (!response.ok) return;
-      const data: unknown = await response.json();
-      if (channel !== updateChannel()) return;
-      const next = needsHistory
-        ? selectNightlyUpdate(Array.isArray(data) ? data.filter((r: unknown) => channel === 'nightly' || !(r as { prerelease?: boolean })?.prerelease) : [], build, installKind, process.arch)
-        : readRelease(data, app.getVersion(), installKind, process.arch);
-      if (next && !trustedAsset(next.asset, UPDATE_REPO)) next.asset = null;
+      const next = readRelease(await response.json(), app.getVersion(), installKind, process.arch);
       if (next?.version === available?.version && next?.asset?.url === available?.asset?.url) return;
       // A newer release than the one being downloaded, or none at all any more.
       if (download.state !== 'idle') cancelDownload();
@@ -220,40 +200,26 @@ async function install(): Promise<boolean> {
   }
 }
 
-/** The page's door to updates (preload.ts's `cielhazeDesktop.updates`), and the checks themselves. */
+/** The page's door to updates (preload.ts's `cielDesktop.updates`), and the checks themselves. */
 export function serveUpdates(window: () => BrowserWindow | null, fromPage: FromPage): void {
-  updateChannel();
   push = (value) => {
     const contents = window()?.webContents;
-    if (contents && !contents.isDestroyed()) contents.send('cielhaze-update:event', value);
+    if (contents && !contents.isDestroyed()) contents.send('ciel-update:event', value);
   };
 
-  ipcMain.handle('cielhaze-update:snapshot', (event) => (fromPage(event) ? snapshot() : null));
-  ipcMain.handle('cielhaze-update:channel', async (event, channel: unknown) => {
-    if (!fromPage(event) || (channel !== 'stable' && channel !== 'nightly')) return null;
-    if (channel === updateChannel()) return snapshot();
-    configSet({ updateChannel: channel });
-    cancelDownload();
-    available = null;
-    readyFile = null;
-    download = { state: 'idle' };
-    push(snapshot());
-    if (checking) await checking;
-    await checkForUpdate();
-    return snapshot();
-  });
-  ipcMain.handle('cielhaze-update:check', async (event) => {
+  ipcMain.handle('ciel-update:snapshot', (event) => (fromPage(event) ? snapshot() : null));
+  ipcMain.handle('ciel-update:check', async (event) => {
     if (!fromPage(event)) return null;
     await checkForUpdate();
     return snapshot();
   });
-  ipcMain.handle('cielhaze-update:download', (event) => {
+  ipcMain.handle('ciel-update:download', (event) => {
     if (fromPage(event)) void startDownload();
   });
-  ipcMain.handle('cielhaze-update:cancel', (event) => {
+  ipcMain.handle('ciel-update:cancel', (event) => {
     if (fromPage(event)) cancelDownload();
   });
-  ipcMain.handle('cielhaze-update:install', async (event) => {
+  ipcMain.handle('ciel-update:install', async (event) => {
     if (!fromPage(event)) return false;
     try {
       return await install();
@@ -262,7 +228,7 @@ export function serveUpdates(window: () => BrowserWindow | null, fromPage: FromP
       return false;
     }
   });
-  ipcMain.handle('cielhaze-update:open-release', (event) => {
+  ipcMain.handle('ciel-update:open-release', (event) => {
     if (fromPage(event) && (available?.releaseUrl || RELEASES_PAGE)) openExternally(available?.releaseUrl ?? RELEASES_PAGE);
   });
 

@@ -77,7 +77,7 @@ export interface Track {
    * "Remove from playlist" in the row's own menu only then, naming the entry.
    */
   removal?: { playlistId: string; setVideoId: string } | null;
-  /** The row's "Forget this play" token, on the History page only. */
+  /** The row's "Remove from history" token, on the History page only. */
   historyToken?: string | null;
 }
 

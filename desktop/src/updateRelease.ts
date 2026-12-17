@@ -4,25 +4,10 @@
  * of its installers this machine takes. updates.ts does the fetching,
  * downloading and installing.
  *
- * Releases come from the repository configured at build time.
  */
 
-declare const __UPDATE_REPO__: string;
-declare const __RELEASE_META__: unknown;
-export const UPDATE_REPO = typeof __UPDATE_REPO__ === 'string' ? __UPDATE_REPO__ : '';
-/** Only install authenticated GitHub release assets with a published digest. */
-export function trustedAsset(asset: UpdateAsset | null, repo: string): boolean {
-  if (!asset || !asset.sha256 || !/^[0-9a-f]{64}$/i.test(asset.sha256) || /[\\/]/.test(asset.name)) return false;
-  try {
-    const url = new URL(asset.url);
-    return url.origin === 'https://github.com' && url.pathname.toLowerCase().startsWith('/' + repo.toLowerCase() + '/releases/download/');
-  } catch {
-    return false;
-  }
-}
-
+export const UPDATE_REPO = process.env.CIEL_UPDATE_REPO || 'diimhaze/Ciel-Desktop';
 export const LATEST_RELEASE_API = UPDATE_REPO ? 'https://api.github.com/repos/' + UPDATE_REPO + '/releases/latest' : '';
-export const RELEASES_API = UPDATE_REPO ? 'https://api.github.com/repos/' + UPDATE_REPO + '/releases?per_page=100' : '';
 export const RELEASES_PAGE = UPDATE_REPO ? 'https://github.com/' + UPDATE_REPO + '/releases/latest' : '';
 
 /** The installer this machine takes from a release. */
@@ -40,77 +25,11 @@ export type InstallKind = 'nsis' | 'dmg' | 'appimage' | 'deb';
 export interface AvailableUpdate {
   /** The release's tag without its `v`, as GitHub shows it: `1.12`. */
   version: string;
-  /** Distinguishes a stable promotion from a nightly with the same display version. */
-  id?: string;
   releaseUrl: string;
   /** The release's Markdown body, shown as "What's new". */
   notes: string | null;
   /** Null when the release has no installer for this machine: the dialog sends the user to the release page. */
   asset: UpdateAsset | null;
-}
-
-export interface ReleaseMeta {
-  code: number;
-  channel: 'stable' | 'nightly';
-  version: string;
-  run: number;
-}
-
-function validMeta(value: unknown): ReleaseMeta | null {
-  if (!value || typeof value !== 'object') return null;
-  const m = value as Record<string, unknown>;
-  if ((m.channel !== 'stable' && m.channel !== 'nightly') || typeof m.version !== 'string' ||
-      !/^\d+\.\d+\.\d+$/.test(m.version) || !Number.isSafeInteger(m.code) || (m.code as number) < 1 ||
-      !Number.isSafeInteger(m.run) || (m.run as number) < 0) return null;
-  return m as unknown as ReleaseMeta;
-}
-
-export function buildReleaseMeta(version: string): ReleaseMeta {
-  const embedded = typeof __RELEASE_META__ === 'undefined' ? null : validMeta(__RELEASE_META__);
-  return embedded?.version === version ? embedded : { code: 1, channel: 'stable', version, run: 0 };
-}
-
-/** Release markers are accepted only when the tag and GitHub channel agree. */
-export function releaseMeta(release: unknown): ReleaseMeta | null {
-  if (!release || typeof release !== 'object') return null;
-  const r = release as Record<string, unknown>;
-  if (r.draft === true || typeof r.tag_name !== 'string' || typeof r.body !== 'string') return null;
-  const match = /<!-- ciel-release (\{[^\n]*?\}) -->/.exec(r.body);
-  if (!match) return null;
-  let meta: ReleaseMeta | null;
-  try { meta = validMeta(JSON.parse(match[1]!)); } catch { return null; }
-  if (!meta) return null;
-  if (meta.channel === 'nightly') {
-    return r.prerelease === true && r.tag_name === `v${meta.version}-nightly.${meta.run}` ? meta : null;
-  }
-  const tag = r.tag_name.replace(/^v/, '');
-  const normalized = /^\d+\.\d+$/.test(tag) ? tag + '.0' : tag;
-  return r.prerelease !== true && normalized === meta.version ? meta : null;
-}
-
-/** Stable wins a tie with the last nightly it promotes. */
-export function compareReleaseMeta(a: ReleaseMeta, b: ReleaseMeta): number {
-  if (a.code !== b.code) return a.code - b.code;
-  if (a.channel !== b.channel) return a.channel === 'stable' ? 1 : -1;
-  if (a.channel === 'nightly') return a.run - b.run;
-  return isNewer(a.version, b.version) ? 1 : isNewer(b.version, a.version) ? -1 : 0;
-}
-
-export function selectNightlyUpdate(
-  releases: unknown[], current: ReleaseMeta, kind: InstallKind, arch: string,
-): AvailableUpdate | null {
-  const candidates = releases.flatMap((release) => {
-    const meta = releaseMeta(release);
-    if (!meta || compareReleaseMeta(meta, current) <= 0) return [];
-    const r = release as Record<string, unknown>;
-    if (typeof r.html_url !== 'string') return [];
-    return [{ meta, release: r }];
-  }).sort((a, b) => compareReleaseMeta(b.meta, a.meta));
-  const best = candidates[0];
-  if (!best) return null;
-  const notes = typeof best.release.body === 'string'
-    ? best.release.body.replace(/\n?<!-- ciel-release \{[^\n]*?\} -->/g, '').trim() || null : null;
-  return { version: best.meta.version, id: `${best.meta.channel}:${best.meta.code}:${best.meta.run}`, releaseUrl: best.release.html_url as string, notes, asset: pickAsset(best.release.assets, kind, arch) };
 }
 
 interface ParsedVersion {
@@ -196,7 +115,7 @@ export function readRelease(release: unknown, currentVersion: string, kind: Inst
   return {
     version,
     releaseUrl: r.html_url,
-    notes: typeof r.body === 'string' ? r.body.replace(/\n?<!-- ciel-release \{[^\n]*?\} -->/g, '').trim() || null : null,
+    notes: typeof r.body === 'string' && r.body.trim() ? r.body : null,
     asset: pickAsset(r.assets, kind, arch),
   };
 }
