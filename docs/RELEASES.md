@@ -1,16 +1,17 @@
 # Release channels
 
-Pushes to `main` run CI builds and tests. Publishing requires the owner's
-explicit approval for the specific release. The Nightly desktop workflow is
-disabled and supports manual dispatch only. Once explicitly authorized, enable
-and dispatch it on `main` to publish Windows, macOS, Linux and web artifacts.
+Pushes to `main` run CI and request approval for a desktop and web nightly.
+The `release-approval` environment requires the repository owner's review.
+Approve the pending run in GitHub Actions to build and publish Windows, macOS,
+Linux and web artifacts. Leave it unapproved or reject it to prevent publication.
+The workflow also verifies the owner's approval for that run before proceeding.
 It removes older releases only when their nightly tag and Ciel release metadata
 match. Stable releases and unrelated prereleases are preserved.
 
 For an explicitly authorized desktop stable release, create a GitHub release
 with a numeric version tag such as `v2.0.1` on the intended commit. Manually
 dispatch the Desktop workflow on that commit with `release_tag` set to the
-existing stable tag. A blank tag builds only. The workflow checks the tag's
+existing stable tag and approve its `release-approval` request. A blank tag builds only. The workflow checks the tag's
 commit and channel before stamping metadata and attaching installers. Configure
 `VITE_PARTY_SERVER_URL` and `CIEL_ADDON_AUTH_URL` repository secrets or variables
 as appropriate. The party URL defaults to `https://listen.ciel.party`; authenticated
