@@ -29,10 +29,8 @@ import { useHasVideo } from '@/state/video';
 import { useLyrics } from '@/lyrics/useLyrics';
 import { Credits, PageLink, pageLink } from './Lcd';
 import { LyricsPanel, preloadLyricFont } from './LyricsPanel';
-import { CielBackdrop } from './CielBackdrop';
 import { ArtworkBackdrop } from './ArtworkBackdrop';
 import { usePlayerVisual } from './usePlayerVisual';
-import { useCielAppearance } from '@/state/cielAppearance';
 import { albumPageFor } from './nowPlayingLinks';
 import { UpNext } from './UpNext';
 import { MixWindowHighlight, NerdStats } from './NerdStats';
@@ -370,7 +368,6 @@ export function FullScreenPlayer() {
   const playing = usePlayer((s) => s.status === 'playing' || s.status === 'buffering');
   const fullScreenPhase = useUi((s) => s.fullScreenPhase);
   const fullScreenTheme = useUi((s) => s.fullScreenTheme);
-  const liveBackground = useCielAppearance((s) => s.liveBackground);
   const modalOpen = useUi((s) => s.modalDepth > 0);
   const panel = useUi((s) => s.fullScreenPanel);
   const setPanel = useUi((s) => s.setFullScreenPanel);
@@ -824,8 +821,14 @@ export function FullScreenPlayer() {
         onKeyDown={wake}
       >
       <div className="absolute inset-0 -z-1 bg-[#121212]">
-        {liveBackground && settled && !theater && <CielBackdrop />}
-        {!theater && <ArtworkBackdrop url={nowPlaying.artworkUrl} animate={liveBackground} />}
+        {!theater && (
+          <ArtworkBackdrop
+            url={nowPlaying.artworkUrl}
+            fallbackUrl={track?.thumbnail && track.thumbnail !== nowPlaying.artworkUrl
+              ? track.thumbnail
+              : /^[A-Za-z0-9_-]{11}$/.test(videoId) ? `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg` : null}
+          />
+        )}
       </div>
       {theater && (
         <div className="pointer-events-none absolute inset-0 animate-fade-in bg-black">

@@ -2,31 +2,35 @@ import { useState } from 'react';
 import { sizedArtwork } from '@/lib/artwork';
 import './artworkBackdrop.css';
 
-/** The current cover fills the player with a softly blurred, darkened image. */
-export function ArtworkBackdrop({ url, animate = false }: { url: string | null | undefined; animate?: boolean }) {
-  return url ? <ArtworkImage key={url} url={url} animate={animate} /> : null;
+/** The current cover fills the expanded player with a static, softly blurred image. */
+export function ArtworkBackdrop({ url, fallbackUrl }: { url: string | null | undefined; fallbackUrl?: string | null }) {
+  const sources = [...new Set([url, fallbackUrl].flatMap((value) =>
+    value ? [sizedArtwork(value, 544), value] : [],
+  ))];
+  return sources.length ? <ArtworkImage key={JSON.stringify(sources)} sources={sources} /> : null;
 }
 
-function ArtworkImage({ url, animate }: { url: string; animate: boolean }) {
-  const resized = sizedArtwork(url, 226);
-  const [source, setSource] = useState(resized);
+function ArtworkImage({ sources }: { sources: string[] }) {
+  const [index, setIndex] = useState(0);
   const [loaded, setLoaded] = useState(false);
-  const [failed, setFailed] = useState(false);
-  if (failed) return null;
+  const source = sources[index];
+  if (!source) return null;
 
   return (
-    <div className="ciel-artwork-backdrop" data-loaded={loaded || undefined} data-motion={animate || undefined} aria-hidden="true">
+    <div className="ciel-artwork-backdrop" data-loaded={loaded || undefined} aria-hidden="true">
       <img
         key={source}
         src={source}
         alt=""
         decoding="async"
         referrerPolicy="no-referrer"
+        ref={(image) => {
+          if (!loaded && image?.complete && image.naturalWidth > 0) setLoaded(true);
+        }}
         onLoad={() => setLoaded(true)}
         onError={() => {
           setLoaded(false);
-          if (source !== url) setSource(url);
-          else setFailed(true);
+          setIndex((current) => current + 1);
         }}
       />
     </div>

@@ -18,6 +18,8 @@ afterEach(() => {
   host.remove();
 });
 const render = (url: string | null) => act(() => root.render(<ArtworkBackdrop url={url} />));
+const renderWithFallback = (url: string | null, fallbackUrl: string) =>
+  act(() => root.render(<ArtworkBackdrop url={url} fallbackUrl={fallbackUrl} />));
 const send = (type: 'load' | 'error') =>
   act(() => host.querySelector('img')!.dispatchEvent(new Event(type)));
 
@@ -42,5 +44,16 @@ describe('ArtworkBackdrop', () => {
     expect(host.querySelector('img')).toBeNull();
     render(null);
     expect(host.querySelector('img')).toBeNull();
+  });
+
+  it('uses the track cover when the playing artwork is missing or fails', () => {
+    const fallback = 'https://example.com/track-cover.jpg';
+    renderWithFallback(null, fallback);
+    expect(host.querySelector('img')?.getAttribute('src')).toBe(fallback);
+    renderWithFallback('https://example.com/missing.jpg', fallback);
+    send('error');
+    expect(host.querySelector('img')?.getAttribute('src')).toBe(fallback);
+    send('load');
+    expect(host.querySelector('[data-loaded] img')?.getAttribute('src')).toBe(fallback);
   });
 });
