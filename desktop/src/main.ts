@@ -18,7 +18,7 @@ process.on('uncaughtException', handleMainException);
 // First: the `browser` global the extension's lib code expects.
 import { chromeUserAgent, EXTENSION_ORIGIN, extensionStorage, setTabsHost } from './browserShim';
 
-import { app, BrowserWindow, ipcMain, protocol, session } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, protocol, session } from 'electron';
 import { existsSync, mkdirSync, statSync } from 'node:fs';
 import { join, normalize, sep } from 'node:path';
 import { serveRendererFile } from './rendererFile';
@@ -32,7 +32,10 @@ import { installEngine, type RequestContext } from './dnr';
 import { releaseMemoryWhileHidden } from './memory';
 import { attachTrayWindow, closeToTray, refreshTrayIcon, flushDesktopSettings, onSessionEnd, resolveTrayRpc, settingsNow, setUpTray, updateTrayPlayback } from './tray';
 import { setUpThumbar, type ThumbarController } from './thumbar';
-import { ensureAppFolders } from './appPaths';
+import { ensureAppFolders, usingFallbackAppFolder } from './appPaths';
+import { setWindowFullscreen } from './windowTransitions';
+import { loadWithRecovery } from './rendererLoad';
+import { runShutdownTasks } from './shutdown';
 import { deleteDownload, downloadExists, findAnimatedArt, handleLocalAudioRequest, handleLocalThumbRequest, listDownloads, readDownloadCover, readLyrics, revealDownload, saveAnimatedArt, saveDownload, saveLyrics } from './downloads';
 import { configFlush, configGet, configSet } from './configStore';
 import { playbackFlush, playbackGet, playbackSaveNow, playbackSet } from './playbackStore';
@@ -372,7 +375,21 @@ function createMainWindow(): void {
       pendingLink = null;
     }
   });
-  void mainWindow.loadURL(`${PAGE_ORIGIN}${initialRoute}`);
+  const window = mainWindow;
+  void loadWithRecovery(
+    () => window.loadURL(`${PAGE_ORIGIN}${initialRoute}`),
+    async (error) => {
+      console.error('Ciel: renderer failed to load', error);
+      const result = await dialog.showMessageBox({
+        type: 'error', title: 'Ciel couldn’t open',
+        message: 'The Ciel interface couldn’t be loaded.',
+        buttons: ['Retry', 'Quit'], defaultId: 0, cancelId: 1,
+      });
+      return result.response === 0;
+    },
+    () => window.isDestroyed(),
+  ).then((loaded) => { if (!loaded && !window.isDestroyed()) app.quit(); })
+    .catch((error: unknown) => { console.error('Ciel: renderer recovery failed', error); app.quit(); });
   if (DEV) mainWindow.webContents.openDevTools({ mode: 'detach' });
 }
 
@@ -435,7 +452,18 @@ function serveDownloadedCovers(): void {
 app.whenReady().then(async () => {
   console.info('Ciel', app.getVersion(), 'build', BUILD_CODE);
   if (process.platform === 'darwin') app.dock?.setIcon(windowBrandImage(desktopBrandIcon()));
-  ensureAppFolders();
+  try {
+    const root = ensureAppFolders();
+    if (usingFallbackAppFolder()) dialog.showMessageBoxSync({
+      type: 'warning', title: 'Ciel library location',
+      message: 'Ciel is using its app-data folder for your library.',
+      detail: root,
+    });
+  } catch (error) {
+    dialog.showErrorBox('Ciel could not open its library', `Neither the Music folder nor app data is writable. Check folder permissions and restart Ciel.\n\n${String(error)}`);
+    app.quit();
+    return;
+  }
   serveRenderer();
   serveAddonMedia(PAGE_ORIGIN);
   serveDownloadedCovers();
@@ -504,8 +532,7 @@ app.whenReady().then(async () => {
   }));
   ipcMain.handle('ciel-window:set-fullscreen', (event, on: unknown) => {
     if (!fromPage(event) || !mainWindow) return null;
-    mainWindow.setFullScreen(!!on);
-    return mainWindow.isFullScreen();
+    return setWindowFullscreen(mainWindow, !!on);
   });
 
   // Window control IPC for the frameless custom title bar.
@@ -571,10 +598,12 @@ app.on('window-all-closed', () => {
 });
 
 app.on('before-quit', () => {
-  disposeExclusiveSync();
-  thumbar?.dispose();
-  playbackFlush();
-  extensionStorage().flush();
-  flushDesktopSettings();
-  configFlush();
+  runShutdownTasks([
+    ['exclusive audio', disposeExclusiveSync],
+    ['taskbar', () => thumbar?.dispose()],
+    ['playback', playbackFlush],
+    ['extension storage', () => extensionStorage().flush()],
+    ['desktop settings', flushDesktopSettings],
+    ['config', configFlush],
+  ], (name, error) => console.error(`Ciel: failed to flush ${name}`, error));
 });

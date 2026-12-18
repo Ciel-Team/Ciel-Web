@@ -35,6 +35,13 @@ const STREAM_TTL_MS = 5 * 60_000;
 const MAX_RETRIES = 2;
 const BACKOFF_BASE_MS = 500;
 const BACKOFF_CAP_MS = 8000;
+/** Retry-After accepts either a nonnegative number of seconds or an HTTP date. */
+export function retryAfterMs(header: string | undefined, now = Date.now()): number | null {
+  const value = header?.trim();
+  if (!value) return null;
+  const ms = /^\d+$/.test(value) ? Number(value) * 1000 : Date.parse(value) - now;
+  return Number.isFinite(ms) && ms > 0 ? ms : null;
+}
 /** The main process gives an addon 45 s; this waits a little longer for its answer. */
 const CALL_TIMEOUT_MS = 50_000;
 /** An ordinary word, so a working addon usually answers with rows (AddonClient.PROBE_QUERY). */
@@ -86,15 +93,18 @@ export function redact(url: string): string {
 
 /** Answers shared while in flight and kept for [ttl] once they succeed (SharedCalls.kt). */
 class SharedCalls<T> {
-  private readonly entries = new Map<string, { promise: Promise<T>; doneAt: number | null }>();
+  private readonly entries = new Map<string, { promise: Promise<T>; doneAt: number | null; controller: AbortController; users: number }>();
 
   constructor(private readonly ttlMs: number) {}
 
-  get(key: string, run: () => Promise<T>): Promise<T> {
+  get(key: string, run: (signal: AbortSignal) => Promise<T>, signal?: AbortSignal): Promise<T> {
+    if (signal?.aborted) return Promise.reject(signal.reason);
     const held = this.entries.get(key);
-    if (held && (held.doneAt === null || Date.now() - held.doneAt < this.ttlMs)) return held.promise;
-    const entry: { promise: Promise<T>; doneAt: number | null } = { promise: Promise.resolve(null as T), doneAt: null };
-    entry.promise = run().then(
+    if (held && (held.doneAt === null || Date.now() - held.doneAt < this.ttlMs)) return this.join(key, held, signal);
+    const entry: { promise: Promise<T>; doneAt: number | null; controller: AbortController; users: number } = {
+      promise: Promise.resolve(null as T), doneAt: null, controller: new AbortController(), users: 0,
+    };
+    entry.promise = run(entry.controller.signal).then(
       (value) => {
         entry.doneAt = Date.now();
         return value;
@@ -106,7 +116,31 @@ class SharedCalls<T> {
     );
     if (this.entries.size > 200) this.entries.clear();
     this.entries.set(key, entry);
-    return entry.promise;
+    return this.join(key, entry, signal);
+  }
+
+  private join(key: string, entry: { promise: Promise<T>; doneAt: number | null; controller: AbortController; users: number }, signal?: AbortSignal): Promise<T> {
+    entry.users++;
+    return new Promise<T>((resolve, reject) => {
+      let finished = false;
+      const finish = () => {
+        if (finished) return false;
+        finished = true;
+        entry.users--;
+        signal?.removeEventListener('abort', abort);
+        return true;
+      };
+      const abort = () => {
+        if (!finish()) return;
+        if (!entry.users && entry.doneAt === null) {
+          if (this.entries.get(key) === entry) this.entries.delete(key);
+          entry.controller.abort();
+        }
+        reject(signal?.reason);
+      };
+      signal?.addEventListener('abort', abort, { once: true });
+      void entry.promise.then((value) => { if (finish()) resolve(value); }, (error: unknown) => { if (finish()) reject(error); });
+    });
   }
 
   /** Completed answers only; calls on the wire stay shared. */
@@ -140,20 +174,20 @@ export class AddonClient {
   }
 
   /** What the addon says it is, or a failure saying why it can't be used. */
-  manifest(): Promise<AddonManifest> {
-    return this.manifests.get(this.baseUrl, async () => {
+  manifest(signal?: AbortSignal): Promise<AddonManifest> {
+    return this.manifests.get(this.baseUrl, async (requestSignal) => {
       let manifest: AddonManifest;
       try {
-        manifest = parseManifest(await this.fetchJson(manifestUrl(this.baseUrl)));
+        manifest = parseManifest(await this.fetchJson(manifestUrl(this.baseUrl), requestSignal));
       } catch (error) {
         if (error instanceof AddonNotFound) throw new AddonRejected('No manifest at that URL');
         throw error;
       }
       if (!manifest.id) throw new AddonRejected('That URL answered, but not with an addon manifest');
       if (!isPlayable(manifest)) throw new AddonRejected(`This addon declares ${manifest.resources.join(', ')}; Ciel needs search`);
-      if (manifest.requiresCielAuth) this.authRequired = true;
+      this.authRequired = manifest.requiresCielAuth;
       return manifest;
-    });
+    }, signal);
   }
 
   /** Any JSON document under the addon, for identifying one that names its manifest differently. */
@@ -167,24 +201,24 @@ export class AddonClient {
   }
 
   /** Tracks the addon holds for [query]; [title] and [artist] go along apart so it can tell them from `q`. */
-  async search(query: string, title = '', artist = ''): Promise<AddonTrack[]> {
+  async search(query: string, title = '', artist = '', signal?: AbortSignal): Promise<AddonTrack[]> {
     const q = query.trim();
     if (!q) return [];
-    const params = await this.settingsFor(false);
+    const params = await this.settingsFor(false, signal);
     if (title.trim()) params.title = title.trim();
     if (artist.trim()) params.artist = artist.trim();
-    return this.searches.get(keyOf(q, JSON.stringify(params)), async () => {
+    return this.searches.get(keyOf(q, JSON.stringify(params)), async (requestSignal) => {
       trackLog.d(`addon search ${redact(this.baseUrl)} q="${q}" quality=${params[QUALITY_KEY] ?? ''}`);
-      return parseSearch(await this.fetchJson(endpoint(this.baseUrl, ['search'], { ...params, q })));
-    });
+      return parseSearch(await this.fetchJson(endpoint(this.baseUrl, ['search'], { ...params, q }), requestSignal));
+    }, signal);
   }
 
   /** A playable URL for one of the addon's own ids. [stereoOnly]: a stereo row picked by hand. */
-  async stream(trackId: string, stereoOnly = false): Promise<AddonStream> {
-    const params = await this.settingsFor(stereoOnly);
-    return this.streams.get(keyOf(trackId, JSON.stringify(params)), async () =>
-      parseStream(await this.fetchJson(endpoint(this.baseUrl, ['stream', trackId], params))),
-    );
+  async stream(trackId: string, stereoOnly = false, signal?: AbortSignal): Promise<AddonStream> {
+    const params = await this.settingsFor(stereoOnly, signal);
+    return this.streams.get(keyOf(trackId, JSON.stringify(params)), async (requestSignal) =>
+      parseStream(await this.fetchJson(endpoint(this.baseUrl, ['stream', trackId], params), requestSignal)),
+    signal);
   }
 
   /**
@@ -194,8 +228,9 @@ export class AddonClient {
    * the best: there is no metered connection to budget for. The manifest is
    * read best-effort, so an addon whose manifest is briefly down still searches.
    */
-  private async settingsFor(stereoOnly: boolean): Promise<Record<string, string>> {
-    const manifest = await this.manifest().catch(() => null);
+  private async settingsFor(stereoOnly: boolean, signal?: AbortSignal): Promise<Record<string, string>> {
+    const manifest = await this.manifest(signal).catch(() => null);
+    signal?.throwIfAborted();
     const declared = manifest?.settings ?? [];
     const params: Record<string, string> = {};
     for (const setting of declared) if (setting.key && setting.defaultValue !== null) params[setting.key] = setting.defaultValue;
@@ -213,21 +248,32 @@ export class AddonClient {
   }
 
   /** One GET through the main process, with the addon's own back-pressure honoured. */
-  private async fetchJson(url: string): Promise<unknown> {
+  private async fetchJson(url: string, signal?: AbortSignal): Promise<unknown> {
     const bridge = getBridge();
     if (!bridge) throw new AddonUnavailable('Addons need the Ciel desktop app');
     for (let attempt = 0; ; attempt++) {
       const wait = this.quietUntil - Date.now();
-      if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+      signal?.throwIfAborted();
+      if (wait > 0) await new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(() => { signal?.removeEventListener('abort', abort); resolve(); }, wait);
+        const abort = () => { clearTimeout(timer); reject(signal?.reason); };
+        signal?.addEventListener('abort', abort, { once: true });
+      });
       let response;
+      const requestId = globalThis.crypto.randomUUID();
+      const cancel = () => { void bridge.call('addon.cancel', { requestId }, { timeoutMs: 5000 }).catch(() => {}); };
+      signal?.addEventListener('abort', cancel, { once: true });
       try {
-        response = await bridge.call('addon.fetch', { url, auth: this.authRequired }, { timeoutMs: CALL_TIMEOUT_MS });
+        response = await bridge.call('addon.fetch', { url, auth: this.authRequired, requestId }, { timeoutMs: CALL_TIMEOUT_MS, signal });
       } catch (error) {
+        if (signal?.aborted) throw signal.reason;
         if (error instanceof BridgeCallError) {
           if (error.code === 'unauthenticated' || error.code === 'forbidden') throw new AddonRejected(error.message);
           throw new AddonUnavailable(error.message);
         }
         throw error;
+      } finally {
+        signal?.removeEventListener('abort', cancel);
       }
       if (response.authed) this.authRequired = true;
       const { status } = response;
@@ -244,7 +290,7 @@ export class AddonClient {
       if (status >= 500) throw new AddonUnavailable(`HTTP ${status}`);
       if (status !== 429) throw new AddonRejected(`HTTP ${status}`);
       if (attempt >= MAX_RETRIES) throw new AddonUnavailable('This addon is rate limiting Ciel');
-      const stated = Number(response.headers['retry-after']) * 1000;
+      const stated = retryAfterMs(response.headers['retry-after']) ?? 0;
       const backoff = Math.min(BACKOFF_CAP_MS, Math.max(BACKOFF_BASE_MS, Number.isFinite(stated) && stated > 0 ? stated : BACKOFF_BASE_MS << attempt));
       this.quietUntil = Date.now() + backoff;
     }

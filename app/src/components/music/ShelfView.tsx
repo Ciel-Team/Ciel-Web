@@ -68,6 +68,14 @@ export function useShelfScroll<T extends HTMLElement>() {
       event.currentTarget.style.removeProperty('cursor');
       event.currentTarget.style.removeProperty('user-select');
     },
+    onLostPointerCapture: (event: ReactPointerEvent<T>) => {
+      if (drag.current?.id !== event.pointerId) return;
+      drag.current = null;
+      suppressClick.current = false;
+      event.currentTarget.style.removeProperty('scroll-snap-type');
+      event.currentTarget.style.removeProperty('cursor');
+      event.currentTarget.style.removeProperty('user-select');
+    },
     onPointerLeave: () => { if (!drag.current?.active) drag.current = null; },
     onDragStart: (event: React.DragEvent<T>) => event.preventDefault(),
     onClickCapture: (event: React.MouseEvent<T>) => {
@@ -128,7 +136,7 @@ export function ShelfArrows({
   return (
     <>
       <button
-        className={`${arrow} left-1.5`}
+        className={`${arrow} left-1.5 focus-visible:opacity-100`}
         aria-label="Previous Page"
         disabled={edges.start}
         onClick={() => page(-1)}
@@ -136,7 +144,7 @@ export function ShelfArrows({
         <ChevronLeft size={20} strokeWidth={2.4} />
       </button>
       <button
-        className={`${arrow} right-1.5`}
+        className={`${arrow} right-1.5 focus-visible:opacity-100`}
         aria-label="Next Page"
         disabled={edges.end}
         onClick={() => page(1)}

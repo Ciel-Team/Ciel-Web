@@ -74,18 +74,18 @@ export function extendStation(
   candidates: readonly Candidate[],
   limit: number,
   preferVideo = false,
+  seed: Track | undefined = existing.at(-1),
 ): Track[] {
   const taken = [...existing];
   const perArtist = new Map<string, number>();
-  const last = existing.at(-1);
-  const seedArtists = last ? artistSet(artistLine(last)) : new Set<string>();
+  const seedArtists = seed ? artistSet(artistLine(seed)) : new Set<string>();
   const out: Track[] = [];
 
   // A mix pairs most tracks with their music-video upload, titled too
   // differently for any title match. The catalogue cut is what a music app
   // wants — unless a music video is playing, when the station carries on in
   // pictures. Either way the other kind only stands in when there's nothing else.
-  const wanted = candidates.filter((c) => c.isVideo === preferVideo);
+  const wanted = candidates.filter((c) => c.isVideo === preferVideo && !taken.some((t) => isSameRecording(t, c.track)));
   const ordered = (wanted.length ? wanted : candidates).map((c) => c.track);
 
   for (const candidate of ordered) {
