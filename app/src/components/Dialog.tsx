@@ -101,7 +101,7 @@ export function Dialog({ title, description, children, actions, onClose, onSubmi
 }
 
 const BUTTON_TONES = {
-  primary: 'bg-key text-white hover:opacity-90',
+  primary: 'bg-key-bg text-white hover:opacity-90',
   secondary: 'bg-quinary text-primary hover:bg-quaternary',
   destructive: 'bg-destructive text-white hover:opacity-90',
 } as const;

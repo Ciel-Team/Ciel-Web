@@ -77,6 +77,8 @@ describe('SoftwareUpdateHost', () => {
     expect(dialog()?.textContent).toContain('Software Update');
     expect(dialog()?.textContent).toContain('Ciel 1.12 is available to download. You have 1.11.0.');
     expect(dialog()?.querySelector('strong')?.textContent).toBe('Bit-Perfect');
+    expect(button('Download Now').classList.contains('bg-key-bg')).toBe(true);
+    expect(button('Download Now').classList.contains('text-white')).toBe(true);
     click(button('Download Now'));
     expect(updates.download).toHaveBeenCalledOnce();
   });

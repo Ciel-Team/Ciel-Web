@@ -163,7 +163,7 @@ export function Sidebar() {
               </span>
               <span className={navLabel}>Ciel Extension</span>
               {update.state === 'available' && (
-                <span className="sidebar-badge ml-auto rounded-[10px] bg-key px-[7px] py-0.5 type-subhead-emphasized text-white" title={`Version ${update.latest.version} is available`}>
+                <span className="sidebar-badge ml-auto shrink-0 rounded-[10px] bg-key-bg px-[7px] py-0.5 type-subhead-emphasized text-white" title={`Version ${update.latest.version} is available`}>
                   Update
                 </span>
               )}
@@ -178,10 +178,10 @@ export function Sidebar() {
                 {softwareUpdate.download.state === 'ready'
                   ? 'Install Update'
                   : softwareUpdate.download.state === 'downloading'
-                    ? 'Downloading Update…'
+                    ? 'Downloading…'
                     : 'Software Update'}
               </span>
-              <span className="sidebar-badge ml-auto rounded-[10px] bg-key px-[7px] py-0.5 type-subhead-emphasized text-white" title={`Ciel ${softwareUpdate.available.version} is available`}>
+              <span className="sidebar-badge ml-auto shrink-0 rounded-[10px] bg-key-bg px-[7px] py-0.5 type-subhead-emphasized text-white" title={`Ciel ${softwareUpdate.available.version} is available`}>
                 {softwareUpdate.available.version}
               </span>
             </button>
