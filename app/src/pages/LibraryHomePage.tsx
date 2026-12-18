@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react';
-import { Album, AudioLines, ChevronRight, Clock3, Download, FolderOpen, Headphones, ListMusic, Music2, Radio, Users } from '@/components/icons/UiIcons';
+import { Album, ChevronRight, Clock3, Download, FolderOpen, ListMusic, Music2, Users } from '@/components/icons/UiIcons';
 import { PageHeader } from '@/components/PageHeader';
 import { PrefetchLink } from '@/components/PrefetchLink';
 import { CircleLockup, SquareLockup } from '@/components/music/Lockups';
@@ -19,9 +19,6 @@ const links = [
   { title: 'Artists', to: '/library/artists', Icon: Users },
   { title: 'Songs', to: '/library/songs', Icon: Music2 },
   { title: 'Recently Played', to: '/library/recent', Icon: Clock3 },
-  { title: 'Replay', to: '/replay', Icon: AudioLines },
-  { title: 'Listen Together', to: '/settings/listen-together', Icon: Headphones },
-  { title: 'Made for You', to: '/library/made-for-you', Icon: Radio },
   { title: 'Downloads', to: '/downloads', Icon: Download },
   { title: 'Local Music', to: '/local-music', Icon: FolderOpen },
 ];
@@ -47,9 +44,8 @@ export default function LibraryHomePage() {
     <PageHeader title="Library" />
     <div className="mx-(--body-gutter) mt-5">
       {replay.totalMs > 0 && <section className="mb-6">
-        <div className="mb-3 flex items-center justify-between">
+        <div className="mb-3">
           <h2 className="type-header-emphasized">Your Replay</h2>
-          <PrefetchLink to="/replay" className="type-callout text-key">View Replay</PrefetchLink>
         </div>
         <ReplayCards summary={replay} />
       </section>}

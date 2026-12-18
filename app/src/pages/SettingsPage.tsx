@@ -78,7 +78,8 @@ export default function SettingsPage() {
     playbackMatch ||
     ['Downloads', 'Content Preference', 'Appearance', 'Audio Lab', 'Equalizer', 'Reverb', '8D audio', 'Spatial'].some((title) => match(title));
   const connectMatch = config.desktop && match('Connect to Phone');
-  const anyMatch = accountMatch || listenTogetherMatch || connectMatch || generalMatch;
+  const replayMatch = match('Replay');
+  const anyMatch = accountMatch || listenTogetherMatch || connectMatch || generalMatch || replayMatch;
 
   return (
     <div className={settingsUi.centered}>
@@ -151,6 +152,15 @@ export default function SettingsPage() {
               <LinkRow to="/settings/desktop" icon={<Monitor size={20} />} title="Desktop" value={DESKTOP_DETAIL} />
             )}
           </Card>
+          </>
+        )}
+
+        {replayMatch && (
+          <>
+            <h2 className={settingsUi.sectionHeader}>Your Data</h2>
+            <Card>
+              <LinkRow to="/replay" icon={<AudioLines size={20} />} title="Replay" value="Your listening history and statistics" />
+            </Card>
           </>
         )}
 

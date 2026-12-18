@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { Play, Share2 } from '@/components/icons/UiIcons';
 import { PageHeader } from '@/components/PageHeader';
-import { ReplayCards } from '@/replay/ReplayCards';
 import { ReplayStory } from '@/replay/ReplayStory';
 import { ReplayShareSheet } from '@/replay/ReplayShareSheet';
 import { storyPages, type StoryPage } from '@/replay/cards';
@@ -40,7 +39,7 @@ export default function ReplayPage() {
     setParams(next, { replace: !page });
   };
   return <>
-    <PageHeader title="Replay" back fallback="/library" />
+    <PageHeader title="Replay" back fallback="/settings" />
     <div className="mx-(--body-gutter) mt-5 pb-12">
       <div className="mb-6 flex flex-wrap gap-2" aria-label="Replay period">
         {REPLAY_PERIODS.map((p) => <button key={p} aria-pressed={period === p}
@@ -53,7 +52,6 @@ export default function ReplayPage() {
           <h2 className="type-title-2-emphasized">No listening activity yet</h2>
           <p className="mt-2 text-secondary">Play music on this device to build your Replay for this period.</p>
         </div> : <>
-          <ReplayCards summary={summary} onOpenStory={openStory} />
           <div className="my-5 flex flex-wrap gap-3">
             <button type="button" className="inline-flex h-9 items-center gap-2 rounded-pill bg-pill-bg px-5 type-body-emphasized text-pill enabled:hover:opacity-90" onClick={() => openStory('intro')}>
               <Play size={18} fill="currentColor" /> Play your Replay
