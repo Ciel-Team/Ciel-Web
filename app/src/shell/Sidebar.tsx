@@ -190,7 +190,7 @@ export function Sidebar() {
             aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             aria-expanded={!collapsed} onClick={() => setCollapsed(!collapsed)}>
-            <span className={icon} aria-hidden="true">
+            <span key={collapsed ? 'expanded' : 'collapsed'} className={`${icon} ciel-sidebar-symbol`} aria-hidden="true">
               {collapsed ? <PanelLeftOpen size={24} /> : <PanelLeftClose size={24} />}
             </span>
             <span className={navLabel}>{collapsed ? 'Expand sidebar' : 'Collapse sidebar'}</span>

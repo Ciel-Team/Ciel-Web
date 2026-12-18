@@ -46,6 +46,8 @@ export function Menu({
   const panel = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const closingRef = useRef(false);
+  const openFrame = useRef<number | null>(null);
+  const settleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const revealAnchorTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [closing, setClosing] = useState(false);
@@ -74,6 +76,8 @@ export function Menu({
     (refocus = false) => {
       if (closingRef.current) return;
       closingRef.current = true;
+      if (openFrame.current !== null) cancelAnimationFrame(openFrame.current);
+      if (settleTimer.current !== null) clearTimeout(settleTimer.current);
       setClosing(true);
 
       const el = panel.current;
@@ -104,26 +108,27 @@ export function Menu({
 
       el.style.willChange = 'width, height, border-radius, opacity';
       el.style.transition =
-        'width 0.3s var(--spring-close), height 0.3s var(--spring-close), border-radius 0.26s ease-in-out, opacity 0.1s ease-in-out 0.2s';
+        'width 280ms var(--motion-ease), height 280ms var(--motion-ease), border-radius 280ms var(--motion-ease), opacity 150ms var(--motion-ease) 120ms';
       el.style.width = `${anchorRect.width}px`;
       el.style.height = `${anchorRect.height}px`;
       el.style.borderRadius = `${targetR}px`;
       el.style.opacity = '0';
 
       if (inner) {
-        inner.style.transition = 'opacity 0.1s ease-in-out, transform 0.22s ease-in-out';
+        inner.style.transition = 'opacity 140ms var(--motion-ease), transform 240ms var(--motion-ease)';
         inner.style.opacity = '0';
-        inner.style.transform = 'scale(0.86)';
+        inner.style.transform = 'scale(0.94)';
       }
 
+      anchor.style.transition = 'opacity 160ms var(--motion-ease)';
       revealAnchorTimer.current = setTimeout(() => {
         anchor.style.opacity = '';
-      }, 190);
+      }, 120);
 
       closeTimer.current = setTimeout(() => {
         onClose();
         if (refocus) anchor.focus();
-      }, 310);
+      }, 300);
     },
     [anchor, onClose],
   );
@@ -163,7 +168,7 @@ export function Menu({
       inner.style.width = `${inner.offsetWidth}px`;
       inner.style.transition = 'none';
       inner.style.opacity = '0';
-      inner.style.transform = 'scale(0.86)';
+      inner.style.transform = 'scale(0.94)';
     }
 
     el.style.willChange = 'width, height, border-radius';
@@ -176,22 +181,23 @@ export function Menu({
 
     void el.offsetHeight;
 
-    let settleTimer: ReturnType<typeof setTimeout> | null = null;
-    const raf = requestAnimationFrame(() => {
+    openFrame.current = requestAnimationFrame(() => {
+      openFrame.current = null;
+      if (closingRef.current) return;
       el.style.transition =
-        'width 0.5s var(--spring-hero), height 0.5s var(--spring-hero), border-radius 0.34s ease-in-out';
+        'width 400ms var(--motion-ease), height 400ms var(--motion-ease), border-radius 400ms var(--motion-ease)';
       el.style.width = `${fullW}px`;
       el.style.height = `${fullH}px`;
       el.style.borderRadius = `${MENU_RADIUS}px`;
 
       if (inner) {
-        inner.style.transition = 'opacity 0.22s ease-in-out 0.06s, transform 0.46s var(--spring-soft) 0.03s';
+        inner.style.transition = 'opacity 220ms var(--motion-ease) 50ms, transform 380ms var(--motion-ease) 20ms';
         inner.style.opacity = '1';
         inner.style.transform = 'scale(1)';
       }
 
       // Release fixed dimensions after settling so submenus can resize.
-      settleTimer = setTimeout(() => {
+      settleTimer.current = setTimeout(() => {
         if (!closingRef.current) {
           el.style.width = '';
           el.style.height = '';
@@ -200,12 +206,12 @@ export function Menu({
           el.style.willChange = 'auto';
           if (inner) inner.style.width = '';
         }
-      }, 520);
+      }, 420);
     });
 
     return () => {
-      cancelAnimationFrame(raf);
-      if (settleTimer) clearTimeout(settleTimer);
+      if (openFrame.current !== null) cancelAnimationFrame(openFrame.current);
+      if (settleTimer.current !== null) clearTimeout(settleTimer.current);
       if (closeTimer.current) clearTimeout(closeTimer.current);
       if (revealAnchorTimer.current) clearTimeout(revealAnchorTimer.current);
       el.style.width = '';
