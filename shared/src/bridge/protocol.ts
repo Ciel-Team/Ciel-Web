@@ -223,9 +223,10 @@ export interface BridgeMethods {
   'addon.fetch': { params: AddonFetchParams; result: AddonFetchResult };
   /** Whether this computer can get credentials for the addon at [url], without asking the addon. */
   'addon.checkAuth': { params: { url: string }; result: AddonAuthState };
+  'addon.pair': { params: { code: string }; result: AddonAuthState };
   /** The configured addons, kept encrypted by the app (their URLs can hold private tokens). */
-  'addon.loadSources': { params: Record<string, never>; result: { sources: unknown[] | null } };
-  'addon.saveSources': { params: { sources: unknown[] }; result: Record<string, never> };
+  'addon.loadSources': { params: Record<string, never>; result: { sources: unknown[] | null; presetsMigrated?: boolean } };
+  'addon.saveSources': { params: { sources: unknown[]; presetsMigrated?: boolean }; result: Record<string, never> };
   /** A lyric provider the page can't reach itself; refused with `permission` until its host is granted. */
   'lyrics.fetch': { params: HttpRequest; result: HttpResponse };
   /** Which of these lyric origins the user has granted. */

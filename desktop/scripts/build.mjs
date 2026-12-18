@@ -22,8 +22,7 @@ const extensionPackage = JSON.parse(readFileSync(new URL('../../extension/packag
 const vitePath = createRequire(`${appDir}package.json`).resolve('vite');
 const { loadEnv } = await import(pathToFileURL(vitePath).href);
 const appEnv = { ...loadEnv('production', appDir, 'CIEL_'), ...process.env };
-const addonAuthUrl = (appEnv.CIEL_ADDON_AUTH_URL ?? '').trim();
-if (!addonAuthUrl) console.warn('CIEL_ADDON_AUTH_URL is not set (app/.env.local): addons that ask for Ciel auth won’t work in this build.');
+const pairAuthUrl = (appEnv.CIEL_PAIR_AUTH_URL ?? '').trim() || 'https://addon-auth.ciel.party';
 
 if (process.argv.includes('--with-app')) {
   // app's own Vite, with its own config (and its check for the party server).
@@ -49,7 +48,7 @@ const common = {
     // The extension's lib code, as its Chromium build compiles it.
     'import.meta.env.FIREFOX': 'false',
     __DISCORD_PRESENCE__: 'true',
-    __ADDON_AUTH_URL__: JSON.stringify(addonAuthUrl),
+    __PAIR_AUTH_URL__: JSON.stringify(pairAuthUrl),
   },
 };
 
