@@ -354,6 +354,11 @@ async function addonFetch(params: AddonFetchParams, signal: AbortSignal): Promis
   let auth = params.auth === true;
   let authRetries = 0;
   let rejected: string | null = null;
+  const fromPhone = async (): Promise<AddonFetchResult | null> => {
+    const remote = await requestPhoneAddon(url.toString());
+    return remote ? { status: remote.status, headers: remote.contentType ? { 'content-type': remote.contentType } : {},
+      body: remote.body, bodyEncoding: 'text', url: url.toString(), authed: true } : null;
+  };
   for (;;) {
     const headers: Record<string, string> = { Accept: 'application/json', 'User-Agent': USER_AGENT(), ...(params.headers ?? {}) };
     let sentToken: string | null = null;
@@ -361,11 +366,10 @@ async function addonFetch(params: AddonFetchParams, signal: AbortSignal): Promis
     if (auth) {
       try { Object.assign(headers, await authHeaders(url, rejected)); }
       catch (error) {
-        if (!(error instanceof AddonError) || error.code !== 'unauthenticated') throw error;
-        const remote = await requestPhoneAddon(url.toString());
+        if (!(error instanceof AddonError) || !['unauthenticated', 'network'].includes(error.code)) throw error;
+        const remote = await fromPhone();
         if (!remote) throw error;
-        return { status: remote.status, headers: remote.contentType ? { 'content-type': remote.contentType } : {},
-          body: remote.body, bodyEncoding: 'text', url: url.toString(), authed: true };
+        return remote;
       }
       sentToken = headers[TOKEN_HEADER] ?? null;
     }
@@ -387,9 +391,13 @@ async function addonFetch(params: AddonFetchParams, signal: AbortSignal): Promis
     if (challenge && /^\s*Ciel/i.test(challenge)) {
       const code = /error="([^"]*)"/.exec(challenge)?.[1] ?? null;
       await response.body?.cancel().catch(() => {});
-      if (authRetries >= 2) throw new AddonError(rejectionMessage(code), 'unauthenticated');
+      if (authRetries >= 2 || (auth && !['expired', 'invalid_token', 'stale_proof'].includes(code ?? ''))) {
+        const remote = await fromPhone();
+        if (remote) return remote;
+        throw new AddonError(rejectionMessage(code), 'unauthenticated');
+      }
       if (!auth) auth = true;
-      else if (code === 'expired' || code === 'invalid_token') rejected = sentToken;
+      else if (code === 'expired' || code === 'invalid_token' || code === 'stale_proof') rejected = sentToken;
       else throw new AddonError(rejectionMessage(code), 'unauthenticated');
       authRetries++;
       continue;
@@ -442,7 +450,7 @@ export async function handleAddonRequest(request: BridgeRequest): Promise<Bridge
           let remoteVerified = false;
           try { await authHeaders(url, null); }
           catch (error) {
-            if (!(error instanceof AddonError) || error.code !== 'unauthenticated') throw error;
+            if (!(error instanceof AddonError) || !['unauthenticated', 'network'].includes(error.code)) throw error;
             url.pathname = `${url.pathname.replace(/\/+$/, '')}/manifest.json`;
             const remote = await requestPhoneAddon(url.toString());
             if (!remote) throw error;
