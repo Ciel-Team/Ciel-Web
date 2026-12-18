@@ -1,4 +1,4 @@
-import { Laptop, Monitor, Plus, Smartphone, Wifi } from 'lucide-react';
+import { Laptop, Monitor, Plus, Smartphone, Wifi } from '@/components/icons/UiIcons';
 import { useEffect, useState } from 'react';
 import type { ConnectAddon, ConnectDevice } from '@ciel/shared/connect';
 import { ensureAddonsLoaded, useAddons } from '@/addons/store';

@@ -1,5 +1,5 @@
 ﻿import { party, useParty } from '@/party/listenTogether';
-import { Infinity as InfinityIcon, MoreHorizontal, X } from 'lucide-react';
+import { Infinity as InfinityIcon, MoreHorizontal, X } from '@/components/icons/UiIcons';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Menu, MenuHeader, MenuItem, MenuSeparator } from '@/components/Menu';
 import { desktop, useBitPerfectBypass } from '@/desktop';
@@ -272,7 +272,7 @@ function PillScrollArea({ children }: { children: ReactNode }) {
         data-visible={visible || undefined}
         data-dragging={dragging || undefined}
         aria-hidden="true"
-        className={`group/sb absolute top-1 right-0.5 bottom-10 z-2 flex w-3.5 justify-end pr-0.5 transition-opacity duration-180 ease-out ${
+        className={`group/sb absolute top-1 right-0.5 bottom-10 z-2 flex w-3.5 justify-end pr-0.5 transition-opacity duration-180 ease-in-out ${
           visible ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0'
         }`}
         onPointerDown={handleTrackPointerDown}
@@ -280,7 +280,7 @@ function PillScrollArea({ children }: { children: ReactNode }) {
         <div
           ref={thumbRef}
           data-fs-scrollbar-thumb
-          className={`rounded-pill will-change-transform transition-[width,background-color] duration-150 ease-out ${
+          className={`rounded-pill will-change-transform transition-[width,background-color] duration-150 ease-in-out ${
             dragging ? 'w-1.5 bg-white/65' : 'w-1 bg-white/30 group-hover/sb:w-1.5 group-hover/sb:bg-white/55'
           }`}
           onPointerDown={handleThumbPointerDown}

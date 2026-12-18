@@ -177,7 +177,7 @@
   .ciel-shell {
     --ciel-sidebar-width: var(--web-navigation-expanded-width);
     --web-navigation-width: var(--ciel-sidebar-width);
-    transition: --ciel-sidebar-width 500ms cubic-bezier(.22, 1, .36, 1);
+    transition: --ciel-sidebar-width 500ms cubic-bezier(.42,0,.58,1);
   }
   .ciel-shell[data-sidebar-collapsed="true"] { --ciel-sidebar-width: 64px; }
   .ciel-sidebar .sidebar-label {
@@ -187,22 +187,22 @@
     overflow: hidden;
     white-space: nowrap;
     opacity: 1;
-    transition: max-width 500ms cubic-bezier(.22, 1, .36, 1), opacity 220ms ease 100ms;
+    transition: max-width 500ms cubic-bezier(.42,0,.58,1), opacity 220ms var(--motion-ease) 100ms;
   }
   .ciel-sidebar a, .ciel-sidebar button[aria-label="Account menu"] {
-    transition: column-gap 500ms cubic-bezier(.22, 1, .36, 1), background-color 150ms ease;
+    transition: column-gap 500ms cubic-bezier(.42,0,.58,1), background-color 150ms var(--motion-ease);
   }
   .ciel-sidebar .sidebar-heading {
-    transition: padding-inline 500ms cubic-bezier(.22, 1, .36, 1);
+    transition: padding-inline 500ms cubic-bezier(.42,0,.58,1);
   }
   .ciel-sidebar .sidebar-collapse-toggle {
     margin-left: 0;
-    transition: margin-left 500ms cubic-bezier(.22, 1, .36, 1), background-color 150ms ease;
+    transition: margin-left 500ms cubic-bezier(.42,0,.58,1), background-color 150ms var(--motion-ease);
   }
   .ciel-sidebar[data-collapsed="true"] .sidebar-label {
     max-width: 0;
     opacity: 0;
-    transition: max-width 500ms cubic-bezier(.22, 1, .36, 1), opacity 140ms ease;
+    transition: max-width 500ms cubic-bezier(.42,0,.58,1), opacity 140ms var(--motion-ease);
   }
   .ciel-sidebar[data-collapsed="true"] a,
   .ciel-sidebar[data-collapsed="true"] button[aria-label="Account menu"] { column-gap: 0; }

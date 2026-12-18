@@ -1,4 +1,4 @@
-import { AudioLines, AudioWaveform, RotateCcw, SlidersHorizontal, Waves } from 'lucide-react';
+import { AudioLines, AudioWaveform, RotateCcw, SlidersHorizontal, Waves } from '@/components/icons/UiIcons';
 import { PageHeader } from '@/components/PageHeader';
 import { EQCurve } from '@/components/audio/EQCurve';
 import { SPATIAL_MODES, useAudioLab, type AudioLabSettings } from '@/state/audioLab';

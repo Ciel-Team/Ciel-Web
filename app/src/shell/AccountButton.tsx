@@ -1,4 +1,4 @@
-import { ArrowUpRight, LogIn, Settings, UserRound } from 'lucide-react';
+import { ArrowUpRight, LogIn, Settings, UserRound } from '@/components/icons/UiIcons';
 import { useCallback, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { getLastNonSettingsHref, isSettingsPath } from './navigationMemory';

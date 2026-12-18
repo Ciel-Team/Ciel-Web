@@ -1,4 +1,4 @@
-import { Loader2, MicVocal } from 'lucide-react';
+import { Loader2, MicVocal } from '@/components/icons/UiIcons';
 import { setKaraokeLevel, setKaraokeOn, useKaraoke } from '@/playback/karaoke/store';
 import { usePlayer } from '@/state/player';
 import { rangeLook } from './VolumeControl';

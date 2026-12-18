@@ -5,7 +5,7 @@
   overflow: hidden;
   pointer-events: none;
   opacity: 0;
-  transition: opacity 600ms ease;
+  transition: opacity 600ms var(--motion-ease);
 }
 
 .ciel-artwork-backdrop[data-loaded] {

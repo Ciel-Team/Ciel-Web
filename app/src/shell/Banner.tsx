@@ -1,4 +1,4 @@
-import { X } from 'lucide-react';
+import { X } from '@/components/icons/UiIcons';
 import type { ReactNode } from 'react';
 
 interface BannerProps {

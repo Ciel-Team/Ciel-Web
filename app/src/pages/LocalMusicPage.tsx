@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { FolderOpen, Music2, Play, Trash2 } from 'lucide-react';
+import { FolderOpen, Music2, Play, Trash2 } from '@/components/icons/UiIcons';
 import { PageHeader } from '@/components/PageHeader';
 import { playList } from '@/components/music/play';
 import { useLocalMusic, type ImportProgress } from '@/state/localMusic';

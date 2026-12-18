@@ -1,5 +1,5 @@
 import { useSearchParams } from 'react-router';
-import { Play } from 'lucide-react';
+import { Play } from '@/components/icons/UiIcons';
 import { PageHeader } from '@/components/PageHeader';
 import { usePlayer } from '@/state/player';
 

@@ -102,8 +102,8 @@ export function AppShell() {
       const depthActive = phase !== 'closed' || modalDepth > 0;
       canvas.classList.toggle('bg-black', depthActive);
       depth.style.transition = pushedBack
-        ? 'transform 0.48s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.36s ease-out'
-        : 'transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.32s ease-out';
+        ? 'transform 0.48s cubic-bezier(.42,0,.58,1), opacity 0.36s ease-in-out'
+        : 'transform 0.42s cubic-bezier(.42,0,.58,1), opacity 0.32s ease-in-out';
       depth.style.transform = pushedBack ? 'translate3d(0, 0, 0) scale(0.92)' : 'translate3d(0, 0, 0) scale(1)';
       depth.style.opacity = pushedBack ? '0.55' : '1';
       depth.style.borderRadius = depthActive ? '22px' : '0px';
@@ -175,7 +175,7 @@ export function AppShell() {
             ref={scrollRef}
             id="scrollable-page"
             tabIndex={-1}
-            className="absolute inset-0 overflow-x-hidden overflow-y-auto overscroll-contain pl-(--web-navigation-width) will-change-[scroll-position] [contain:strict] [scrollbar-gutter:stable] data-tint:bg-(--page-tint) data-tint:transition-[background-color] data-tint:duration-300 data-tint:ease-in max-sm:pt-(--mobile-top-bar-height) max-sm:pl-0"
+            className="absolute inset-0 overflow-x-hidden overflow-y-auto overscroll-contain pl-(--web-navigation-width) will-change-[scroll-position] [contain:strict] [scrollbar-gutter:stable] data-tint:bg-(--page-tint) data-tint:transition-[background-color] data-tint:duration-300 data-tint:ease-in-out max-sm:pt-(--mobile-top-bar-height) max-sm:pl-0"
           >
             <div ref={contentRef} className="min-h-full pb-[calc(var(--player-pill-height)+var(--player-bottom-offset)+40px)]">
               <Outlet />

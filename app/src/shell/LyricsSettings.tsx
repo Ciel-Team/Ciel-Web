@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, X } from '@/components/icons/UiIcons';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { config } from '@/config';
@@ -44,9 +44,9 @@ export function LyricsSettings({ onClose }: { onClose: () => void }) {
       return;
     }
 
-    backdrop.style.transition = 'opacity 0.22s ease-in';
+    backdrop.style.transition = 'opacity 0.22s ease-in-out';
     backdrop.style.opacity = '0';
-    card.style.transition = 'transform 0.24s var(--spring-close), opacity 0.2s ease-in';
+    card.style.transition = 'transform 0.24s var(--spring-close), opacity 0.2s ease-in-out';
     card.style.transform = 'translate3d(0, 14px, 0) scale(0.92)';
     card.style.opacity = '0';
 
@@ -76,9 +76,9 @@ export function LyricsSettings({ onClose }: { onClose: () => void }) {
     void card.offsetHeight;
 
     const raf = requestAnimationFrame(() => {
-      backdrop.style.transition = 'opacity 0.28s ease-out';
+      backdrop.style.transition = 'opacity 0.28s ease-in-out';
       backdrop.style.opacity = '1';
-      card.style.transition = 'transform 0.48s var(--spring-hero), opacity 0.22s ease-out';
+      card.style.transition = 'transform 0.48s var(--spring-hero), opacity 0.22s ease-in-out';
       card.style.transform = 'translate3d(0, 0, 0) scale(1)';
       card.style.opacity = '1';
     });

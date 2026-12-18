@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronLeft, ChevronRight, Pause, Play, Volume2, VolumeX, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Pause, Play, Volume2, VolumeX, X } from '@/components/icons/UiIcons';
 import { containTabFocus } from '@/components/focus';
 import { sizedArtwork } from '@/lib/artwork';
 import { useParty } from '@/party/listenTogether';

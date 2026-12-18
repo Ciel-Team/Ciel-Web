@@ -1,5 +1,5 @@
 import { sharePlaylist } from '@ciel/shared/ciel-links';
-import { Share2 } from 'lucide-react';
+import { Share2 } from '@/components/icons/UiIcons';
 import { copyText } from '@/state/toast';
 import { useCallback } from 'react';
 import { useParams } from 'react-router';

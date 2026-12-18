@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Globe2, Music, RotateCcw, Sparkles } from 'lucide-react';
+import { Globe2, Music, RotateCcw, Sparkles } from '@/components/icons/UiIcons';
 import { PageHeader } from '@/components/PageHeader';
 import { usePlayer } from '@/state/player';
 import { Toggle } from './IntegrationSettings';

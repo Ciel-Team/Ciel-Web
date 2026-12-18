@@ -1,4 +1,4 @@
-import { Download, Quote, Sparkles } from 'lucide-react';
+import { Download, Quote, Sparkles } from '@/components/icons/UiIcons';
 import { PageHeader } from '@/components/PageHeader';
 import { Select } from '@/components/Select';
 import { setDownloadSettings, useDownloadSettings, type DownloadQuality } from '@/playback/download';

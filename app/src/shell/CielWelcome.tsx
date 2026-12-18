@@ -1,4 +1,4 @@
-import { ArrowRight, AudioLines, Check, Sparkles } from 'lucide-react';
+import { ArrowRight, AudioLines, Check, Sparkles } from '@/components/icons/UiIcons';
 import { useCielAppearance } from '@/state/cielAppearance';
 import { CielBackdrop } from './CielBackdrop';
 import { LogoMark } from '@/components/icons/LogoMark';

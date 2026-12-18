@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { Play, Share2 } from 'lucide-react';
+import { Play, Share2 } from '@/components/icons/UiIcons';
 import { PageHeader } from '@/components/PageHeader';
 import { ReplayCards } from '@/replay/ReplayCards';
 import { ReplayStory } from '@/replay/ReplayStory';

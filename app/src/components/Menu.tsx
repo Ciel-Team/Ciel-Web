@@ -1,4 +1,4 @@
-import { Check } from 'lucide-react';
+import { Check } from '@/components/icons/UiIcons';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { isVisibleFocusable } from './focus';
@@ -104,14 +104,14 @@ export function Menu({
 
       el.style.willChange = 'width, height, border-radius, opacity';
       el.style.transition =
-        'width 0.3s var(--spring-close), height 0.3s var(--spring-close), border-radius 0.26s ease-out, opacity 0.1s ease-out 0.2s';
+        'width 0.3s var(--spring-close), height 0.3s var(--spring-close), border-radius 0.26s ease-in-out, opacity 0.1s ease-in-out 0.2s';
       el.style.width = `${anchorRect.width}px`;
       el.style.height = `${anchorRect.height}px`;
       el.style.borderRadius = `${targetR}px`;
       el.style.opacity = '0';
 
       if (inner) {
-        inner.style.transition = 'opacity 0.1s ease-in, transform 0.22s ease-in';
+        inner.style.transition = 'opacity 0.1s ease-in-out, transform 0.22s ease-in-out';
         inner.style.opacity = '0';
         inner.style.transform = 'scale(0.86)';
       }
@@ -179,13 +179,13 @@ export function Menu({
     let settleTimer: ReturnType<typeof setTimeout> | null = null;
     const raf = requestAnimationFrame(() => {
       el.style.transition =
-        'width 0.5s var(--spring-hero), height 0.5s var(--spring-hero), border-radius 0.34s ease-out';
+        'width 0.5s var(--spring-hero), height 0.5s var(--spring-hero), border-radius 0.34s ease-in-out';
       el.style.width = `${fullW}px`;
       el.style.height = `${fullH}px`;
       el.style.borderRadius = `${MENU_RADIUS}px`;
 
       if (inner) {
-        inner.style.transition = 'opacity 0.22s ease-out 0.06s, transform 0.46s var(--spring-soft) 0.03s';
+        inner.style.transition = 'opacity 0.22s ease-in-out 0.06s, transform 0.46s var(--spring-soft) 0.03s';
         inner.style.opacity = '1';
         inner.style.transform = 'scale(1)';
       }

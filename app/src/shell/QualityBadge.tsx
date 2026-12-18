@@ -1,4 +1,4 @@
-import { Headphones } from 'lucide-react';
+import { Headphones } from '@/components/icons/UiIcons';
 import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
 import { useUpgrades } from '@/addons/upgrade';
 import { getCachedExclusiveCapabilities, useDesktopSettings, useExclusiveCapabilities } from '@/desktop';

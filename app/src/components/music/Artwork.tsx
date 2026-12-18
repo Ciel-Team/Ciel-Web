@@ -55,7 +55,7 @@ export function Artwork({ src, displayWidth, aspect = 1, radius, className, imgC
             }
           }}
           className={`absolute inset-0 size-full object-cover ${
-            alreadyLoaded ? 'opacity-100' : 'opacity-0 transition-opacity duration-250 ease-in data-loaded:opacity-100'
+            alreadyLoaded ? 'opacity-100' : 'opacity-0 transition-opacity duration-250 ease-in-out data-loaded:opacity-100'
           }${imgClassName ? ` ${imgClassName}` : ''}`}
           src={url}
           alt=""

@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react';
-import { Album, AudioLines, ChevronRight, Clock3, Download, FolderOpen, Headphones, ListMusic, Music2, Radio, Users } from 'lucide-react';
+import { Album, AudioLines, ChevronRight, Clock3, Download, FolderOpen, Headphones, ListMusic, Music2, Radio, Users } from '@/components/icons/UiIcons';
 import { PageHeader } from '@/components/PageHeader';
 import { PrefetchLink } from '@/components/PrefetchLink';
 import { CircleLockup, SquareLockup } from '@/components/music/Lockups';

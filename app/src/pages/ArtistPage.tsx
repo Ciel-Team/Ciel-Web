@@ -245,7 +245,7 @@ function LatestReleaseCard({ item }: { item: MusicItem }) {
               onClick={() => void onPlay()}
             />
           )}
-          <div className="pointer-events-none absolute inset-0 z-2 rounded-[inherit] bg-lockup-hover opacity-0 transition-opacity duration-100 ease-in group-hover/art:opacity-100" />
+          <div className="pointer-events-none absolute inset-0 z-2 rounded-[inherit] bg-lockup-hover opacity-0 transition-opacity duration-100 ease-in-out group-hover/art:opacity-100" />
           <button
             type="button"
             className="pointer-events-auto absolute bottom-2.5 left-2.5 z-3 grid size-8 place-items-center rounded-full bg-[#00000066] text-white opacity-0 shadow-[0_2px_8px_#0000004d] ring-1 ring-white/15 [backdrop-filter:saturate(180%)_blur(16px)] transition-[opacity,transform,background-color] duration-150 group-hover/art:opacity-100 focus-visible:opacity-100 hover:scale-105 hover:bg-(--artist-icon,var(--keyColorBG)) active:scale-95 disabled:opacity-45"
@@ -554,7 +554,7 @@ export default function ArtistPage() {
                   img.setAttribute('data-loaded', '');
                 }
               }}
-              className={`absolute inset-0 size-full opacity-0 transition-opacity duration-250 ease-in ${
+              className={`absolute inset-0 size-full opacity-0 transition-opacity duration-250 ease-in-out ${
                 useAppleVisual && appleMatch ? 'opacity-0' : 'data-loaded:opacity-100'
               }`}
               style={ytHeroStyle}
@@ -589,7 +589,7 @@ export default function ArtistPage() {
                   img.setAttribute('data-loaded', '');
                 }
               }}
-              className={`absolute inset-0 size-full opacity-0 transition-opacity duration-400 ease-in ${
+              className={`absolute inset-0 size-full opacity-0 transition-opacity duration-400 ease-in-out ${
                 useAppleVisual ? 'data-loaded:opacity-100' : 'opacity-0'
               }`}
               style={appleHeroStyle}
@@ -613,7 +613,7 @@ export default function ArtistPage() {
               motion={apple.motion}
               layout="apple-hero"
               onNaturalAspect={setMotionAspect}
-              className="absolute inset-0 size-full opacity-0 transition-opacity duration-600 ease-in data-ready:opacity-100"
+              className="absolute inset-0 size-full opacity-0 transition-opacity duration-600 ease-in-out data-ready:opacity-100"
               playing={!covered}
             />
           )}

@@ -1,6 +1,6 @@
 import { shareSong } from '@ciel/shared/ciel-links';
 import { useQuery } from '@tanstack/react-query';
-import { AlertCircle, ChevronLeft, ChevronRight, Minus, MoreHorizontal, PictureInPicture2, Plus } from 'lucide-react';
+import { AlertCircle, ChevronLeft, ChevronRight, Minus, MoreHorizontal, PictureInPicture2, Plus } from '@/components/icons/UiIcons';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import {
@@ -332,7 +332,7 @@ function LyricsOffsetChoices({ onBack }: { onBack: () => void }) {
                 }
               }}
             >
-              <div className="relative h-1.5 w-full overflow-hidden rounded-pill bg-quaternary transition-[height] duration-120 ease-out group-hover/offset:h-2.5 group-data-dragging/offset:h-2.5">
+              <div className="relative h-1.5 w-full overflow-hidden rounded-pill bg-quaternary transition-[height] duration-120 ease-in-out group-hover/offset:h-2.5 group-data-dragging/offset:h-2.5">
                 <div
                   className="h-full rounded-pill bg-primary/90"
                   style={{ width: `${Math.max(4, fraction * 100)}%` }}

@@ -1,4 +1,4 @@
-import { AppWindow, Monitor } from 'lucide-react';
+import { AppWindow, Monitor } from '@/components/icons/UiIcons';
 import { PageHeader } from '@/components/PageHeader';
 import { desktop, useDesktopSettings, useSetDesktopSettings } from '@/desktop';
 import { Toggle } from './IntegrationSettings';
