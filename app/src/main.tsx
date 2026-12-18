@@ -5,6 +5,7 @@ import { createBrowserRouter, RouterProvider } from 'react-router';
 import { queryClient } from '@/lib/queryClient';
 import { desktop } from '@/desktop';
 import { MiniPlayerDataSync } from '@/MiniPlayerDataSync';
+import { AiMusicPlaybackCheck } from '@/AiMusicPlaybackCheck';
 import { routes } from '@/routes';
 import '@/styles/global.css';
 import '@/state/cielPalette';
@@ -17,6 +18,7 @@ if (desktop?.onOpenLink) desktop.onOpenLink((route) => { void router.navigate(ro
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
+      <AiMusicPlaybackCheck />
       {desktop?.miniPlayer && <MiniPlayerDataSync />}
       <RouterProvider router={router} />
     </QueryClientProvider>

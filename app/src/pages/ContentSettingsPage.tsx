@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
-import { Globe2, Music, RotateCcw } from 'lucide-react';
+import { Globe2, Music, RotateCcw, Sparkles } from 'lucide-react';
 import { PageHeader } from '@/components/PageHeader';
 import { usePlayer } from '@/state/player';
 import { Toggle } from './IntegrationSettings';
 import { settingsUi } from './settingsStyles';
 import { countryOptions, deviceCountry, useFeedCountries } from '@/state/feedCountries';
+import { useAiMusic } from '@/state/aiMusic';
 
 export function FeedCountriesSetting() {
   const countries = useFeedCountries((s) => s.countries);
@@ -61,6 +62,8 @@ export function FeedCountriesSetting() {
 export default function ContentSettingsPage() {
   const preferMusicOnly = usePlayer((s) => s.preferMusicOnly);
   const setPreferMusicOnly = usePlayer.getState().setPreferMusicOnly;
+  const hideAi = useAiMusic((s) => s.hideAll);
+  const setHideAi = useAiMusic((s) => s.setHideAll);
 
   return (
     <div className={settingsUi.centered}>
@@ -68,6 +71,13 @@ export default function ContentSettingsPage() {
       <div className={settingsUi.body}>
         <section className={settingsUi.group}>
           <FeedCountriesSetting />
+          <Toggle
+            label="Hide AI music"
+            detail="Hide songs labeled Made with AI or named as AI. Reporting a song always hides its artist."
+            icon={<Sparkles size={18} />}
+            checked={hideAi}
+            onChange={setHideAi}
+          />
           <Toggle
             label="Prefer Music Only"
             detail="Music videos play their catalogue song, without the picture. Off in Listen Together, where everyone hears the same cut."

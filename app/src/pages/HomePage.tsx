@@ -6,6 +6,7 @@ import { Shelves, TrackShelf } from '@/components/music/ShelfView';
 import { LoadError, LoadMoreError, NeedsExtension } from '@/components/music/States';
 import { useHome, useLibrary, useYouTubeReady } from '@/data/music/queries';
 import type { Track } from '@/data/music/types';
+import { isAiHidden, useAiMusic } from '@/state/aiMusic';
 import { HomeSkeleton } from '@/skeletons/PageSkeletons';
 import { ShelfSkeleton } from '@/skeletons/ShelfSkeleton';
 
@@ -20,9 +21,10 @@ const RECENT_SOURCE = { title: RECENT_TITLE, type: 'home' as const };
  */
 function useRecentlyPlayed(enabled: boolean): Track[] {
   const history = useLibrary('recent', enabled);
+  const ai = useAiMusic();
   const first = history.data?.pages[0]?.data.tracks ?? [];
   const seen = new Set<string>();
-  return first.filter((t) => !seen.has(t.videoId) && seen.add(t.videoId)).slice(0, RECENT_LIMIT);
+  return first.filter((t) => !isAiHidden(t, ai) && !seen.has(t.videoId) && seen.add(t.videoId)).slice(0, RECENT_LIMIT);
 }
 
 /** YouTube Music's home feed, as Apple's Home: shelf after shelf, more as you scroll. */

@@ -91,6 +91,7 @@ import { describeStream } from '@/shell/NerdStats';
 import { albumPageFor, artistPageFor } from '@/shell/nowPlayingLinks';
 import { openSongInfo } from '@/shell/SongInfoDialog';
 import { convertVersion, revertToOriginal, upgradeQuality, usePlayer } from '@/state/player';
+import { isYouTubeId, useAiMusic } from '@/state/aiMusic';
 import { copyText, toast } from '@/state/toast';
 import { useUi } from '@/state/ui';
 
@@ -630,6 +631,8 @@ function TrackMenuItems({
   const navigate = useNavigate();
   const removeFromPlaylist = useRemoveFromPlaylist();
   const removeFromHistory = useRemoveFromHistory();
+  const isReported = useAiMusic((s) => Object.prototype.hasOwnProperty.call(s.reports, track.videoId));
+  const toggleReport = useAiMusic((s) => s.toggleReport);
 
   if (view === 'playlists') {
     return <PlaylistChoices videoId={track.videoId} onDone={onClose} onBack={() => setView('main')} />;
@@ -782,6 +785,17 @@ function TrackMenuItems({
           }}
         >
           Submit Live Canvas
+        </MenuItem>
+      )}
+      {isYouTubeId(track.videoId) && (
+        <MenuItem icon={<UpgradeIcon size={17} />} destructive={!isReported} onSelect={() => {
+          toggleReport(track);
+          onClose();
+          toast(isReported ? 'AI report removed' : 'Artist hidden from recommendations', {
+            label: 'Undo', run: () => useAiMusic.getState().toggleReport(track),
+          });
+        }}>
+          {isReported ? 'Not AI after all' : 'Report as AI'}
         </MenuItem>
       )}
 
