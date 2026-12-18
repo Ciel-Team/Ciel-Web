@@ -400,6 +400,7 @@ function getDecks(): Promise<Deck[]> {
         syncAutomix();
       };
       engine.onMergeSource = (videoId, meta, stream) => swapSourceUpgrade(deck, videoId, meta, stream);
+      engine.onRecoverStream = (videoId) => recoverStreamOnSpare(deck, videoId);
       bindElement(deck, n);
       return deck;
     });
@@ -2032,6 +2033,72 @@ function waitForAudioSeek(audio: HTMLAudioElement, targetSec: number, timeoutMs 
     audio.currentTime = Math.max(0, targetSec);
     if (!audio.seeking && audio.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) finish();
   });
+}
+
+/** Recover a refused YouTube stream without unloading audio that is already buffered. */
+async function recoverStreamOnSpare(front: Deck, videoId: string): Promise<boolean> {
+  if (!decks || decks[active] !== front || fade || graph?.dj.mixing || mixLoaded || front.engine.isExclusiveActive()) return false;
+  const { queue, index } = usePlayer.getState();
+  const entry = queue[index];
+  if (!entry || entry.track.videoId !== videoId) return false;
+  const back = decks[1 - active]!;
+  cancelNextPrefetch(false);
+  const token = ++loadToken;
+  fade = { token, frame: 0, pending: true };
+  back.gain = 0;
+  applyVolumes();
+  const ownsDecks = () => !!decks && decks[active] === front && fade?.token === token;
+  const discard = () => {
+    if (fade?.token !== token) return;
+    fade = null;
+    back.gain = 1;
+    void back.engine.stop().catch(() => {});
+    applyVolumes();
+  };
+  try {
+    const track = await back.engine.load(videoId, {
+      startSec: front.audio.currentTime, autoplay: false, meta: metaOf(entry.track),
+      inParty: inParty(), youtubeOnly: true, prefetch: true,
+    });
+    if (!ownsDecks()) { discard(); return false; }
+    if (Math.abs(back.audio.currentTime - front.audio.currentTime) > 0.04) {
+      await waitForAudioSeek(back.audio, front.audio.currentTime);
+    }
+    if (!ownsDecks()) { discard(); return false; }
+    const playing = !front.audio.paused;
+    back.audio.muted = false;
+    if (playing) await back.audio.play();
+    if (!ownsDecks()) { discard(); return false; }
+    fade!.pending = false;
+    active = 1 - active;
+    back.engine.promotePrefetched();
+    usePlayer.setState((s) => ({ deck: s.deck + 1, status: playing ? 'playing' : 'paused' }));
+    applyTrack(track, entry.track, entry.aliasVideoIds);
+    const finish = () => {
+      fade = null;
+      back.gain = 1;
+      front.gain = 1;
+      void front.engine.stop().catch(() => {});
+      applyVolumes();
+      syncNextPrefetch();
+    };
+    if (!playing) { finish(); return true; }
+    const started = performance.now();
+    const step = () => {
+      if (fade?.token !== token) return;
+      const progress = Math.min(1, (performance.now() - started) / 120);
+      front.gain = 1 - progress;
+      back.gain = progress;
+      applyVolumes();
+      if (progress < 1) fade.frame = window.setTimeout(step, 16); else finish();
+    };
+    step();
+    return true;
+  } catch (error) {
+    discard();
+    trackLog.w(`replacement stream could not be prepared: ${String(error)}`, videoId);
+    return false;
+  }
 }
 
 async function swapSourceUpgrade(

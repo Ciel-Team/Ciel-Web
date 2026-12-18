@@ -230,6 +230,8 @@ export class YouTubeEngine {
   onFatal: (videoId: string, message: string, permanent: boolean) => void = () => {};
   /** Raised when the engine moved a track to another client mid-playback. */
   onRecovered: (track: LoadedTrack) => void = () => {};
+  /** Let the player prepare a replacement on its spare deck while buffered audio continues. */
+  onRecoverStream: ((videoId: string) => Promise<boolean>) | null = null;
   /** Optional dual-deck equal-power crossfade hook for upgrading seamlessly from normal to lossless. */
   onMergeSource: ((videoId: string, meta: TrackMeta, stream: ResolvedAddonStream) => Promise<SourceMergeResult>) | null = null;
 
@@ -1438,15 +1440,24 @@ export class YouTubeEngine {
     // Recover once per track and client; later errors from the same stream are echoes.
     this.current = null;
     excludeClient(current.videoId, current.client, `stream error ${error.code}`, current.signed);
-    const resumeAt = this.audio.currentTime;
-    const wasPlaying = !this.audio.paused;
-    this.load(current.videoId, { startSec: resumeAt, autoplay: wasPlaying })
-      .then((track) => this.onRecovered(track))
-      .catch((failure: unknown) => {
+    const generation = this.generation;
+    void (async () => {
+      // A failed future segment can arrive tens of seconds before the playhead.
+      // Keep that buffer audible while the other deck resolves the replacement.
+      if (this.onRecoverStream) {
+        try { if (await this.onRecoverStream(current.videoId)) return; }
+        catch (failure) { trackLog.w(`spare-deck recovery failed: ${describe(failure)}`, current.videoId); }
+      }
+      if (generation !== this.generation) return;
+      try {
+        const track = await this.load(current.videoId, { startSec: this.audio.currentTime, autoplay: !this.audio.paused });
+        this.onRecovered(track);
+      } catch (failure) {
         if (failure instanceof SupersededError) return;
         void this.stop();
         this.onFatal(current.videoId, describe(failure), failure instanceof UnplayableError);
-      });
+      }
+    })();
   }
 
   private clearLocalAudio(): void {
