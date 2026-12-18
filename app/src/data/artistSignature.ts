@@ -180,7 +180,7 @@ export function parseArtistSignature(body: string): ArtistSignature | null {
 async function signatureGet(url: string): Promise<string | null> {
   if (new URL(url).origin !== DEFAULT_SIGNATURE_API_URL) return lyricsGet(url, { patient: true });
   const bridge = getBridge();
-  if (!bridge) throw new Error('Artist signatures require the paired Ciel desktop app. Pair it in Settings → Addons.');
+  if (!bridge) throw new Error('Artist signatures require the Ciel desktop app.');
   const response = await bridge.call('addon.fetch', { url, auth: true }, { timeoutMs: 60_000 });
   return response.status >= 200 && response.status < 300 ? response.body : null;
 }

@@ -19,7 +19,7 @@ describe('artist signature requests', () => {
   });
 
   it('reports missing desktop pairing and leaves custom services available', async () => {
-    await expect(fetchArtistSignature('Artist', DEFAULT_SIGNATURE_API_URL)).rejects.toThrow('paired Ciel desktop app');
+    await expect(fetchArtistSignature('Artist', DEFAULT_SIGNATURE_API_URL)).rejects.toThrow('Ciel desktop app');
     await expect(checkSignatureHealth(DEFAULT_SIGNATURE_API_URL)).resolves.toBe(false);
     mocks.lyricsGet.mockResolvedValue('{"signatures":[]}');
     await expect(fetchArtistSignature('Artist', 'https://custom.example')).resolves.toBeNull();

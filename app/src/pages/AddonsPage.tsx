@@ -1,14 +1,15 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ChevronDown, ChevronUp, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Dialog, DialogButton, dialogField } from '@/components/Dialog';
 import { toast } from '@/state/toast';
 import { PageHeader } from '@/components/PageHeader';
 import { Select } from '@/components/Select';
 import { config } from '@/config';
-import { getBridge } from '@/extension/bridge';
 import { useParty } from '@/party/listenTogether';
+import { useConnect } from '@/connect/session';
 import {
   addonName,
   addonsEditor,
@@ -58,7 +59,7 @@ export default function AddonsPage() {
     <div className={settingsUi.centered}>
       <PageHeader title="Addons" back fallback="/settings" />
       <div className={settingsUi.body}>
-        <PairDevice />
+        <AddonAuthorization />
         <section className={settingsUi.group}>
           <Toggle
             label="Play From Addons"
@@ -262,35 +263,17 @@ function AddAddonDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
-function PairDevice() {
-  const [code, setCode] = useState('');
-  const [busy, setBusy] = useState(false);
-  async function pair() {
-    const bridge = getBridge();
-    if (!bridge) { toast('Ciel desktop is required'); return; }
-    setBusy(true);
-    try {
-      await bridge.call('addon.pair', { code }, { timeoutMs: 60000 });
-      setCode('');
-      toast('Device paired');
-    } catch (error) {
-      toast(error instanceof Error ? error.message : 'Pairing failed');
-    } finally { setBusy(false); }
-  }
+function AddonAuthorization() {
+  const connected = useConnect((s) => s.snapshot?.devices.some((d) => d.connected && d.addonRelayVersion === 1) ?? false);
   return (
     <section className={settingsUi.group}>
-      <form className="flex flex-col gap-3 p-4" onSubmit={(event) => { event.preventDefault(); if (!busy && code.trim()) void pair(); }}>
-        <div>
-          <h2 className={settingsUi.integrationName}>Pair Ciel device</h2>
-          <p className={settingsUi.rowDetail}>Enter the one-time code from your Ciel addon operator. Your device key stays in the OS keychain.</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <input aria-label="Ciel pairing code" type="password" autoComplete="off"
-            placeholder="Ciel pairing code" value={code} onChange={(event) => setCode(event.currentTarget.value)}
-            className="min-w-0 flex-1 rounded-lg bg-quaternary px-3 py-2" />
-          <button type="submit" disabled={busy || !code.trim()}>{busy ? 'Pairing…' : 'Pair device'}</button>
-        </div>
-      </form>
+      <div className="p-4">
+        <h2 className={settingsUi.integrationName}>Addon authorization</h2>
+        <p className={settingsUi.rowDetail}>{connected
+          ? 'A connected Ciel device is available for protected addons.'
+          : 'Connect an authorized Ciel phone to use its protected addons here.'}</p>
+        {!connected && <Link to="/settings/connect" className={settingsUi.secondaryButton}>Open Ciel Connect</Link>}
+      </div>
     </section>
   );
 }

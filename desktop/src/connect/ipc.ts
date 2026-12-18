@@ -1,15 +1,22 @@
 import { ipcMain, type BrowserWindow } from 'electron';
 import type { ConnectEvent, DeviceForm, SessionMessage } from '@ciel/shared/connect';
 import { ConnectManager } from './manager';
+import { AddonRelay, cancelDisconnectedAddons, receivePhoneAddon, setAddonRelay } from './addonRelay';
 
 type FromPage = (event: { sender: Electron.WebContents; senderFrame?: Electron.WebFrameMain | null }) => boolean;
 
 /** The page's door to Ciel Connect (preload.ts's `cielDesktop.connect`). */
 export function serveConnect(window: () => BrowserWindow | null, fromPage: FromPage): ConnectManager {
   const manager = new ConnectManager((event: ConnectEvent) => {
+    if (event.kind === 'snapshot') cancelDisconnectedAddons();
+    if (event.kind === 'message' && event.message.t === 'addonRelayResponse') {
+      receivePhoneAddon(event.from, event.message);
+      return;
+    }
     const contents = window()?.webContents;
     if (contents && !contents.isDestroyed()) contents.send('ciel-connect:event', event);
   });
+  setAddonRelay(new AddonRelay(manager));
 
   ipcMain.handle('ciel-connect:snapshot', (event) => (fromPage(event) ? manager.snapshot() : null));
   ipcMain.handle('ciel-connect:set', (event, change: unknown) => {

@@ -150,11 +150,28 @@ export interface ConnectAddon {
   name: string;
   /** addon, or module (a source only the phone can run). */
   kind?: 'addon' | 'module' | string;
+  relayEnabled?: boolean;
 }
 
 export interface Addons {
   t: 'addons';
   addons: ConnectAddon[];
+  /** Supports authenticated GET requests for enabled sources over Connect. */
+  relayVersion?: number;
+}
+
+export interface AddonRelayRequest {
+  t: 'addonRelayRequest';
+  id: string;
+  url: string;
+}
+
+export interface AddonRelayResponse {
+  t: 'addonRelayResponse';
+  id: string;
+  status: number;
+  body: string;
+  contentType?: string;
 }
 
 /** A song liked or unliked on one device, so the other's star follows at once. */
@@ -207,6 +224,8 @@ export type SessionMessage =
   | DeviceInfo
   | AddonsRequest
   | Addons
+  | AddonRelayRequest
+  | AddonRelayResponse
   | Favorite
   | LyricsRequest
   | LyricsAnswer;
@@ -231,6 +250,7 @@ export interface ConnectDevice {
   stateAt: number;
   queue: Queue | null;
   addons: ConnectAddon[] | null;
+  addonRelayVersion?: number;
 }
 
 /** A pairing in progress, started from this desktop. */

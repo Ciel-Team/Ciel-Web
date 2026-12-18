@@ -23,6 +23,7 @@ import type { Track } from '@/data/music/types';
 import { desktop } from '@/desktop';
 import type { QueueSource } from '@/playback/queue/timeline';
 import { trackLog } from '@/playback/trackLog';
+import { queryClient } from '@/lib/queryClient';
 import { connectPlayer, getAudio, getPlayhead, setRemoteHooks, usePlayer } from '@/state/player';
 import { toast } from '@/state/toast';
 import { queueWindow } from './queueWindow';
@@ -430,11 +431,35 @@ export async function installAddon(addon: ConnectAddon) {
 
 export const hasAddon = (url: string) => !!duplicateOf(url);
 
+const importingAddons = new Set<string>();
+
+/** Recognize enabled sources advertised by a paired phone as soon as it connects. */
+async function recognizePhoneAddons(peer: string, addons: ConnectAddon[]): Promise<void> {
+  await ensureAddonsLoaded();
+  for (const addon of addons) {
+    if (addon.kind === 'module' || addon.relayEnabled !== true || duplicateOf(addon.url) || importingAddons.has(addon.url)) continue;
+    importingAddons.add(addon.url);
+    try {
+      const source = await identifyAddon(addon.url);
+      if (useConnect.getState().snapshot?.devices.some((d) => d.id === peer && d.connected) && !duplicateOf(addon.url)) {
+        addonsEditor.add(source);
+      }
+    } catch (error) {
+      trackLog.w(`connect: couldn’t recognize an advertised addon: ${String(error)}`);
+    } finally { importingAddons.delete(addon.url); }
+  }
+}
+
 // ---- Start --------------------------------------------------------------------------------------
 
 function onEvent(event: ConnectEvent) {
   if (event.kind === 'snapshot') {
     const previous = useConnect.getState().snapshot;
+    const relays = (snapshot: ConnectSnapshot | null) => (snapshot?.devices ?? [])
+      .filter((d) => d.connected && d.addonRelayVersion === 1).map((d) => d.id).sort().join('|');
+    if (relays(previous) !== relays(event.snapshot)) {
+      void queryClient.invalidateQueries({ queryKey: ['addons', 'health'] });
+    }
     const joined = event.snapshot.devices.some(
       (device) => device.connected && !previous?.devices.some((old) => old.id === device.id && old.connected),
     );
@@ -485,6 +510,9 @@ function onEvent(event: ConnectEvent) {
       return;
     case 'addonsRequest':
       void ensureAddonsLoaded().then(() => send(from, { t: 'addons', addons: localAddons() }));
+      return;
+    case 'addons':
+      if (message.relayVersion === 1 && Array.isArray(message.addons)) void recognizePhoneAddons(from, message.addons);
       return;
     case 'error':
       if (message.code === 'unplayable' && useConnect.getState().remote === from) {

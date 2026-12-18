@@ -68,6 +68,7 @@ interface Live {
   stateAt: number;
   queue: ConnectDevice['queue'];
   addons: ConnectDevice['addons'];
+  addonRelayVersion?: number;
 }
 
 type Emit = (event: ConnectEvent) => void;
@@ -146,6 +147,7 @@ export class ConnectManager {
         stateAt: entry?.stateAt ?? 0,
         queue: entry?.queue ?? null,
         addons: entry?.addons ?? null,
+        ...(entry?.addonRelayVersion ? { addonRelayVersion: entry.addonRelayVersion } : {}),
       };
     });
     return { enabled: this.enabled, name: this.own().name, form: this.own().form as DeviceForm, devices, pairing: this.pairing, ...(this.storageError ? { storageError: this.storageError } : {}) };
@@ -355,6 +357,7 @@ export class ConnectManager {
       entry.state = null;
       entry.queue = null;
       entry.addons = null;
+      entry.addonRelayVersion = undefined;
       this.changed();
       // Straight back, in case it was a blip; the timer covers the rest.
       setTimeout(() => this.scanSoon(), 2000);
@@ -384,6 +387,7 @@ export class ConnectManager {
         break;
       case 'addons':
         entry.addons = message.addons;
+        entry.addonRelayVersion = message.relayVersion;
         break;
       case 'device': {
         const phone = this.phones.find((p) => p.id === id);
