@@ -1,11 +1,12 @@
-## Ciel 2.0.1
+## Ciel 2.0.2
 
 ### What's new
 
-- Improved Connect discovery when phones send network records separately.
-- Added pairing and reconnection coverage against the Android protocol.
-- Refined page titles, card spacing, navigation and settings surfaces.
-- Added keyboard focus handling and focus restoration for dialogs.
+- Added Ciel device pairing and authenticated addon requests, with secure key storage and token refresh.
+- Enabled the default Ciel audio addons and improved addon settings.
+- Added Library Replay cards, listening statistics, and audio stories.
+- Defaulted Listen Together and artist signatures to their Ciel services.
+- Improved playback recovery when audio segments are temporarily refused.
 
 ### Downloads
 
@@ -17,6 +18,6 @@ Windows installers are unsigned. macOS builds use ad hoc signing and are not not
 
 Verify downloads with `SHA256SUMS`.
 
-Version code 2
+Version code 3
 
-<!-- ciel-release {"code":2,"channel":"stable","version":"2.0.1","run":0} -->
+<!-- ciel-release {"code":3,"channel":"stable","version":"2.0.2","run":0} -->
