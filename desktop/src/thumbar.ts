@@ -260,7 +260,11 @@ export interface ThumbarController {
  * Shuffle / Previous / Play-Pause / Next / Repeat.
  * No-ops on non-Windows platforms.
  */
-export function setUpThumbar(getWindow: () => BrowserWindow | null): ThumbarController {
+export function setUpThumbar(
+  getWindow: () => BrowserWindow | null,
+  onAction?: (action: ThumbarAction) => void,
+  transportOnly = false,
+): ThumbarController {
   if (process.platform !== 'win32') {
     return { attach() {}, update() {}, apply() {}, dispose() {} };
   }
@@ -287,6 +291,7 @@ export function setUpThumbar(getWindow: () => BrowserWindow | null): ThumbarCont
   };
 
   const sendAction = (action: ThumbarAction) => {
+    if (onAction) return onAction(action);
     const win = getWindow();
     if (!win || win.isDestroyed()) return;
     win.webContents.send('ciel-playback:thumbar-action', action);
@@ -336,7 +341,7 @@ export function setUpThumbar(getWindow: () => BrowserWindow | null): ThumbarCont
       },
     ];
 
-    const applied = win.setThumbarButtons(buttons);
+    const applied = win.setThumbarButtons(transportOnly ? buttons.slice(1, 4) : buttons);
     // Windows Explorer creates the taskbar HWND button asynchronously after show();
     // retry cleanly if setThumbarButtons returns false before TaskbarButtonCreated.
     if (!applied && attempt < RETRY_DELAYS_MS.length) {

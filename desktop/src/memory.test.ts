@@ -25,6 +25,15 @@ afterEach(() => {
 });
 
 describe('releaseMemoryWhileHidden', () => {
+  it('keeps playback responsive while the mini player is open', () => {
+    onPlatform('win32');
+    const window = Object.assign(new EventEmitter(), { webContents: { setBackgroundThrottling: vi.fn() } });
+    releaseMemoryWhileHidden(window as never, () => true);
+    window.emit('hide');
+    expect(window.webContents.setBackgroundThrottling).toHaveBeenCalledWith(false);
+    expect(execFile).not.toHaveBeenCalled();
+  });
+
   it('lets the page go to the background while minimised or hidden, and back when shown', () => {
     onPlatform('linux');
     const window = fakeWindow();

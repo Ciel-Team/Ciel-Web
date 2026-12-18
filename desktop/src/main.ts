@@ -32,6 +32,7 @@ import { installEngine, type RequestContext } from './dnr';
 import { releaseMemoryWhileHidden } from './memory';
 import { attachTrayWindow, closeToTray, refreshTrayIcon, flushDesktopSettings, onSessionEnd, resolveTrayRpc, settingsNow, setUpTray, updateTrayPlayback } from './tray';
 import { setUpThumbar, type ThumbarController } from './thumbar';
+import { setUpMiniPlayer } from './miniPlayer';
 import { ensureAppFolders, usingFallbackAppFolder } from './appPaths';
 import { setWindowFullscreen } from './windowTransitions';
 import { loadWithRecovery, waitForReplacementNavigation } from './rendererLoad';
@@ -79,10 +80,12 @@ const LOCAL_SCHEME = 'ciel-local';
 const THUMB_SCHEME = 'ciel-thumb';
 
 // Keep Ciel's profile and single-instance lock scoped to this application ID.
-const profilePath = join(app.getPath('appData'), 'app.ciel.haze');
+const previewProfile = process.argv.includes('--preview-profile');
+const appId = previewProfile ? 'app.ciel.haze.preview' : 'app.ciel.haze';
+const profilePath = join(app.getPath('appData'), appId);
 mkdirSync(profilePath, { recursive: true });
 app.setPath('userData', profilePath);
-if (process.platform === 'win32') app.setAppUserModelId('app.ciel.haze');
+if (process.platform === 'win32') app.setAppUserModelId(appId);
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -127,6 +130,7 @@ if (!app.requestSingleInstanceLock()) app.quit();
 
 let mainWindow: BrowserWindow | null = null;
 let thumbar: ThumbarController | null = null;
+let miniPlayer: ReturnType<typeof setUpMiniPlayer> | null = null;
 
 // ---- The site, from the app's own files ------------------------------------------
 
@@ -291,7 +295,7 @@ function serveBridge(): void {
 
 // ---- The window ------------------------------------------------------------------
 
-function createMainWindow(): void {
+function createMainWindow(startHidden = false): void {
   mainWindow = new BrowserWindow({
     width: 1280,
     height: 820,
@@ -319,7 +323,7 @@ function createMainWindow(): void {
     },
   });
 
-  mainWindow.once('ready-to-show', () => mainWindow?.show());
+  mainWindow.once('ready-to-show', () => { if (!startHidden) mainWindow?.show(); });
   thumbar?.attach(mainWindow);
   attachTrayWindow(mainWindow);
 
@@ -358,10 +362,11 @@ function createMainWindow(): void {
   // Windows: logging off or shutting down closes it for real.
   mainWindow.on('session-end', onSessionEnd);
   // Minimised or in the tray: the page goes to the background and lets go of memory.
-  releaseMemoryWhileHidden(mainWindow);
+  releaseMemoryWhileHidden(mainWindow, () => miniPlayer?.isOpen() ?? false);
 
   mainWindow.on('closed', () => {
     mainWindow = null;
+    miniPlayer?.close();
     discord.allPagesClosed();
     // Sign-in windows don't outlive the player (macOS keeps the app itself running).
     for (const { id } of browserWindows()) closeBrowserWindow(id);
@@ -416,16 +421,27 @@ app.on('open-url', (event, url) => {
 });
 app.on('second-instance', (_event, argv) => {
   for (const arg of argv) receiveLink(arg);
-  showMainWindow();
+  if (argv.includes('--mini-player') && miniPlayer) miniPlayer.open();
+  else showMainWindow();
 });
 
 /** The page's Settings → Desktop section (app/src/desktop.ts, through preload.ts). */
 async function serveDesktopSettings(): Promise<void> {
   const update = await setUpTray(() => mainWindow, createMainWindow);
+  miniPlayer = setUpMiniPlayer({
+    origin: PAGE_ORIGIN, icon: windowBrandImage(), isMain: fromPage,
+    getMain: () => mainWindow, showMain: showMainWindow,
+    appId, previewProfile,
+    taskbar: settingsNow().miniPlayerInTaskbar,
+  });
   ipcMain.handle('ciel-desktop:settings', (event) => (fromPage(event) ? settingsNow() : null));
-  ipcMain.handle('ciel-desktop:set-settings', (event, change: unknown) =>
-    fromPage(event) && change && typeof change === 'object' ? update(change) : null,
-  );
+  ipcMain.handle('ciel-desktop:set-settings', async (event, change: unknown) => {
+    if (!fromPage(event) || !change || typeof change !== 'object') return null;
+    const previous = settingsNow().miniPlayerInTaskbar;
+    const settings = await update(change);
+    if (settings.miniPlayerInTaskbar !== previous) miniPlayer?.setTaskbar(settings.miniPlayerInTaskbar);
+    return settings;
+  });
 }
 
 /** Serves embedded cover art directly from downloaded audio files inside `Ciel/songs`. */
@@ -589,8 +605,11 @@ app.whenReady().then(async () => {
     ipcMain.handle('ciel-exclusive:stop', (event) => (fromPage(event) ? stopExclusivePlayback() : undefined));
   }
 
-  if (app.isPackaged) app.setAsDefaultProtocolClient('ciel');
-  createMainWindow();
+  if (app.isPackaged && !previewProfile) app.setAsDefaultProtocolClient('ciel');
+  const startMini = process.argv.includes('--mini-player');
+  createMainWindow(startMini && !settingsNow().miniPlayerInTaskbar);
+  if (settingsNow().miniPlayerInTaskbar) miniPlayer?.setTaskbar(true);
+  else if (startMini) miniPlayer?.open();
   app.on('activate', showMainWindow);
 });
 
@@ -602,6 +621,7 @@ app.on('before-quit', () => {
   runShutdownTasks([
     ['exclusive audio', disposeExclusiveSync],
     ['taskbar', () => thumbar?.dispose()],
+    ['mini player', () => miniPlayer?.dispose()],
     ['playback', playbackFlush],
     ['extension storage', () => extensionStorage().flush()],
     ['desktop settings', flushDesktopSettings],

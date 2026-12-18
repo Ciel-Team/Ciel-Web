@@ -33,6 +33,21 @@ contextBridge.exposeInMainWorld('cielDesktop', {
     get: () => ipcRenderer.invoke('ciel-desktop:settings'),
     set: (change: unknown) => ipcRenderer.invoke('ciel-desktop:set-settings', change),
   },
+  miniPlayer: {
+    open: () => ipcRenderer.send('mini-player:open'),
+    update: (state: unknown) => ipcRenderer.send('mini-player:update', state),
+    onVisibility: (callback: (visible: boolean) => void) => {
+      const handler = (_event: unknown, visible: boolean) => callback(visible);
+      ipcRenderer.on('mini-player:visibility', handler);
+      ipcRenderer.send('mini-player:query');
+      return () => ipcRenderer.removeListener('mini-player:visibility', handler);
+    },
+    onAction: (callback: (action: unknown) => void) => {
+      const handler = (_event: unknown, action: unknown) => callback(action);
+      ipcRenderer.on('mini-player:action', handler);
+      return () => ipcRenderer.removeListener('mini-player:action', handler);
+    },
+  },
   paths: {
     root: () => ipcRenderer.invoke('ciel-app:get-root'),
   },
