@@ -4,11 +4,11 @@ import { Play, Share2 } from '@/components/icons/UiIcons';
 import { PageHeader } from '@/components/PageHeader';
 import { ReplayCards } from '@/replay/ReplayCards';
 import { ReplayStory } from '@/replay/ReplayStory';
+import { ReplayShareSheet } from '@/replay/ReplayShareSheet';
 import { storyPages, type StoryPage } from '@/replay/cards';
 import { formatListening, PERIOD_LABELS, REPLAY_PERIODS, summarizeReplay, type ReplayPeriod, type ReplayRow } from '@/replay/model';
 import { useReplay, clearReplay } from '@/replay/store';
 import { usePlayer } from '@/state/player';
-import { toast } from '@/state/toast';
 import type { Track } from '@/data/music/types';
 import { Dialog, DialogButton } from '@/components/Dialog';
 
@@ -23,6 +23,7 @@ export default function ReplayPage() {
   const [params, setParams] = useSearchParams();
   const { sessions, loaded, error } = useReplay();
   const [confirmClear, setConfirmClear] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const [group, setGroup] = useState<{ kind: 'artist' | 'album'; row: ReplayRow } | null>(null);
   const rawPeriod = params.get('period');
   const period: ReplayPeriod = REPLAY_PERIODS.find((p) => p === rawPeriod) ?? 'all';
@@ -38,13 +39,6 @@ export default function ReplayPage() {
     if (page) next.set('story', page); else next.delete('story');
     setParams(next, { replace: !page });
   };
-  const share = async () => {
-    const text = `My Ciel Replay · ${PERIOD_LABELS[period]}\n${formatListening(summary.totalMs)} listened\nTop song: ${summary.songs[0]?.title ?? '—'}\nTop artist: ${summary.artists[0]?.title ?? '—'}`;
-    try {
-      if (navigator.share) await navigator.share({ title: 'Ciel Replay', text });
-      else { await navigator.clipboard.writeText(text); toast('Replay copied'); }
-    } catch { /* Sharing was canceled or unavailable. */ }
-  };
   return <>
     <PageHeader title="Replay" back fallback="/library" />
     <div className="mx-(--body-gutter) mt-5 pb-12">
@@ -59,12 +53,12 @@ export default function ReplayPage() {
           <h2 className="type-title-2-emphasized">No listening activity yet</h2>
           <p className="mt-2 text-secondary">Play music on this device to build your Replay for this period.</p>
         </div> : <>
-          <ReplayCards summary={summary} />
+          <ReplayCards summary={summary} onOpenStory={openStory} />
           <div className="my-5 flex flex-wrap gap-3">
             <button className="inline-flex items-center gap-2 rounded-full bg-key px-5 py-2.5 text-white" onClick={() => openStory('intro')}>
               <Play size={18} fill="currentColor" /> Play your Replay
             </button>
-            <button className="inline-flex items-center gap-2 rounded-full bg-quinary px-5 py-2.5" onClick={() => void share()}>
+            <button className="inline-flex items-center gap-2 rounded-full bg-quinary px-5 py-2.5" onClick={() => setSharing(true)}>
               <Share2 size={18} /> Share summary
             </button>
           </div>
@@ -92,6 +86,7 @@ export default function ReplayPage() {
         </>}
     </div>
     {story && summary.totalMs > 0 && <ReplayStory key={`${period}:${story}`} summary={summary} start={story} onClose={() => openStory()} />}
+    {sharing && <ReplayShareSheet summary={summary} page={null} onClose={() => setSharing(false)} />}
     {group && <Dialog title={group.row.title} onClose={() => setGroup(null)}
       actions={<DialogButton onClick={() => setGroup(null)}>Close</DialogButton>}>
       <div className="flex flex-col">

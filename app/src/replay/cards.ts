@@ -1,6 +1,6 @@
-import { formatListening, type ReplaySession, type ReplaySummary } from './model';
+import { formatListening, replayPeriodLabel, type ReplaySession, type ReplaySummary } from './model';
 
-export const STORY_PAGES = ['intro', 'minutes', 'songs', 'artists', 'albums', 'habits', 'summary'] as const;
+export const STORY_PAGES = ['intro', 'minutes', 'artists', 'songs', 'albums', 'habits', 'summary'] as const;
 export type StoryPage = typeof STORY_PAGES[number];
 
 export interface ReplayCard {
@@ -17,8 +17,8 @@ export function replayCards(summary: ReplaySummary): ReplayCard[] {
   if (!summary.totalMs) return [];
   const song = summary.songs[0], artist = summary.artists[0], album = summary.albums[0];
   const cards: ReplayCard[] = [{
-    label: 'Listening time', value: Math.floor(summary.totalMs / 60_000).toLocaleString(),
-    detail: `${plays(summary.plays)} · ${formatListening(summary.totalMs)}`,
+    label: 'Minutes of music', value: Math.floor(summary.totalMs / 60_000).toLocaleString('en-US'),
+    detail: `${plays(summary.plays)} · ${replayPeriodLabel(summary.period)}`,
     page: 'minutes', artwork: song?.artwork ?? null,
   }];
   if (song) cards.push({ label: 'Top song', value: song.title, detail: `${song.subtitle ?? ''} · ${plays(song.plays)}`,
