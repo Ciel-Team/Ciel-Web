@@ -6,7 +6,6 @@ import { useDiscordPresence } from '@/playback/discordPresence';
 import { startHistoryReporting } from '@/playback/historyReporting';
 import { startLivePresence } from '@/playback/livePresence';
 import { Outlet, useNavigate } from 'react-router';
-import { PrefetchLink } from '@/components/PrefetchLink';
 import { config } from '@/config';
 import { useExtension } from '@/extension/useExtension';
 import { isMobileBrowser } from '@/lib/platform';
@@ -127,27 +126,15 @@ export function AppShell() {
   }
 
   let banner = null;
-  if (mobile) {
+  if (mobile && !bannerDismissed) {
     banner = (
       <Banner
         title="Ciel is better in the app."
         detail="Phone browsers can’t run the Ciel extension. The Android app has everything."
         action={
-          <a className={bannerButtonClass} href={config.androidAppUrl} target="_blank" rel="noreferrer">
+          <a className={bannerButtonClass} href={config.androidAppUrl || 'https://github.com/diimhaze/Ciel/releases'} target="_blank" rel="noreferrer">
             Get the App
           </a>
-        }
-      />
-    );
-  } else if (extension.state === 'missing' && !bannerDismissed) {
-    banner = (
-      <Banner
-        title="Play YouTube Music with the Ciel extension."
-        detail="Playback, YouTube Music sign-in, Spotify and Discord need the extension. Addons and lyrics work without it."
-        action={
-          <PrefetchLink className={bannerButtonClass} to="/extension">
-            Get the Extension
-          </PrefetchLink>
         }
         onDismiss={dismissBanner}
       />
@@ -156,6 +143,7 @@ export function AppShell() {
 
   return (
     <div className="ciel-shell grid h-full grid-rows-[minmax(0,1fr)_auto]" data-sidebar-collapsed={sidebarCollapsed}>
+      <a href="#scrollable-page" className="ciel-skip-link">Skip to content</a>
       {/* Frameless window drag region for the desktop app. */}
       {config.desktop && (
         <div
@@ -184,6 +172,7 @@ export function AppShell() {
           <main
             ref={scrollRef}
             id="scrollable-page"
+            tabIndex={-1}
             className="absolute inset-0 overflow-x-hidden overflow-y-auto overscroll-contain pl-(--web-navigation-width) will-change-[scroll-position] [contain:strict] [scrollbar-gutter:stable] data-tint:bg-(--page-tint) data-tint:transition-[background-color] data-tint:duration-300 data-tint:ease-in max-sm:pt-(--mobile-top-bar-height) max-sm:pl-0"
           >
             <div ref={contentRef} className="min-h-full pb-[calc(var(--player-pill-height)+var(--player-bottom-offset)+40px)]">
