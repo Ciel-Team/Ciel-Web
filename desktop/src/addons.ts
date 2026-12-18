@@ -92,6 +92,7 @@ interface Sealed {
 interface Stored {
   sources?: Sealed;
   presetsMigrated?: boolean;
+  presetsMigratedV2?: boolean;
   pairedKey?: Sealed;
   session?: { token: string; expiresAt: number; key: Sealed };
   clockOffset?: number;
@@ -438,12 +439,14 @@ export async function handleAddonRequest(request: BridgeRequest): Promise<Bridge
         } catch {
           sources = null;
         }
-        return okResponse<'addon.loadSources'>(request.id, { sources, presetsMigrated: readStore().presetsMigrated === true });
+        return okResponse<'addon.loadSources'>(request.id, { sources, presetsMigrated: readStore().presetsMigrated === true,
+          presetsMigratedV2: readStore().presetsMigratedV2 === true });
       }
       case 'addon.saveSources': {
-        const { sources, presetsMigrated } = (request as BridgeRequest<'addon.saveSources'>).params;
+        const { sources, presetsMigrated, presetsMigratedV2 } = (request as BridgeRequest<'addon.saveSources'>).params;
         if (!Array.isArray(sources)) return errorResponse(request.id, 'internal', 'sources must be a list');
-        writeStore({ sources: seal(JSON.stringify(sources)), ...(presetsMigrated === true ? { presetsMigrated: true } : {}) });
+        writeStore({ sources: seal(JSON.stringify(sources)), ...(presetsMigrated === true ? { presetsMigrated: true } : {}),
+          ...(presetsMigratedV2 === true ? { presetsMigratedV2: true } : {}) });
         return okResponse<'addon.saveSources'>(request.id, {});
       }
       default:
