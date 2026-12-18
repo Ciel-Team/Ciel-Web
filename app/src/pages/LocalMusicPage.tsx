@@ -26,7 +26,7 @@ export default function LocalMusicPage() {
           try { await importFiles(files, setProgress); } catch { setError('Could not import all selected files. Check available storage.'); }
           finally { setBusy(false); setProgress(null); }
         }} />
-      <button className="inline-flex items-center gap-2 rounded-full bg-key px-4 py-2 text-white disabled:opacity-50" disabled={busy} onClick={() => input.current?.click()}>
+      <button type="button" className="inline-flex h-9 items-center justify-center gap-2 rounded-pill bg-pill-bg px-5 type-body-emphasized text-pill enabled:hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-key disabled:opacity-50" disabled={busy} onClick={() => input.current?.click()}>
         <FolderOpen size={18} /> {busy ? 'Importing…' : 'Import music'}
       </button>
       {busy && progress && <p role="status" className="mt-3 text-secondary">
