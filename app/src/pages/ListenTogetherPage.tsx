@@ -145,7 +145,10 @@ function StartOrJoin({ signedIn }: { signedIn: boolean }) {
           />
         </label>
       </section>
-      <p className={settingsUi.footer}>Leave the server empty to use Ciel’s. Anyone joining your party uses the server it’s on.</p>
+      <p className={settingsUi.footer}>
+        Leave the server empty to use <a className="underline" href={DEFAULT_SERVER} target="_blank" rel="noreferrer">{DEFAULT_SERVER}</a>.
+        Anyone joining your party uses the server it’s on.
+      </p>
     </>
   );
 }
