@@ -9,20 +9,21 @@ import { playTrack, toTrack } from './play';
 import { TrackMenu } from './TrackMenu';
 
 type Option = { kind: 'query'; text: string; typed: string; rest: string } | { kind: 'item'; item: MusicItem };
+export type SearchScope = 'music' | 'youtube' | 'jiosaavn' | 'addons';
 
 /**
  * The centred search field and its suggestions (report §6): a pill field, and
  * a glass dropdown of completions, then artist, album and song suggestions.
  * Arrow keys move through it; Enter picks; Escape closes.
  */
-export function SearchField({ initial, onSearch }: { initial: string; onSearch: (query: string) => void }) {
+export function SearchField({ initial, onSearch, scope = 'music' }: { initial: string; onSearch: (query: string) => void; scope?: SearchScope }) {
   const [value, setValue] = useState(initial);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const input = useRef<HTMLInputElement>(null);
   const listId = useId();
   const navigate = useNavigate();
-  const suggestions = useSuggestions(open ? value : '');
+  const suggestions = useSuggestions(open && scope === 'music' ? value : '');
   // A suggestion's track menu takes focus when it opens (Menu focuses its
   // first item), which would otherwise read as the field blurring and close
   // the dropdown under the open menu. While a menu is open the blur close is
@@ -36,8 +37,9 @@ export function SearchField({ initial, onSearch }: { initial: string; onSearch: 
   }, []);
 
   useEffect(() => setValue(initial), [initial]);
+  useEffect(() => { setActive(-1); setOpen(false); }, [scope]);
 
-  const options: Option[] = [
+  const options: Option[] = scope !== 'music' ? [] : [
     ...(suggestions.data?.queries ?? []).map((q) => ({ kind: 'query' as const, ...q })),
     ...(suggestions.data?.items ?? []).map((item) => ({ kind: 'item' as const, item })),
   ];
@@ -58,7 +60,7 @@ export function SearchField({ initial, onSearch }: { initial: string; onSearch: 
   };
 
   return (
-    <div className="relative w-[min(492px,100%)]">
+    <div className="relative w-full">
       <form
         className="relative flex items-center"
         role="search"

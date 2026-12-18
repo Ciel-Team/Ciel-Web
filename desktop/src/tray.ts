@@ -23,7 +23,7 @@ import { trayBrandImage } from './brandIcon';
 
 export interface DesktopSettings {
   closeToTray: boolean;
-  miniPlayerInTaskbar: boolean;
+  taskbarPlaybackControls: boolean;
   bitPerfectAudio: boolean;
   bitPerfectDeviceId: string | null;
   bitPerfectAutoExternalOnly: boolean;
@@ -80,7 +80,7 @@ const DEFAULT_PLAYBACK: TrayPlaybackState = {
 
 const DEFAULTS: DesktopSettings = {
   closeToTray: true,
-  miniPlayerInTaskbar: false,
+  taskbarPlaybackControls: process.platform === 'win32',
   bitPerfectAudio: false,
   bitPerfectDeviceId: null,
   bitPerfectAutoExternalOnly: true,
@@ -572,7 +572,8 @@ export async function setUpTray(
     current = {
       ...current,
       ...(typeof change.closeToTray === 'boolean' && { closeToTray: change.closeToTray }),
-      ...(typeof change.miniPlayerInTaskbar === 'boolean' && { miniPlayerInTaskbar: change.miniPlayerInTaskbar }),
+      ...(process.platform === 'win32' && typeof change.taskbarPlaybackControls === 'boolean' &&
+        { taskbarPlaybackControls: change.taskbarPlaybackControls }),
       ...(typeof change.bitPerfectAudio === 'boolean' && { bitPerfectAudio: change.bitPerfectAudio }),
       ...(typeof change.bitPerfectAutoExternalOnly === 'boolean' && {
         bitPerfectAutoExternalOnly: change.bitPerfectAutoExternalOnly,

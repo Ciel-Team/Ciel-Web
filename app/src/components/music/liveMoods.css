@@ -1,0 +1,36 @@
+.live-mood-art { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; }
+.live-mood-emblem { width: 100%; height: 100%; overflow: visible; }
+.live-mood-portrait .live-mood-emblem { position: absolute; width: 84%; height: auto; aspect-ratio: 1; top: 37%; left: 50%; translate: -50% -50%; }
+.live-mood-art :is(.mood-pulse,.mood-heartbeat,.mood-breathe,.mood-sway,.mood-twinkle,.mood-rise,.mood-wave,.mood-spin,.mood-spin-reverse) {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation-duration: var(--mood-duration);
+  animation-iteration-count: infinite;
+  animation-timing-function: ease-in-out;
+}
+.mood-pulse { animation-name: mood-pulse; }
+.mood-heartbeat { animation-name: mood-heartbeat; }
+.mood-breathe { animation-name: mood-breathe; }
+.mood-sway { animation-name: mood-sway; }
+.mood-twinkle { animation-name: mood-twinkle; }
+.mood-rise { animation-name: mood-rise; }
+.mood-wave { animation-name: mood-wave; }
+.mood-spin { animation-name: mood-spin; animation-timing-function: linear !important; }
+.mood-spin-reverse { animation-name: mood-spin; animation-direction: reverse; animation-timing-function: linear !important; }
+.mood-draw { stroke-dasharray: 1; animation: mood-draw var(--mood-duration) ease-in-out infinite; }
+.mood-dashes { animation: mood-dashes var(--mood-duration) linear infinite; }
+@keyframes mood-pulse { 0%,100% { transform: scale(.94) rotate(-3deg); } 50% { transform: scale(1.04) rotate(3deg); } }
+@keyframes mood-heartbeat { 0%,35%,100% { transform: scale(1); } 15%,27% { transform: scale(1.07); } }
+@keyframes mood-breathe { 0%,100% { transform: scale(.88); } 50% { transform: scale(1.04); } }
+@keyframes mood-sway { 0%,100% { transform: rotate(-3deg) translateY(0); } 50% { transform: rotate(3deg) translateY(-3px); } }
+@keyframes mood-twinkle { 0%,100% { opacity: .4; } 50% { opacity: 1; } }
+@keyframes mood-rise { 0%,100% { opacity: .65; transform: translateY(2px); } 50% { opacity: 1; transform: translateY(-3px); } }
+@keyframes mood-wave { 0%,100% { transform: translateX(-3px); } 50% { transform: translateX(3px); } }
+@keyframes mood-spin { to { transform: rotate(360deg); } }
+@keyframes mood-draw { 0% { stroke-dashoffset: 1; } 55%,80% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: -1; } }
+@keyframes mood-dashes { to { stroke-dashoffset: -28; } }
+.live-mood-art[data-paused="true"] *, .live-motion-paused * { animation-play-state: paused !important; }
+@media (prefers-reduced-motion: reduce) {
+  .live-mood-art * { animation: none !important; }
+  .mood-draw { stroke-dasharray: none; }
+}

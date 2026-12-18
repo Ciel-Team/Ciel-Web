@@ -25,6 +25,11 @@ export type AudioLabSettings = {
   reverbPreDelay: number;
   reverbLowCut: number;
   equalizer: boolean;
+  equalizerMode: 'Dynamic' | 'Manual';
+  toneX: number;
+  toneY: number;
+  toneFocused: boolean;
+  balance: number;
   bands: number[];
 };
 
@@ -33,7 +38,7 @@ export const DEFAULT_AUDIO_LAB: AudioLabSettings = {
   eightD: false, eightDSpeed: 0.15, eightDDepth: 0.85,
   reverb: false, reverbMix: 0.5, reverbRoomSize: 0.55, reverbDamping: 0.45,
   reverbWet: 0.6, reverbDry: 1, reverbWidth: 1, reverbPreDelay: 12, reverbLowCut: 180,
-  equalizer: false, bands: [...FLAT_EQ],
+  equalizer: false, equalizerMode: 'Dynamic', toneX: 0, toneY: 0, toneFocused: false, balance: 0, bands: [...FLAT_EQ],
 };
 
 const ranges = {
@@ -71,6 +76,11 @@ export function normalizeAudioLab(saved: Partial<AudioLabSettings>): AudioLabSet
     const value = result[key];
     result[key] = Number.isFinite(value) ? Math.max(min, Math.min(max, value)) : DEFAULT_AUDIO_LAB[key];
   }
+  result.equalizerMode = result.equalizerMode === 'Manual' ? 'Manual' : 'Dynamic';
+  result.toneX = Number.isFinite(result.toneX) ? Math.round(Math.max(-5, Math.min(5, result.toneX))) : 0;
+  result.toneY = Number.isFinite(result.toneY) ? Math.round(Math.max(-5, Math.min(5, result.toneY))) : 0;
+  result.toneFocused = result.toneFocused === true;
+  result.balance = Number.isFinite(result.balance) ? Math.max(-1, Math.min(1, result.balance)) : 0;
   result.spatialMode = SPATIAL_MODES.includes(result.spatialMode) ? result.spatialMode : 'Widen';
   for (const key of ['spatial', 'eightD', 'reverb', 'equalizer'] as const) result[key] = result[key] === true;
   result.bands = EQ_FREQUENCIES.map((_, i) => clampBand(result.bands?.[i] ?? 0));
@@ -85,6 +95,8 @@ function readSettings(): AudioLabSettings {
       return normalizeAudioLab({ ...saved, eightD: saved.spatial, spatial: false,
         reverbMix: clampAmount(saved.reverbAmount ?? 25) / 100 });
     }
+    // Preserve existing manually tuned equalizers when upgrading.
+    if (!('equalizerMode' in saved) && saved.equalizer && saved.bands?.some(gain => gain !== 0)) return normalizeAudioLab({ ...saved, equalizerMode: 'Manual' });
     return normalizeAudioLab(saved);
   } catch { return normalizeAudioLab({}); }
 }

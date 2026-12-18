@@ -1,0 +1,141 @@
+diff --git a/auth/schema.sql b/auth/schema.sql
+index 5a26df7..2acd807 100644
+--- a/auth/schema.sql
++++ b/auth/schema.sql
+@@ -2,3 +2,4 @@ CREATE TABLE IF NOT EXISTS pairing_codes (hash TEXT PRIMARY KEY, expires INTEGER
+ CREATE TABLE IF NOT EXISTS devices (id TEXT PRIMARY KEY, jwk TEXT NOT NULL, created INTEGER NOT NULL, revoked INTEGER NOT NULL DEFAULT 0);
+ CREATE TABLE IF NOT EXISTS challenges (challenge TEXT PRIMARY KEY, expires INTEGER NOT NULL);
+ CREATE INDEX IF NOT EXISTS challenges_expiry ON challenges(expires);
++CREATE TABLE IF NOT EXISTS device_delegations (child_id TEXT PRIMARY KEY, parent_id TEXT NOT NULL);
+diff --git a/auth/worker.js b/auth/worker.js
+index 7897aff..8699cd8 100644
+--- a/auth/worker.js
++++ b/auth/worker.js
+@@ -1,4 +1,4 @@
+-import { ISSUER, AUDIENCE, b64, unb64, hash } from '../shared/auth.js';
++import { ISSUER, AUDIENCE, b64, unb64, hash, verify } from '../shared/auth.js';
+ import {verifyAndroidAttestation} from './android-attestation.js';
+ const enc = new TextEncoder();
+ const json = (data, status=200) => Response.json(data, {status,headers:{'cache-control':'no-store','x-content-type-options':'nosniff'}});
+@@ -51,7 +51,7 @@ export default {
+         ]);
+         return json({challenge,serverTime:now});
+       }
+-      if (request.method !== 'POST' || !['/v1/pair','/v1/session','/v1/attest-android'].includes(url.pathname)) return json({error:'not_found'},404);
++      if (request.method !== 'POST' || !['/v1/pair','/v1/session','/v1/attest-android','/v1/delegate'].includes(url.pathname)) return json({error:'not_found'},404);
+       const limit=url.pathname==='/v1/attest-android' ? 80000 : 4096;
+       if (Number(request.headers.get('content-length') || 0) > limit) return json({error:'bad_request'},413);
+       const raw = await request.text();
+@@ -60,7 +60,27 @@ export default {
+       const {jwk,id} = await verifyChallenge(body);
+       const challenge = await env.DB.prepare('DELETE FROM challenges WHERE challenge = ? AND expires > ? RETURNING challenge').bind(body.challenge,now).first();
+       if (!challenge) return json({error:'invalid_challenge',message:'Request a new challenge'},401);
+-      if (url.pathname === '/v1/attest-android') {
++      if (url.pathname === '/v1/delegate') {
++        const {key,kid,publicKey: signingPublic} = await signer(env);
++        const verifyKey = await crypto.subtle.importKey('jwk', signingPublic, 'Ed25519', false, ['verify']);
++        if (await verify(request, async requested => requested === kid ? verifyKey : undefined))
++          return json({error:'unauthorized',message:'An authorized parent device is required'},401);
++        const claims = JSON.parse(new TextDecoder().decode(unb64(request.headers.get('X-Ciel-Token').split('.')[1])));
++        const parent = publicKey(claims.cnf?.jwk);
++        const parentId = await hash(JSON.stringify(parent));
++        if (claims.sub !== parentId || parentId === id || typeof body.parentSignature !== 'string')
++          return json({error:'unauthorized'},401);
++        const parentKey = await crypto.subtle.importKey('jwk', parent, {name:'ECDSA',namedCurve:'P-256'}, false, ['verify']);
++        const signature = unb64(body.parentSignature);
++        if (signature.length !== 64 || !await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'}, parentKey, signature,
++          enc.encode('ciel-delegate/v1\n'+body.challenge+'\n'+id)))
++          return json({error:'unauthorized'},401);
++        const result = await env.DB.batch([
++          env.DB.prepare('INSERT INTO devices (id,jwk,created) SELECT ?,?,? FROM devices WHERE id = ? AND revoked = 0 AND NOT EXISTS (SELECT 1 FROM device_delegations WHERE child_id = ?)').bind(id,JSON.stringify(jwk),now,parentId,parentId),
++          env.DB.prepare('INSERT INTO device_delegations (child_id,parent_id) SELECT ?,? WHERE EXISTS (SELECT 1 FROM devices WHERE id = ? AND created = ?)').bind(id,parentId,id,now),
++        ]);
++        if (!result[0].meta.changes) return json({error:'unpaired',message:'Parent device is no longer authorized'},401);
++      } else if (url.pathname === '/v1/attest-android') {
+         try { await verifyAndroidAttestation(body.certificateChain,body.challenge,jwk); }
+         catch { return json({error:'attestation_failed',message:'This device could not verify the Ciel app'},401); }
+         await env.DB.prepare('INSERT OR IGNORE INTO devices (id,jwk,created) VALUES (?,?,?)').bind(id,JSON.stringify(jwk),now).run();
+@@ -75,7 +95,7 @@ export default {
+         ]);
+         if (!result[0].meta.changes) return json({error:'invalid_code',message:'Pairing code is invalid or expired'},401);
+       } else {
+-        const device = await env.DB.prepare('SELECT id FROM devices WHERE id = ? AND revoked = 0').bind(id).first();
++        const device = await env.DB.prepare('SELECT id FROM devices WHERE id = ? AND revoked = 0 AND NOT EXISTS (SELECT 1 FROM device_delegations d LEFT JOIN devices p ON p.id = d.parent_id WHERE d.child_id = devices.id AND (p.id IS NULL OR p.revoked != 0))').bind(id).first();
+         if (!device) return json({error:'unpaired',message:'Pair this device with a code first'},401);
+       }
+       return await issue(env,jwk,id);
+diff --git a/shared/auth.js b/shared/auth.js
+index 19be515..860258a 100644
+--- a/shared/auth.js
++++ b/shared/auth.js
+@@ -33,7 +33,7 @@ async function keyFor(kid) {
+   }
+   return keys.get(kid);
+ }
+-export async function verify(request) {
++export async function verify(request, resolveKey = keyFor) {
+   const token = request.headers.get('X-Ciel-Token'), proof = request.headers.get('X-Ciel-Proof');
+   if (!token || !proof) return 'missing';
+   try {
+@@ -42,7 +42,7 @@ export async function verify(request) {
+     const h = decode(parts[0]);
+     if (h.alg !== 'EdDSA' || typeof h.kid !== 'string') return 'invalid_token';
+     let key;
+-    try { key = await keyFor(h.kid); } catch { return 'unavailable'; }
++    try { key = await resolveKey(h.kid); } catch { return 'unavailable'; }
+     if (!key || !await crypto.subtle.verify('Ed25519', key, unb64(parts[2]), enc.encode(parts[0]+'.'+parts[1]))) return 'invalid_token';
+     const c = decode(parts[1]), now = Math.floor(Date.now()/1000);
+     if (c.iss !== ISSUER || c.aud !== AUDIENCE || c.sl !== 'paired' ||
+diff --git a/tests/pairing.test.js b/tests/pairing.test.js
+index 847385c..7b7e530 100644
+--- a/tests/pairing.test.js
++++ b/tests/pairing.test.js
+@@ -65,6 +65,37 @@ test('pair once, refresh with the same key, verify a host proof and reject revok
+       assert.equal(await verify(new Request('https://hires.ciel.party/search', { headers })), null);
+       assert.equal(await verify(new Request('https://flaclo.ciel.party/search', { headers })), 'invalid_proof');
+     } finally { globalThis.fetch = originalFetch; }
++    const child = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
++    const childJwk = await crypto.subtle.exportKey('jwk', child.publicKey);
++    const childKey = { kty: childJwk.kty, crv: childJwk.crv, x: childJwk.x, y: childJwk.y };
++    const childId = await hash(JSON.stringify(childKey));
++    const enc = new TextEncoder();
++    const childChallenge = async () => {
++      const { challenge } = await (await call('/v1/challenge')).json();
++      const signature = b64(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, child.privateKey,
++        enc.encode('ciel-pair-session/v1\n' + challenge)));
++      const parentSignature = b64(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, device.privateKey,
++        enc.encode('ciel-delegate/v1\n' + challenge + '\n' + childId)));
++      return { challenge, publicKey: childKey, signature, parentSignature };
++    };
++    const timestamp2 = Date.now();
++    const parentProof = b64(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, device.privateKey,
++      enc.encode('ciel-addon-proof/v1\naddon-auth.ciel.party\n' + timestamp2 + '\n' + await hash(token))));
++    const delegate = (body, proof = parentProof) => worker.fetch(new Request('https://addon-auth.ciel.party/v1/delegate', {
++      method: 'POST', body: JSON.stringify(body),
++      headers: { 'X-Ciel-Token': token, 'X-Ciel-Proof': 'v1.' + timestamp2 + '.' + proof },
++    }), env);
++    assert.equal((await call('/v1/delegate', await childChallenge())).status, 401);
++    const invalid = await childChallenge();
++    invalid.parentSignature = b64(new Uint8Array(64));
++    assert.notEqual((await delegate(invalid)).status, 200);
++    const approval = await childChallenge();
++    assert.equal((await delegate(approval)).status, 200);
++    assert.equal((await delegate(approval)).status, 401);
++    const childSession = await childChallenge();
++    assert.equal((await call('/v1/session', childSession)).status, 200);
++    env.DB.db.prepare('UPDATE devices SET revoked = 1 WHERE id != ?').run(childId);
++    assert.equal((await call('/v1/session', await childChallenge())).status, 401);
+     env.DB.db.prepare('UPDATE devices SET revoked = 1').run();
+     assert.equal((await call('/v1/session', await signedChallenge())).status, 401);
+   } finally { env.DB.db.close(); }
+diff --git a/tools/setup-guide-readme.mjs b/tools/setup-guide-readme.mjs
+index bc4de43..7d5553a 100644
+--- a/tools/setup-guide-readme.mjs
++++ b/tools/setup-guide-readme.mjs
+@@ -19,5 +19,5 @@ for (const addon of catalog.addons.filter(a=>a.status==='deployed')) {
+ }
+ const path=new URL('../docs/addon-setup.md',import.meta.url), content=out.join('\n');
+ if (process.argv.includes('--check')) {
+-  if (await readFile(path,'utf8')!==content) throw Error('Addon setup guide is out of date');
++  if ((await readFile(path,'utf8')).replace(/\r\n/g,'\n')!==content) throw Error('Addon setup guide is out of date');
+ } else await writeFile(path,content);

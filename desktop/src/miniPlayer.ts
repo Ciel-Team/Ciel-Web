@@ -1,11 +1,10 @@
-import { app, BrowserWindow, ipcMain, screen, type Rectangle, type NativeImage } from 'electron';
+import { BrowserWindow, ipcMain, screen, type Rectangle, type NativeImage } from 'electron';
 import { join } from 'node:path';
 import { normalizeMiniPlayerState, parseMiniPlayerAction, type MiniPlayerState } from './miniPlayerProtocol';
 import {
   easeMiniPlayerResize, miniPlayerPanelBounds, miniPlayerVisibleShape, normalizeMiniPlayerPanel,
   type MiniPlayerPanel, type MiniPlayerPanelData,
 } from './miniPlayerPanels';
-import { setUpThumbar, type ThumbarController } from './thumbar';
 
 interface MiniPlayerOptions {
   origin: string;
@@ -13,24 +12,18 @@ interface MiniPlayerOptions {
   isMain: (event: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent) => boolean;
   getMain: () => BrowserWindow | null;
   showMain: () => void;
-  taskbar: boolean;
-  appId?: string;
-  previewArgument?: string;
 }
 
 export function setUpMiniPlayer(options: MiniPlayerOptions) {
   let window: BrowserWindow | null = null;
   let bounds: Rectangle | null = null;
   let state: MiniPlayerState | null = null;
-  let taskbar = options.taskbar && process.platform !== 'darwin';
-  let thumbar: ThumbarController | null = null;
   let hiddenMain = false;
   let panel: MiniPlayerPanel = null;
   let panelData: MiniPlayerPanelData | null = null;
   let resizeTimer: ReturnType<typeof setInterval> | null = null;
   let fixedViewport = false;
   let reveal = 0;
-  let reopenAfterClose = false;
 
   const stopResize = () => {
     if (resizeTimer) clearInterval(resizeTimer);
@@ -66,7 +59,6 @@ export function setUpMiniPlayer(options: MiniPlayerOptions) {
   };
 
   const hideMainForDesktop = () => {
-    if (taskbar) return;
     const main = options.getMain();
     if (main && !main.isDestroyed()) {
       hiddenMain = true;
@@ -81,29 +73,6 @@ export function setUpMiniPlayer(options: MiniPlayerOptions) {
   const sendState = () => {
     if (window && !window.isDestroyed() && state) window.webContents.send('mini-player:state', state);
   };
-  const updateTaskbar = () => {
-    if (!window || window.isDestroyed()) return;
-    if (process.platform !== 'darwin') window.setSkipTaskbar(!taskbar);
-    if (taskbar) {
-      if (!thumbar) {
-        thumbar = setUpThumbar(() => window, (type) => {
-          if (type === 'previous' || type === 'togglePlay' || type === 'next')
-            notifyMain('mini-player:action', { type });
-        }, true);
-        thumbar.attach(window);
-      }
-      thumbar.update({
-        hasTrack: Boolean(state?.title), playing: state?.playing ?? false,
-        hasNext: state?.hasNext ?? false, shuffle: false, repeat: 'off',
-      });
-      thumbar.apply();
-    } else {
-      if (thumbar && process.platform === 'win32') window.setThumbarButtons([]);
-      thumbar?.dispose();
-      thumbar = null;
-    }
-  };
-
   const open = () => {
     if (window && !window.isDestroyed()) {
       if (window.isMinimized()) window.restore();
@@ -114,7 +83,7 @@ export function setUpMiniPlayer(options: MiniPlayerOptions) {
     }
     const area = screen.getPrimaryDisplay().workArea;
     const width = 420;
-    const tryFixed = process.platform === 'win32' && !taskbar && area.height >= 428;
+    const tryFixed = process.platform === 'win32' && area.height >= 428;
     const height = tryFixed ? 428 : 198;
     const saved = bounds && screen.getAllDisplays().some(({ workArea: a }) =>
       bounds!.x >= a.x && bounds!.y >= a.y &&
@@ -125,8 +94,8 @@ export function setUpMiniPlayer(options: MiniPlayerOptions) {
         y: Math.max(area.y, area.y + area.height - height - 24),
       }),
       width, height, frame: false, resizable: false, maximizable: false,
-      fullscreenable: false, alwaysOnTop: true, skipTaskbar: !taskbar,
-      transparent: !taskbar, backgroundColor: taskbar ? '#25202b' : '#00000000', show: false,
+      fullscreenable: false, alwaysOnTop: true, skipTaskbar: true,
+      transparent: true, backgroundColor: '#00000000', show: false,
       title: 'Ciel Mini Player', icon: options.icon,
       webPreferences: {
         preload: join(__dirname, 'miniPlayerPreload.cjs'),
@@ -146,15 +115,6 @@ export function setUpMiniPlayer(options: MiniPlayerOptions) {
       }
     }
     if (process.platform === 'darwin') created.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
-    if (process.platform === 'win32' && taskbar) created.setAppDetails({
-      appId: `${options.appId ?? 'app.ciel.haze'}.miniplayer`,
-      ...(app.isPackaged && {
-        relaunchCommand: `"${process.execPath}" --mini-player${options.previewArgument ? ` ${options.previewArgument}` : ''}`,
-        relaunchDisplayName: 'Ciel Mini Player',
-        appIconPath: process.execPath,
-      }),
-    });
-    if (process.platform === 'win32' && taskbar) created.setThumbnailToolTip('Ciel Mini Player');
     created.setAlwaysOnTop(true, 'floating');
     created.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     created.webContents.on('will-navigate', (event) => event.preventDefault());
@@ -162,7 +122,6 @@ export function setUpMiniPlayer(options: MiniPlayerOptions) {
       if (created.isDestroyed()) return;
       created.show();
       hideMainForDesktop();
-      updateTaskbar();
       sendState();
     });
     created.webContents.on('did-finish-load', sendState);
@@ -170,8 +129,6 @@ export function setUpMiniPlayer(options: MiniPlayerOptions) {
       stopResize();
       panel = null;
       panelData = null;
-      thumbar?.dispose();
-      thumbar = null;
       window = null;
       notifyMain('mini-player:visibility', false);
       notifyMain('mini-player:panel', null);
@@ -180,10 +137,6 @@ export function setUpMiniPlayer(options: MiniPlayerOptions) {
         options.showMain();
       }
       hiddenMain = false;
-      if (reopenAfterClose) {
-        reopenAfterClose = false;
-        open();
-      }
     });
     created.on('move', () => { if (!created.isDestroyed()) bounds = created.getBounds(); });
     notifyMain('mini-player:visibility', true);
@@ -213,9 +166,6 @@ export function setUpMiniPlayer(options: MiniPlayerOptions) {
     if (!next) return;
     state = next;
     sendState();
-    thumbar?.update({
-      hasTrack: Boolean(state.title), playing: state.playing, hasNext: state.hasNext, shuffle: false, repeat: 'off',
-    });
   });
   ipcMain.on('mini-player:command', (event, raw: unknown) => {
     if (!window || event.sender !== window.webContents) return;
@@ -234,7 +184,7 @@ export function setUpMiniPlayer(options: MiniPlayerOptions) {
     if (action.type === 'close') window.close();
     else if (action.type === 'openMain') {
       hiddenMain = false;
-      if (!taskbar) window.close();
+      window.close();
       options.showMain();
     }
     else notifyMain('mini-player:action', action);
@@ -244,28 +194,10 @@ export function setUpMiniPlayer(options: MiniPlayerOptions) {
     open,
     isOpen: () => Boolean(window && !window.isDestroyed()),
     close() {
-      reopenAfterClose = false;
       hiddenMain = false;
       if (window && !window.isDestroyed()) window.close();
     },
-    setTaskbar(enabled: boolean) {
-      const next = enabled && process.platform !== 'darwin';
-      if (taskbar === next) return;
-      taskbar = next;
-      if (taskbar && hiddenMain) {
-        hiddenMain = false;
-        options.showMain();
-      }
-      if (window && !window.isDestroyed()) {
-        // Windows needs the taskbar style and a non-layered window at creation.
-        reopenAfterClose = true;
-        window.close();
-      } else if (taskbar) open();
-    },
     dispose() {
-      reopenAfterClose = false;
-      thumbar?.dispose();
-      thumbar = null;
       if (window && !window.isDestroyed()) window.close();
     },
   };

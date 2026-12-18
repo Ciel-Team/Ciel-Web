@@ -1,6 +1,7 @@
 import { EQ_FREQUENCIES, type AudioLabSettings } from '@/state/audioLab';
 import { createSpatialAudioGraph } from './spatialAudioGraph';
 import { createReverbAudioGraph } from './reverbAudioGraph';
+import { createToneShelf } from './toneShelves';
 
 /** Apply equalization, spatial processing, 8D movement and room reverb to the shared mixer. */
 export function createAudioLabGraph(ctx: AudioContext, input: AudioNode, output: AudioNode) {
@@ -11,8 +12,18 @@ export function createAudioLabGraph(ctx: AudioContext, input: AudioNode, output:
   }));
   let previous: AudioNode = headroom;
   for (const band of bands) { previous.connect(band); previous = band; }
+  const toneMid = new BiquadFilterNode(ctx, { type: 'peaking', frequency: Math.min(1000, ctx.sampleRate * .45), Q: .7, gain: 0 });
+  const toneHighOut = new GainNode(ctx);
+  const low = createToneShelf(ctx, previous, toneMid, 'low', 250);
+  const high = createToneShelf(ctx, toneMid, toneHighOut, 'high', 4000);
+  const balanceSplit = new ChannelSplitterNode(ctx, { numberOfOutputs: 2 });
+  const balanceMerge = new ChannelMergerNode(ctx, { numberOfInputs: 2 });
+  const balanceLeft = new GainNode(ctx), balanceRight = new GainNode(ctx);
+  toneHighOut.connect(balanceSplit);
+  balanceSplit.connect(balanceLeft, 0); balanceSplit.connect(balanceRight, 1);
+  balanceLeft.connect(balanceMerge, 0, 0); balanceRight.connect(balanceMerge, 0, 1);
   const spatialOut = new GainNode(ctx);
-  const spatial = createSpatialAudioGraph(ctx, previous, spatialOut);
+  const spatial = createSpatialAudioGraph(ctx, balanceMerge, spatialOut);
 
   const split = new ChannelSplitterNode(ctx, { numberOfOutputs: 2 });
   const merge = new ChannelMergerNode(ctx, { numberOfInputs: 2 });
@@ -38,9 +49,19 @@ export function createAudioLabGraph(ctx: AudioContext, input: AudioNode, output:
   const reverb = createReverbAudioGraph(ctx, reverbIn, output);
   function apply(settings: AudioLabSettings) {
     const smooth = (param: AudioParam, value: number) => param.setTargetAtTime(value, ctx.currentTime, .025);
-    const gains = bands.map((_, i) => settings.equalizer ? (settings.bands[i] ?? 0) : 0);
+    const dynamic = settings.equalizer && settings.equalizerMode === 'Dynamic';
+    const gains = bands.map((_, i) => settings.equalizer && !dynamic ? (settings.bands[i] ?? 0) : 0);
+    const tilt = dynamic ? settings.toneX * 1.2 : 0;
+    const contour = dynamic ? settings.toneY * 1.2 : 0;
+    low.apply(-tilt, settings.toneFocused ? .9 : .5);
+    high.apply(tilt, settings.toneFocused ? .9 : .5);
+    smooth(toneMid.gain, contour);
+    smooth(toneMid.Q, settings.toneFocused ? 2.2 : .7);
+    const balance = settings.equalizer ? settings.balance : 0;
+    smooth(balanceLeft.gain, 1 - Math.max(0, balance));
+    smooth(balanceRight.gain, 1 + Math.min(0, balance));
     bands.forEach((band, i) => smooth(band.gain, gains[i]!));
-    smooth(headroom.gain, Math.pow(10, -Math.max(0, ...gains) / 20));
+    smooth(headroom.gain, Math.pow(10, -Math.max(0, ...gains, Math.abs(tilt) + Math.max(0, contour)) / 20));
     spatial.apply(settings);
     smooth(oscillator.frequency, settings.eightDSpeed);
     smooth(depth.gain, settings.eightDDepth);
@@ -49,9 +70,9 @@ export function createAudioLabGraph(ctx: AudioContext, input: AudioNode, output:
     reverb.apply(settings);
   }
   function dispose() {
-    oscillator.stop(); spatial.dispose(); reverb.dispose();
+    oscillator.stop(); spatial.dispose(); reverb.dispose(); low.dispose(); high.dispose();
     input.disconnect(headroom);
-    for (const node of [headroom, ...bands, spatialOut, split, merge, left, right, orbit, bypass,
+    for (const node of [headroom, ...bands, toneMid, toneHighOut, balanceSplit, balanceMerge, balanceLeft, balanceRight, spatialOut, split, merge, left, right, orbit, bypass,
       reverbIn, oscillator, depth, ...shapers]) node.disconnect();
   }
   return { apply, dispose };

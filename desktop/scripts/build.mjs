@@ -91,6 +91,25 @@ await build({
 
 await build({
   ...common,
+  entryPoints: [`${root}src/taskbarWidgetPreload.ts`],
+  outfile: `${root}out/taskbarWidgetPreload.cjs`,
+  platform: 'browser',
+  target: 'chrome130',
+  format: 'cjs',
+});
+await build({
+  ...common,
+  entryPoints: [`${root}src/taskbarWidgetRenderer.ts`],
+  outfile: `${root}out/taskbarWidgetRenderer.js`,
+  platform: 'browser',
+  target: 'chrome130',
+  format: 'iife',
+});
+cpSync(`${root}src/taskbarWidget.html`, `${root}out/taskbarWidget.html`);
+cpSync(`${appDir}public/brand/waves-white-transparent.svg`, `${root}out/taskbarBrand.svg`);
+
+await build({
+  ...common,
   entryPoints: [`${root}src/wasapiHost.ts`],
   outfile: `${root}out/wasapiHost.cjs`,
   platform: 'node',

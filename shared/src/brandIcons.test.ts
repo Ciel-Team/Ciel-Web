@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { BRAND_ICONS, DEFAULT_BRAND_ICON, brandIconUrl, parseBrandIcon } from './brandIcons';
+import { BRAND_ICONS, DEFAULT_BRAND_ICON, brandIconUrl, parseBrandIcon, themeBrandIcon } from './brandIcons';
+
+it('selects a contrasting transparent mark for the resolved theme', () => {
+  expect(themeBrandIcon(false)).toBe('black-transparent');
+  expect(themeBrandIcon(true)).toBe('white-transparent');
+});
 
 describe('Ciel brand icons', () => {
   it('offers only the four supplied variants and defaults to rounded black on white', () => {

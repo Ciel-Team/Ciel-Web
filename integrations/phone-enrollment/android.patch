@@ -1,0 +1,123 @@
+diff --git a/apps/android/src/main/java/app/ciel/haze/connect/ConnectProtocol.kt b/apps/android/src/main/java/app/ciel/haze/connect/ConnectProtocol.kt
+index 57d3425..2ad2899 100644
+--- a/apps/android/src/main/java/app/ciel/haze/connect/ConnectProtocol.kt
++++ b/apps/android/src/main/java/app/ciel/haze/connect/ConnectProtocol.kt
+@@ -209,6 +209,19 @@ data class AddonRelayRequest(val id: String, val url: String) : ConnectMessage
+ @kotlinx.serialization.SerialName("addonRelayResponse")
+ data class AddonRelayResponse(val id: String, val status: Int, val body: String, val contentType: String? = null) : ConnectMessage
+ 
++@Serializable
++@kotlinx.serialization.SerialName("addonEnrollRequest")
++data class AddonEnrollRequest(
++    val id: String, val challenge: String, val publicKey: Map<String, String>,
++    val signature: String, val childId: String,
++) : ConnectMessage
++
++@Serializable
++@kotlinx.serialization.SerialName("addonEnrollResponse")
++data class AddonEnrollResponse(
++    val id: String, val token: String? = null, val expiresAt: Long? = null, val serverTime: Long? = null,
++) : ConnectMessage
++
+ /** A song liked or unliked on one device, so the other's star follows at once. */
+ @Serializable
+ @kotlinx.serialization.SerialName("favorite")
+diff --git a/apps/android/src/main/java/app/ciel/haze/connect/LanConnect.kt b/apps/android/src/main/java/app/ciel/haze/connect/LanConnect.kt
+index be44256..e24ccf8 100644
+--- a/apps/android/src/main/java/app/ciel/haze/connect/LanConnect.kt
++++ b/apps/android/src/main/java/app/ciel/haze/connect/LanConnect.kt
+@@ -170,7 +170,7 @@ object LanConnect {
+         _paired.value = s.paired()
+         scope.launch {
+             SourceRegistry.configs.collect {
+-                val message = Addons(localAddons(), relayVersion = 1)
++                val message = Addons(localAddons(), relayVersion = 2)
+                 sessions.values.forEach { session -> session.send(message) }
+             }
+         }
+@@ -674,13 +674,18 @@ object LanConnect {
+                 _paired.value = store?.paired().orEmpty()
+                 updatePeer(from) { it.copy(name = message.name) }
+             }
+-            AddonsRequest -> sessions[from]?.send(Addons(localAddons(), relayVersion = 1))
++            AddonsRequest -> sessions[from]?.send(Addons(localAddons(), relayVersion = 2))
+             is Addons -> updatePeer(from) { it.copy(addons = message.addons) }
+             is AddonRelayRequest -> scope.launch {
+                 val answer = ConnectAddonRelay.answer(message)
+                 sessions[from]?.send(answer)
+             }
+             is AddonRelayResponse -> Unit
++            is AddonEnrollRequest -> scope.launch {
++                val answer = ConnectAddonEnrollment.answer(message)
++                sessions[from]?.send(answer)
++            }
++            is AddonEnrollResponse -> Unit
+             is ConnectError -> speaker?.takeIf { it.peerId == from }?.onError(message)
+             is Ping -> sessions[from]?.send(Pong(message.at))
+             is LyricsRequest -> scope.launch { answerLyrics(from, message) }
+diff --git a/apps/android/src/main/java/app/ciel/haze/data/sources/addon/AddonAuth.kt b/apps/android/src/main/java/app/ciel/haze/data/sources/addon/AddonAuth.kt
+index 08bb472..1a21873 100644
+--- a/apps/android/src/main/java/app/ciel/haze/data/sources/addon/AddonAuth.kt
++++ b/apps/android/src/main/java/app/ciel/haze/data/sources/addon/AddonAuth.kt
+@@ -131,6 +131,34 @@ object AddonAuth {
+         }
+     }
+ 
++    /** Approve a paired computer's own key without exporting the Android Keystore key. */
++    internal suspend fun enrollDesktop(
++        challenge: String, publicKey: Map<String, String>, signature: String, childId: String,
++    ): Pair<String, Long> = withContext(Dispatchers.IO) {
++        require(challenge.matches(Regex("[A-Za-z0-9_-]{43}")) && childId.matches(Regex("[A-Za-z0-9_-]{43}")))
++        require(publicKey.keys == setOf("kty", "crv", "x", "y"))
++        val base = BuildConfig.ADDON_AUTH_URL
++        val host = java.net.URI(base).host ?: error("Invalid authorization service")
++        val current = session(null)
++        val key = keyStore().getKey(current.alias, null) as PrivateKey
++        val parentSignature = Signature.getInstance("SHA256withECDSA").run {
++            initSign(key)
++            update("ciel-delegate/v1\n$challenge\n$childId".toByteArray(Charsets.UTF_8))
++            b64url(derToRaw(sign()))
++        }
++        val body = buildJsonObject {
++            put("challenge", challenge)
++            put("publicKey", buildJsonObject { publicKey.forEach { (k, v) -> put(k, v) } })
++            put("signature", signature)
++            put("parentSignature", parentSignature)
++        }
++        val request = Request.Builder().url("$base/v1/delegate")
++            .header(TOKEN_HEADER, current.token).header(PROOF_HEADER, proof(current, normalizeHost(host)))
++            .post(body.toString().toRequestBody("application/json".toMediaType())).build()
++        val answer = json.decodeFromString<AttestResponse>(call(request))
++        answer.token to answer.expiresAt
++    }
++
+     internal fun normalizeTesterCode(raw: String?): String =
+         raw.orEmpty().uppercase().filter { it in 'A'..'Z' || it in '0'..'9' }
+ 
+diff --git a/apps/android/src/main/java/app/ciel/haze/connect/ConnectAddonEnrollment.kt b/apps/android/src/main/java/app/ciel/haze/connect/ConnectAddonEnrollment.kt
+new file mode 100644
+index 0000000..dac71d7
+--- /dev/null
++++ b/apps/android/src/main/java/app/ciel/haze/connect/ConnectAddonEnrollment.kt
+@@ -0,0 +1,21 @@
++package app.ciel.haze.connect
++
++import app.ciel.haze.data.sources.addon.AddonAuth
++import kotlinx.coroutines.CancellationException
++
++/** Called only for messages received over an established, paired Connect session. */
++internal object ConnectAddonEnrollment {
++    suspend fun answer(request: AddonEnrollRequest): AddonEnrollResponse {
++        if (request.id.length > 128) return AddonEnrollResponse(request.id)
++        return try {
++            val (token, expiresAt) = AddonAuth.enrollDesktop(
++                request.challenge, request.publicKey, request.signature, request.childId,
++            )
++            AddonEnrollResponse(request.id, token, expiresAt)
++        } catch (e: CancellationException) {
++            throw e
++        } catch (_: Exception) {
++            AddonEnrollResponse(request.id)
++        }
++    }
++}

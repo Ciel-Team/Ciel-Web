@@ -10,6 +10,7 @@ let host: HTMLDivElement;
 let root: Root;
 beforeEach(() => {
   localStorage.clear();
+  document.documentElement.dataset.theme = 'light';
   useBrandIcon.getState().setIcon('black-on-white-rounded');
   host = document.createElement('div');
   document.body.append(host);
@@ -20,10 +21,12 @@ afterEach(() => {
   host.remove();
 });
 
-it('updates the displayed mark and saves the chosen transparent icon', () => {
+it('uses transparent marks matching the resolved theme and preserves the desktop icon choice', async () => {
   act(() => root.render(<LogoMark />));
-  expect(host.querySelector('img')?.getAttribute('src')).toBe('/brand/waves-black-on-white-rounded.svg');
+  expect(host.querySelector('img')?.getAttribute('src')).toBe('/brand/waves-black-transparent.svg');
   act(() => useBrandIcon.getState().setIcon('white-transparent'));
+  expect(host.querySelector('img')?.getAttribute('src')).toBe('/brand/waves-black-transparent.svg');
+  await act(async () => { document.documentElement.dataset.theme = 'dark'; });
   expect(host.querySelector('img')?.getAttribute('src')).toBe('/brand/waves-white-transparent.svg');
   expect(localStorage.getItem('app.ciel.haze:brand-icon:v1')).toBe('white-transparent');
 });

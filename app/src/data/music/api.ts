@@ -110,6 +110,21 @@ export async function fetchSearch(query: string): Promise<SearchResults> {
   return mapSearch(await yt.music.search(query));
 }
 
+/** Search the regular YouTube video catalogue. */
+export async function searchYouTubeVideos(query: string): Promise<Track[]> {
+  const yt = await getInnertube();
+  const search = await yt.search(query, { type: 'video' });
+  return search.results.flatMap((node) => {
+    if (node.type !== 'Video') return [];
+    const video = node as unknown as YTNodes.Video;
+    if (!/^[A-Za-z0-9_-]{11}$/.test(video.video_id)) return [];
+    return [{ videoId: video.video_id, title: video.title.toString(),
+      artists: video.author?.name ? [{ name: video.author.name, id: video.author.id || null }] : [],
+      album: null, durationSec: video.duration?.seconds || null, explicit: false,
+      thumbnail: video.best_thumbnail?.url ?? video.thumbnails?.at(-1)?.url ?? null, index: null, plays: 'YouTube' }];
+  });
+}
+
 /** YouTube Music's Songs shelf for [query]: what an import or a match is chosen from. */
 export async function searchSongs(query: string, country?: string): Promise<Track[]> {
   const yt = country ? await getRegionalMusicClient(country) : await getMusicClient();
@@ -181,6 +196,16 @@ export async function fetchPlaylist(id: string): Promise<{ page: PlaylistPage; m
 }
 
 /** See All, moods and genres: whatever the browse id renders as. */
+/** Browse using the selected country’s feed context. */
+export async function fetchRegionalBrowse(link: BrowseLink, country: string): Promise<BrowsePage> {
+  return (await browsePageWithClient(await getRegionalMusicClient(country), link)).data;
+}
+
+export async function fetchRegionalPlaylist(id: string, country: string): Promise<PlaylistPage> {
+  const yt = await getRegionalMusicClient(country);
+  return mapPlaylist(id, await yt.music.getPlaylist(id));
+}
+
 export async function fetchBrowse({ browseId, params }: BrowseLink): Promise<BrowsePage> {
   const yt = await getMusicClient();
   return browseWithClient(yt, { browseId, params });
@@ -412,7 +437,14 @@ export interface Radio {
  * catalogue cuts. The seed's own row says which of the two it is.
  */
 export async function fetchRadio(videoId: string): Promise<Radio> {
-  const yt = await getMusicClient();
+  return radioWithClient(await getMusicClient(), videoId);
+}
+
+export async function fetchRegionalRadio(videoId: string, country: string): Promise<Radio> {
+  return radioWithClient(await getRegionalMusicClient(country), videoId);
+}
+
+async function radioWithClient(yt: Innertube, videoId: string): Promise<Radio> {
   const panel = await yt.music.getUpNext(videoId, true);
   const rows = panel.contents as unknown as Raw[];
   const seedCut = rows.flatMap(panelCuts).find((cut) => cut.video_id === videoId);

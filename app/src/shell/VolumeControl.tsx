@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
+import { LevelSlider } from '@/components/LevelSlider';
 import { VolumeIcon } from '@/components/icons/Transport';
 import { usePlayer } from '@/state/player';
 import { nextVolumeFromWheel } from './wheelVolume';
@@ -18,14 +19,6 @@ const slider = [
   'group/volhit absolute top-1/2 right-[var(--volume-gap,33px)] -mt-4 flex h-8 w-24 items-center',
   'pointer-events-none translate-x-2 opacity-0 transition-[opacity,translate]',
   'data-open:pointer-events-auto data-open:translate-none data-open:opacity-100',
-].join(' ');
-
-/** The level's track and thumb, filled to `--fill`; Karaoke's vocal slider wears it too. */
-export const rangeLook = [
-  '[&::-webkit-slider-runnable-track]:h-1 [&::-webkit-slider-runnable-track]:rounded-[2px] [&::-webkit-slider-runnable-track]:bg-[linear-gradient(to_right,var(--systemPrimary)_var(--fill),var(--systemQuaternary)_var(--fill))]',
-  '[&::-moz-range-track]:h-1 [&::-moz-range-track]:rounded-[2px] [&::-moz-range-track]:bg-[linear-gradient(to_right,var(--systemPrimary)_var(--fill),var(--systemQuaternary)_var(--fill))]',
-  '[&::-webkit-slider-thumb]:-mt-1 [&::-webkit-slider-thumb]:size-3 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:shadow-[0_0_2px_#0006]',
-  '[&::-moz-range-thumb]:size-3 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-white [&::-moz-range-thumb]:shadow-[0_0_2px_#0006]',
 ].join(' ');
 
 /** How long the level stays after the pointer leaves the row, in case it's on its way to the bar. */
@@ -82,49 +75,12 @@ export function VolumeControl({ open, onOpen, className, iconSize = 20 }: Volume
   const toggleMute = usePlayer((s) => s.toggleMute);
   const level = muted ? 0 : exclusiveActive ? 1 : volume;
   const wheelRef = useVolumeWheel(onOpen);
-  const [dragging, setDragging] = useState(false);
-
-  useEffect(() => {
-    if (!dragging) return;
-    const stop = () => setDragging(false);
-    window.addEventListener('pointerup', stop);
-    window.addEventListener('pointercancel', stop);
-    return () => {
-      window.removeEventListener('pointerup', stop);
-      window.removeEventListener('pointercancel', stop);
-    };
-  }, [dragging]);
-
   return (
     <span ref={wheelRef}>
-      <div className={slider} data-open={open || undefined} data-dragging={dragging || undefined}>
-        <div
-          className="relative h-1 w-full overflow-hidden rounded-pill bg-quaternary transition-[height] duration-120 ease-in-out group-hover/volhit:h-2 group-data-dragging/volhit:h-2 group-has-[:focus-visible]/volhit:outline-2 group-has-[:focus-visible]/volhit:outline-offset-2 group-has-[:focus-visible]/volhit:outline-key"
-          aria-hidden="true"
-        >
-          <div
-            className="size-full origin-left bg-secondary transition-[background-color] duration-120 ease-in-out group-hover/volhit:bg-primary group-data-dragging/volhit:bg-primary"
-            style={{ transform: `scaleX(${level})` }}
-          />
-        </div>
-        <input
-          className={`absolute inset-0 size-full opacity-0 ${exclusiveActive ? 'cursor-not-allowed' : 'cursor-pointer'}`}
-          type="range"
-          min={0}
-          max={1}
-          step={0.01}
-          value={level}
-          disabled={exclusiveActive}
-          title={exclusiveActive ? 'WASAPI Exclusive pass-through: adjust volume on your external DAC or speaker' : undefined}
-          aria-label="Volume"
-          tabIndex={open ? 0 : -1}
-          onPointerDown={() => {
-            if (!exclusiveActive) setDragging(true);
-          }}
-          onChange={(e) => {
-            if (!exclusiveActive) setVolume(Number(e.currentTarget.value));
-          }}
-        />
+      <div className={slider} data-open={open || undefined}>
+        <LevelSlider min={0} max={1} step={0.01} value={level} onChange={setVolume}
+          label="Volume" disabled={exclusiveActive} tabIndex={open ? 0 : -1} className="w-full"
+          title={exclusiveActive ? 'WASAPI Exclusive pass-through: adjust volume on your external DAC or speaker' : undefined} />
       </div>
       <button
         className={className}

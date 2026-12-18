@@ -35,3 +35,22 @@ it('does not relay disabled sources or to older phones', async () => {
   await expect(new AddonRelay({ snapshot, send }).request('https://example.com/search?q=test')).resolves.toBeNull();
   expect(send).not.toHaveBeenCalled();
 });
+
+it('tries another authorized phone when the first relay cannot serve a search', async () => {
+  const send = vi.fn((peer: string, message: SessionMessage) => {
+    if (message.t !== 'addonRelayRequest') return false;
+    queueMicrotask(() => relay.receive(peer, {
+      t: 'addonRelayResponse', id: message.id, status: peer === 'first' ? 503 : 200,
+      body: peer === 'first' ? '' : '{"tracks":[{"id":"1","title":"Yellow"}]}',
+    }));
+    return true;
+  });
+  const addon = { url: 'https://example.com', name: 'Example', relayEnabled: true };
+  const snapshot = () => ({ devices: ['first', 'second'].map((id) => ({
+    id, connected: true, addonRelayVersion: 1, addons: [addon],
+  })) }) as ConnectSnapshot;
+  const relay = new AddonRelay({ snapshot, send });
+  await expect(relay.request('https://example.com/search?q=Yellow')).resolves.toMatchObject({
+    status: 200, body: '{"tracks":[{"id":"1","title":"Yellow"}]}',
+  });
+});

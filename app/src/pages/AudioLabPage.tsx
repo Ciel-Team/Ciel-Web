@@ -1,6 +1,8 @@
 import { AudioLines, AudioWaveform, RotateCcw, SlidersHorizontal, Waves } from '@/components/icons/UiIcons';
 import { PageHeader } from '@/components/PageHeader';
+import { LevelSlider } from '@/components/LevelSlider';
 import { EQCurve } from '@/components/audio/EQCurve';
+import { DynamicToneBar } from '@/components/audio/DynamicToneBar';
 import { SPATIAL_MODES, useAudioLab, type AudioLabSettings } from '@/state/audioLab';
 import { usePlayer } from '@/state/player';
 import { Toggle } from './IntegrationSettings';
@@ -42,8 +44,8 @@ function Sliders({ specs, lab, disabled }: { specs: SliderSpec[]; lab: ReturnTyp
     {specs.map(({ key, label, min, max, step, format }) => (
       <label key={key} className="grid grid-cols-[minmax(100px,1fr)_minmax(80px,1.4fr)_68px] items-center gap-3 type-callout text-secondary">
         <span>{label}</span>
-        <input type="range" min={min} max={max} step={step} value={lab[key]} disabled={disabled}
-          aria-valuetext={format(lab[key])} onChange={(e) => lab.update({ [key]: Number(e.currentTarget.value) })} className="min-w-0 accent-key" />
+        <LevelSlider min={min} max={max} step={step} value={lab[key]} disabled={disabled} label={label}
+          valueText={format(lab[key])} onChange={(value) => lab.update({ [key]: value })} />
         <span className="text-right tabular-nums">{format(lab[key])}</span>
       </label>
     ))}
@@ -98,9 +100,30 @@ export default function AudioLabPage() {
         </section>
         <h2 className={settingsUi.sectionHeader}>Equalizer</h2>
         <section className={`${settingsUi.group} mb-4`}>
-          <Toggle label="Equalizer" detail="Shape five frequency bands with the interactive curve." icon={<SlidersHorizontal size={18} />}
+          <Toggle label="Equalizer" detail="Adjust tone dynamically or edit individual bands." icon={<SlidersHorizontal size={18} />}
             checked={lab.equalizer} disabled={disabled} onChange={(equalizer) => lab.update({ equalizer })} />
-          {lab.equalizer && <EQCurve disabled={disabled} />}
+          {lab.equalizer && <>
+            <Pills options={['Dynamic', 'Manual']} selected={lab.equalizerMode} disabled={disabled}
+              onSelect={(i) => lab.update({ equalizerMode: i === 0 ? 'Dynamic' : 'Manual' })} />
+            {lab.equalizerMode === 'Dynamic' ? <>
+              <DynamicToneBar disabled={disabled} />
+              <p className="px-4 pb-3 type-callout text-secondary">Drag either end to tilt the sound. Bend the middle to adjust midrange.</p>
+              <Pills options={['Broad', 'Focused']} selected={lab.toneFocused ? 'Focused' : 'Broad'} disabled={disabled}
+                onSelect={(i) => lab.update({ toneFocused: i === 1 })} />
+              <p className="px-4 py-3 type-callout text-secondary">{lab.toneFocused ? 'Focused changes a narrower range.' : 'Broad changes a wider range.'}</p>
+              <button type="button" disabled={disabled} onClick={() => lab.update({ toneX: 0, toneY: 0 })}
+                className="mx-4 mb-3 rounded-pill bg-quaternary px-3 py-1.5 type-callout text-secondary disabled:opacity-50">Reset tone</button>
+            </> : <EQCurve disabled={disabled} />}
+            <div className="border-t border-primary/10 px-4 py-3">
+              <label className="flex items-center gap-3 type-callout text-secondary">
+                <span>Left</span>
+                <LevelSlider min={-1} max={1} step={.01} value={lab.balance} disabled={disabled} label="Stereo balance" centered
+                  onChange={(n) => lab.update({ balance: Math.abs(n) < .04 ? 0 : n })} className="flex-1" />
+                <span>Right</span>
+                <span className="w-10 text-right tabular-nums">{lab.balance.toFixed(2)}</span>
+              </label>
+            </div>
+          </>}
         </section>
         <button type="button" className={settingsUi.secondaryButton} onClick={lab.reset}>
           <span className="inline-flex items-center gap-2"><RotateCcw size={15} /> Reset audio effects</span>

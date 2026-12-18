@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { PageHeader } from '@/components/PageHeader';
+import { MoodShelf, PickedForYou } from '@/components/music/LivePicks';
 import { CountryCharts } from '@/components/music/CountryCharts';
 import { useFeedCountries } from '@/state/feedCountries';
 import { Shelves, TrackShelf } from '@/components/music/ShelfView';
@@ -50,7 +51,9 @@ export default function HomePage() {
     return () => observer.disconnect();
   }, [home.hasNextPage, home.isFetchingNextPage, home.isFetchNextPageError, home.fetchNextPage]);
 
-  if (countries.length) return <><PageHeader title="Home" /><CountryCharts countries={countries} page="home" /></>;
+  if (countries.length) return <><PageHeader title="Home" />
+    {home.data && <PickedForYou shelves={home.data.pages.flatMap((page) => page.data)} history={[]} />}
+    <MoodShelf /><CountryCharts countries={countries} page="home" /></>;
 
   if (missing) {
     return (
@@ -78,8 +81,11 @@ export default function HomePage() {
   return (
     <>
       <PageHeader title="Home" />
+      <PickedForYou shelves={shelves} history={recent} />
       {recent.length > 0 && <TrackShelf title={RECENT_TITLE} to="/library/recent" tracks={recent} source={RECENT_SOURCE} />}
-      <Shelves shelves={shelves} />
+      <Shelves shelves={shelves.slice(0, 1)} />
+      <MoodShelf />
+      <Shelves shelves={shelves.slice(1)} />
       <div ref={sentinel} />
       {home.isFetchingNextPage && <ShelfSkeleton kind="square" />}
       {home.isFetchNextPageError && <LoadMoreError onRetry={() => void home.fetchNextPage()} />}

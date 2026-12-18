@@ -42,14 +42,9 @@
   box-shadow: inset 0 1px 0 #ffffff14;
 }
 .ciel-glass-dropdown { background: rgba(22, 27, 43, .76); }
-.ciel-search-header::before {
-  background: rgba(12, 17, 32, .25);
-  backdrop-filter: blur(18px) saturate(150%);
-}
 [data-theme="light"] .ciel-glass-sidebar,
 [data-theme="light"] .ciel-glass-search,
-[data-theme="light"] .ciel-glass-dropdown,
-[data-theme="light"] .ciel-search-header::before {
+[data-theme="light"] .ciel-glass-dropdown {
   background: rgba(255, 255, 255, .38);
   border-color: #00000020;
 }
@@ -89,9 +84,12 @@
   margin-bottom: 28px;
   border-radius: 23px;
   overflow: hidden;
-  box-shadow: 0 12px 40px #080c2460;
 }
 .ciel-welcome-mark img { width: 100%; height: 100%; }
+[data-theme="light"] .ciel-backdrop-welcome::after { background: rgba(255, 255, 255, .82); }
+[data-theme="light"] .ciel-welcome { color: #15151b; background: #f5f5fa; }
+[data-theme="light"] .ciel-welcome p,
+[data-theme="light"] .ciel-welcome-kicker { color: #34394b; }
 .ciel-welcome-kicker {
   display: flex;
   align-items: center;
@@ -245,4 +243,93 @@
   .ciel-shell, .ciel-sidebar, .ciel-sidebar-symbol svg, .ciel-sidebar .sidebar-label, .ciel-sidebar a,
   .ciel-sidebar button[aria-label="Account menu"], .ciel-sidebar .sidebar-heading,
   .ciel-sidebar .sidebar-collapse-toggle { transition: none !important; }
+}
+
+/* The search surface blends into the page and floats as a pill on scroll. */
+.ciel-scroll-search {
+  position: sticky;
+  top: 0;
+  z-index: calc(var(--z-default) + 5);
+  display: flex;
+  justify-content: center;
+  padding: 12px var(--body-gutter);
+}
+.ciel-scroll-search { pointer-events: none; }
+.ciel-scroll-search-inner {
+  width: min(100%, 620px);
+  pointer-events: auto;
+  transition: width .38s var(--motion-ease);
+}
+.ciel-scroll-search[data-floating="true"] .ciel-scroll-search-inner {
+  width: min(100%, 492px);
+}
+.ciel-scroll-search input[type="search"] {
+  background: transparent;
+  backdrop-filter: none;
+  border-color: transparent;
+  box-shadow: none;
+  border-radius: 12px;
+  transition: border-radius .38s var(--motion-ease), border-color .2s ease,
+    background-color .38s var(--motion-ease), box-shadow .38s var(--motion-ease);
+}
+.ciel-scroll-search[data-variant="default"][data-floating="true"] input[type="search"] {
+  border-radius: 999px;
+  background-color: var(--glassMaterialBackground);
+  backdrop-filter: blur(18px) saturate(150%);
+  border-color: var(--searchBarBorderColor);
+  box-shadow: 0 4px 14px #0002;
+}
+.ciel-scroll-search input[type="search"]:focus-visible {
+  outline: 2px solid var(--keyColor, #648cff);
+  outline-offset: 1px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ciel-scroll-search-inner,
+  .ciel-scroll-search input[type="search"] { transition: none; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .ciel-scroll-search[data-variant="default"][data-floating="true"] input[type="search"] {
+    background-color: var(--pageBG);
+    backdrop-filter: none;
+  }
+}
+
+/* Keep sticky search below the frameless window buttons and drag region. */
+#scrollable-page[data-desktop="true"] .ciel-scroll-search {
+  top: 44px;
+}
+#scrollable-page[data-desktop="true"] .ciel-scroll-search:first-child {
+  margin-top: 44px;
+}
+
+/* Radio keeps its search field visible in both scroll states. */
+.ciel-scroll-search[data-variant="radio"] { justify-content: flex-start; }
+.ciel-scroll-search[data-variant="radio"] .ciel-scroll-search-inner {
+  width: min(100%, 480px);
+}
+.ciel-radio-search {
+  border: 1px solid var(--searchBarBorderColor);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--systemPrimary) 9%, transparent);
+  transition: background-color .25s var(--motion-ease), border-color .25s var(--motion-ease);
+}
+.ciel-scroll-search[data-variant="radio"][data-floating="true"] .ciel-radio-search {
+  background: var(--glassMaterialBackground);
+  backdrop-filter: blur(18px) saturate(150%);
+}
+.ciel-scroll-search[data-variant="radio"] .ciel-radio-search:focus-within {
+  border-color: var(--keyColor);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--keyColor) 25%, transparent);
+}
+.ciel-scroll-search[data-variant="radio"] input[type="search"]:focus-visible { outline: none; }
+.ciel-radio-search input::-webkit-search-cancel-button { display: none; }
+.ciel-radio-search-clear { background: color-mix(in srgb, var(--systemPrimary) 10%, transparent); }
+@media (prefers-reduced-motion: reduce) {
+  .ciel-radio-search { transition: none; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .ciel-radio-search, .ciel-scroll-search[data-variant="radio"][data-floating="true"] .ciel-radio-search {
+    background: var(--pageBG);
+    backdrop-filter: none;
+  }
 }

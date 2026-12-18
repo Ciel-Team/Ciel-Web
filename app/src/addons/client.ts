@@ -155,6 +155,14 @@ class SharedCalls<T> {
 
 const keyOf = (...parts: string[]) => parts.map((p) => `${p.length}:${p}`).join('|');
 
+function searchRows(raw: unknown): AddonTrack[] {
+  if (!raw || typeof raw !== 'object' || !Array.isArray((raw as { tracks?: unknown }).tracks)) {
+    const reason = raw && typeof raw === 'object' ? (raw as { error?: unknown }).error : null;
+    throw new AddonUnavailable(typeof reason === 'string' ? reason : 'The addon returned an invalid search response');
+  }
+  return parseSearch(raw);
+}
+
 export class AddonClient {
   readonly baseUrl: string;
   private readonly manifests = new SharedCalls<AddonManifest>(MANIFEST_TTL_MS);
@@ -197,7 +205,7 @@ export class AddonClient {
 
   /** Whether `/search` answers, asked without a manifest. Zero rows is a success. */
   async probeSearch(): Promise<number> {
-    return parseSearch(await this.fetchJson(endpoint(this.baseUrl, ['search'], { q: PROBE_QUERY }))).length;
+    return searchRows(await this.fetchJson(endpoint(this.baseUrl, ['search'], { q: PROBE_QUERY }))).length;
   }
 
   /** Tracks the addon holds for [query]; [title] and [artist] go along apart so it can tell them from `q`. */
@@ -209,7 +217,7 @@ export class AddonClient {
     if (artist.trim()) params.artist = artist.trim();
     return this.searches.get(keyOf(q, JSON.stringify(params)), async (requestSignal) => {
       trackLog.d(`addon search ${redact(this.baseUrl)} q="${q}" quality=${params[QUALITY_KEY] ?? ''}`);
-      return parseSearch(await this.fetchJson(endpoint(this.baseUrl, ['search'], { ...params, q }), requestSignal));
+      return searchRows(await this.fetchJson(endpoint(this.baseUrl, ['search'], { ...params, q }), requestSignal));
     }, signal);
   }
 

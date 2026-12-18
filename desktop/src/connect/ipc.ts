@@ -1,7 +1,8 @@
 import { ipcMain, type BrowserWindow } from 'electron';
 import type { ConnectEvent, DeviceForm, SessionMessage } from '@ciel/shared/connect';
 import { ConnectManager } from './manager';
-import { AddonRelay, cancelDisconnectedAddons, receivePhoneAddon, setAddonRelay } from './addonRelay';
+import { AddonRelay, cancelDisconnectedAddons, receivePhoneAddon, receivePhoneEnrollment, setAddonRelay } from './addonRelay';
+import { enrollFromPhone } from '../addons';
 
 type FromPage = (event: { sender: Electron.WebContents; senderFrame?: Electron.WebFrameMain | null }) => boolean;
 
@@ -12,6 +13,18 @@ export function serveConnect(window: () => BrowserWindow | null, fromPage: FromP
     if (event.kind === 'message' && event.message.t === 'addonRelayResponse') {
       receivePhoneAddon(event.from, event.message);
       return;
+    }
+    if (event.kind === 'message' && event.message.t === 'addonEnrollResponse') {
+      receivePhoneEnrollment(event.from, event.message);
+      return;
+    }
+    if (event.kind === 'message' && event.message.t === 'addons' && (event.message.relayVersion ?? 0) >= 2) {
+      void enrollFromPhone(event.from).then(() => {
+        const contents = window()?.webContents;
+        if (contents && !contents.isDestroyed()) contents.send('ciel-connect:event', {
+          kind: 'message', from: event.from, message: { t: 'addonEnrollResponse', id: 'enrollment' },
+        });
+      });
     }
     const contents = window()?.webContents;
     if (contents && !contents.isDestroyed()) contents.send('ciel-connect:event', event);

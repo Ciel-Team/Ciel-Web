@@ -174,6 +174,7 @@ export function AppShell() {
           <main
             ref={scrollRef}
             id="scrollable-page"
+            data-desktop={config.desktop}
             tabIndex={-1}
             className="absolute inset-0 overflow-x-hidden overflow-y-auto overscroll-contain pl-(--web-navigation-width) will-change-[scroll-position] [contain:strict] [scrollbar-gutter:stable] data-tint:bg-(--page-tint) data-tint:transition-[background-color] data-tint:duration-300 data-tint:ease-in-out max-sm:pt-(--mobile-top-bar-height) max-sm:pl-0"
           >

@@ -10,7 +10,7 @@ class Param {
 }
 class Node {
   static nodes: Node[] = [];
-  gain = new Param(); pan = new Param(); frequency = new Param(); delayTime = new Param();
+  gain = new Param(); pan = new Param(); frequency = new Param(); delayTime = new Param(); Q = new Param();
   connections: unknown[] = [];
   buffer: unknown;
   started = false;
@@ -74,6 +74,23 @@ describe('Audio Lab', () => {
     expect(left).not.toEqual(roomResponse(8000, .8, .7)[0]);
   });
 
+  it('applies dynamic tilt, contour, focus and balance to the audio graph', () => {
+    for (const name of ['GainNode', 'BiquadFilterNode', 'ConvolverNode', 'OscillatorNode', 'ChannelSplitterNode',
+      'ChannelMergerNode', 'DelayNode', 'IIRFilterNode', 'WaveShaperNode']) vi.stubGlobal(name, Node);
+    const ctx = { currentTime: 0, sampleRate: 44100 } as AudioContext;
+    const graph = createAudioLabGraph(ctx, new Node() as unknown as AudioNode, new Node() as unknown as AudioNode);
+    try {
+      const initial = Node.nodes.filter(n => (n.options as { feedback?: number[] } | undefined)?.feedback);
+      graph.apply({ ...DEFAULT_AUDIO_LAB, equalizer: true, toneX: 3, toneY: -2, toneFocused: true, balance: .4 });
+      const shelves = Node.nodes.filter(n => (n.options as { feedback?: number[] } | undefined)?.feedback);
+      expect(shelves.length).toBeGreaterThan(initial.length);
+      const mid = Node.nodes.find(n => (n.options as { Q?: number } | undefined)?.Q === .7)!;
+      expect(mid.gain.value).toBeCloseTo(-2.4);
+      expect(mid.Q.value).toBe(2.2);
+      expect(Node.nodes.some(n => Math.abs(n.gain.value - .6) < .001)).toBe(true);
+    } finally { graph.dispose(); }
+  });
+
   it('routes the EQ, spatial modes, orbit and room response to the output', async () => {
     for (const name of ['GainNode', 'BiquadFilterNode', 'ConvolverNode', 'OscillatorNode', 'ChannelSplitterNode',
       'ChannelMergerNode', 'DelayNode', 'IIRFilterNode', 'WaveShaperNode']) vi.stubGlobal(name, Node);
@@ -84,14 +101,14 @@ describe('Audio Lab', () => {
     const input = new Node(), output = new Node();
     const graph = createAudioLabGraph(ctx, input as unknown as AudioNode, output as unknown as AudioNode);
     const settings = { ...DEFAULT_AUDIO_LAB, spatial: true, eightD: true, eightDSpeed: .3,
-      reverb: true, equalizer: true, bands: [-3, 2, 0, 0, 0] };
+      reverb: true, equalizer: true, equalizerMode: 'Manual' as const, bands: [-3, 2, 0, 0, 0] };
     graph.apply(settings);
     graph.apply({ ...settings, spatialMode: 'Crossfeed' });
     graph.apply({ ...settings, spatialMode: 'Speakers' });
     await new Promise((resolve) => setTimeout(resolve, 10));
     const bands = Node.nodes.filter((node) => (node.options as { type?: string } | undefined)?.type === 'peaking');
-    expect(bands).toHaveLength(EQ_FREQUENCIES.length);
-    expect(bands.map((node) => node.gain.value)).toEqual([-3, 2, 0, 0, 0]);
+    expect(bands).toHaveLength(EQ_FREQUENCIES.length + 1);
+    expect(bands.slice(0, EQ_FREQUENCIES.length).map((node) => node.gain.value)).toEqual([-3, 2, 0, 0, 0]);
     expect(Node.nodes.some((node) => node.buffer !== undefined)).toBe(true);
     expect(Node.nodes.some((node) => node.connections.includes(output))).toBe(true);
     expect(Node.nodes.some((node) => node.started)).toBe(true);

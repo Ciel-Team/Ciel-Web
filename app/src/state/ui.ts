@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { brandIconUrl, themeBrandIcon } from '@ciel/shared/brand-icons';
 
 export type SidePanel = 'up-next' | 'lyrics' | null;
 export type FullScreenPanel = 'lyrics' | 'queue' | null;
@@ -83,12 +84,18 @@ function resolveTheme(pref: ThemePreference): 'light' | 'dark' {
   return pref === 'system' ? (darkMedia.matches ? 'dark' : 'light') : pref;
 }
 
+function commitTheme(resolved: 'light' | 'dark') {
+  document.documentElement.dataset.theme = resolved;
+  const favicon = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+  if (favicon) favicon.href = brandIconUrl(themeBrandIcon(resolved === 'dark'));
+}
+
 function applyTheme(pref: ThemePreference, animate: boolean) {
   const resolved = resolveTheme(pref);
   const current = document.documentElement.dataset.theme;
   if (current === resolved) return;
   const commit = () => {
-    document.documentElement.dataset.theme = resolved;
+    commitTheme(resolved);
   };
   if (animate && typeof document.startViewTransition === 'function' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     document.startViewTransition(commit);
@@ -99,8 +106,8 @@ function applyTheme(pref: ThemePreference, animate: boolean) {
 
 function readInitialTheme(): ThemePreference {
   const saved = readPreference(THEME_KEY);
-  const pref: ThemePreference = saved === 'light' || saved === 'dark' || saved === 'system' ? saved : 'dark';
-  document.documentElement.dataset.theme = resolveTheme(pref);
+  const pref: ThemePreference = saved === 'light' || saved === 'dark' || saved === 'system' ? saved : 'system';
+  commitTheme(resolveTheme(pref));
   return pref;
 }
 

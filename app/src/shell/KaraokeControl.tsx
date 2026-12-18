@@ -1,7 +1,7 @@
 import { Loader2, MicVocal } from '@/components/icons/UiIcons';
 import { setKaraokeLevel, setKaraokeOn, useKaraoke } from '@/playback/karaoke/store';
 import { usePlayer } from '@/state/player';
-import { rangeLook } from './VolumeControl';
+import { LevelSlider } from '@/components/LevelSlider';
 
 /**
  * Karaoke in the lyrics panel, after Apple Music's Sing (SPEC.md): a microphone that turns
@@ -16,17 +16,15 @@ export function KaraokeControl({ singable }: { singable: boolean }) {
   return (
     <div className="flex items-center gap-1.5">
       {on && (
-        <input
-          className={`block h-4 w-20 cursor-pointer appearance-none bg-transparent ${rangeLook}`}
-          type="range"
+        <LevelSlider
+          className="w-20"
           min={0}
           max={1}
           step={0.01}
           value={level}
-          aria-label="Vocal level"
-          aria-valuetext={`${Math.round(level * 100)}%`}
-          style={{ '--fill': `${level * 100}%` } as React.CSSProperties}
-          onChange={(e) => setKaraokeLevel(Number(e.currentTarget.value))}
+          label="Vocal level"
+          valueText={`${Math.round(level * 100)}%`}
+          onChange={setKaraokeLevel}
         />
       )}
       <button

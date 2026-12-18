@@ -201,7 +201,7 @@ const time =
   'pointer-events-none absolute bottom-[11px] type-[600_11px/13px] tabular-nums text-primary opacity-0 transition-opacity group-hover/scrub:opacity-100 group-data-dragging/scrub:opacity-100';
 
 /**
- * Elapsed time as a 2px line along the LCD's bottom (report ┬º1). Hovering
+ * Elapsed time along the LCD's bottom. Hovering
  * shows the times; pressing or dragging on the line seeks.
  */
 function Progress() {
@@ -210,7 +210,7 @@ function Progress() {
   const { bar, elapsed, remaining, dragging, sliderProps } = useScrubber(fullScreenOpen);
   const { sheenVisible } = useVersionSwitching();
   return (
-    // The hit area: taller than the 2px line it carries.
+    // The hit area is taller than the visible line.
     <div
       className="group/scrub absolute inset-x-0 bottom-0 h-3.5 cursor-pointer touch-none"
       data-scrubber
@@ -220,7 +220,7 @@ function Progress() {
       <span ref={elapsed} className={`${time} left-0`} />
       <span ref={remaining} className={`${time} right-0`} />
       <div
-        className="absolute inset-x-0 bottom-1.5 h-0.5 overflow-hidden rounded-[1px] bg-quaternary transition-[height,left,right] duration-100 ease-in-out group-hover/scrub:bottom-[5px] group-hover/scrub:h-1 group-data-dragging/scrub:bottom-[5px] group-data-dragging/scrub:h-1"
+        className="absolute inset-x-0 bottom-1.5 h-1 overflow-hidden rounded-pill bg-quaternary transition-[height,bottom] duration-120 ease-in-out group-hover/scrub:bottom-1 group-hover/scrub:h-2 group-data-dragging/scrub:bottom-1 group-data-dragging/scrub:h-2 motion-reduce:transition-none"
         aria-hidden="true"
       >
         <MixWindowHighlight />

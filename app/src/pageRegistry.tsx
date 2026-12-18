@@ -26,6 +26,7 @@ interface PageRoute {
 export const pages: PageRoute[] = [
   { path: '/watch', load: () => import('@/pages/WatchPage'), skeleton: <PlainSkeleton /> },
   { path: '/home', load: () => import('@/pages/HomePage'), skeleton: <HomeSkeleton /> },
+  { path: '/moods', load: () => import('@/pages/MoodsPage'), skeleton: <PlainSkeleton /> },
   { path: '/radio', load: () => import('@/pages/RadioPage'), skeleton: <PlainSkeleton /> },
   { path: '/explore', load: () => import('@/pages/ExplorePage'), skeleton: <ExploreSkeleton /> },
   { path: '/search', load: () => import('@/pages/SearchPage'), skeleton: <SearchSkeleton /> },

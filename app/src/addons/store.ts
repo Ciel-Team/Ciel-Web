@@ -48,6 +48,10 @@ interface AddonsState {
   directSourceStream: boolean;
   /** The phone's "Track length tolerance": how far a substitute's runtime may sit from the recording's. */
   lengthSlackSec: number;
+  youtubeEnabled: boolean;
+  jiosaavnEnabled: boolean;
+  setYoutubeEnabled: (on: boolean) => void;
+  setJiosaavnEnabled: (on: boolean) => void;
   setPlayFromAddons: (on: boolean) => void;
   setDirectSourceStream: (on: boolean) => void;
   setLengthSlackSec: (sec: number) => void;
@@ -58,17 +62,20 @@ export const MIN_LENGTH_SLACK_SEC = 0;
 export const MAX_LENGTH_SLACK_SEC = 10;
 export const DEFAULT_LENGTH_SLACK_SEC = 5;
 
-type Settings = Pick<AddonsState, 'playFromAddons' | 'directSourceStream' | 'lengthSlackSec'>;
+type Settings = Pick<AddonsState, 'playFromAddons' | 'directSourceStream' | 'lengthSlackSec' | 'youtubeEnabled' | 'jiosaavnEnabled'>;
 
 const clampSlack = (sec: number) => Math.min(MAX_LENGTH_SLACK_SEC, Math.max(MIN_LENGTH_SLACK_SEC, Math.round(sec)));
 
 function loadSettings(): Settings {
-  const defaults: Settings = { playFromAddons: true, directSourceStream: false, lengthSlackSec: DEFAULT_LENGTH_SLACK_SEC };
+  const defaults: Settings = { playFromAddons: true, directSourceStream: false, lengthSlackSec: DEFAULT_LENGTH_SLACK_SEC,
+    youtubeEnabled: true, jiosaavnEnabled: false };
   try {
     const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}') as Partial<Settings>;
     return {
       playFromAddons: saved.playFromAddons ?? defaults.playFromAddons,
       directSourceStream: saved.directSourceStream ?? defaults.directSourceStream,
+      youtubeEnabled: saved.youtubeEnabled ?? defaults.youtubeEnabled,
+      jiosaavnEnabled: saved.jiosaavnEnabled ?? defaults.jiosaavnEnabled,
       lengthSlackSec: typeof saved.lengthSlackSec === 'number' ? clampSlack(saved.lengthSlackSec) : defaults.lengthSlackSec,
     };
   } catch {
@@ -79,14 +86,16 @@ function loadSettings(): Settings {
 export const useAddons = create<AddonsState>()((set, get) => {
   const save = (patch: Partial<Settings>) => {
     set(patch);
-    const { playFromAddons, directSourceStream, lengthSlackSec } = get();
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ playFromAddons, directSourceStream, lengthSlackSec }));
+    const { playFromAddons, directSourceStream, lengthSlackSec, youtubeEnabled, jiosaavnEnabled } = get();
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ playFromAddons, directSourceStream, lengthSlackSec, youtubeEnabled, jiosaavnEnabled }));
   };
   return {
     loaded: !config.desktop,
     sources: [],
     ...loadSettings(),
     setPlayFromAddons: (playFromAddons) => save({ playFromAddons }),
+    setYoutubeEnabled: (youtubeEnabled) => save({ youtubeEnabled }),
+    setJiosaavnEnabled: (jiosaavnEnabled) => save({ jiosaavnEnabled }),
     setDirectSourceStream: (directSourceStream) => save({ directSourceStream }),
     setLengthSlackSec: (sec) => save({ lengthSlackSec: clampSlack(sec) }),
   };

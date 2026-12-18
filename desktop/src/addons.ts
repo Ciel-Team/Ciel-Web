@@ -1,6 +1,7 @@
 import { app, net, protocol, safeStorage, type CustomScheme } from 'electron';
 import crypto, { type KeyObject } from 'node:crypto';
-import { requestPhoneAddon } from './connect/addonRelay';
+import { enrollPhoneAddon, requestPhoneAddon } from './connect/addonRelay';
+import { searchSaavn, streamSaavn } from './jiosaavn';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import {
@@ -142,7 +143,44 @@ let refusal: Refusal | null = null;
 let clockOffsetMs = 0;
 let attesting: Promise<Session> | null = null;
 let pendingPairCode: string | null = null;
+let enrolling: Promise<void> | null = null;
+const enrollmentAttempts = new Map<string, number>();
 const proofs = new Map<string, { madeAt: number; header: string }>();
+
+/** A paired phone approves a separate desktop key. Its hardware key never leaves Android. */
+export function enrollFromPhone(peer: string): Promise<void> {
+  if (readStore().pairedKey?.sealed || !safeStorage.isEncryptionAvailable() ||
+    (process.platform === 'linux' && safeStorage.getSelectedStorageBackend() === 'basic_text')) return Promise.resolve();
+  if (enrolling) return enrolling;
+  if (Date.now() - (enrollmentAttempts.get(peer) ?? 0) < 30000) return Promise.resolve();
+  enrollmentAttempts.set(peer, Date.now());
+  enrolling = (async () => {
+    const { privateKey } = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' });
+    const { kty, crv, x, y } = crypto.createPublicKey(privateKey).export({ format: 'jwk' });
+    if (!kty || !crv || !x || !y) return;
+    const publicKey = { kty, crv, x, y };
+    const started = Date.now();
+    const challenge = await service('/v1/challenge') as { challenge: string; serverTime: number };
+    const offset = challenge.serverTime - (started + Date.now()) / 2;
+    const signature = b64url(crypto.sign('sha256', Buffer.from('ciel-pair-session/v1\n' + challenge.challenge),
+      { key: privateKey, dsaEncoding: 'ieee-p1363' }));
+    const childId = b64url(sha256(JSON.stringify(publicKey)));
+    const answer = await enrollPhoneAddon(peer, { t: 'addonEnrollRequest', id: crypto.randomUUID(),
+      challenge: challenge.challenge, publicKey, signature, childId });
+    if (!answer?.token || !answer.expiresAt || answer.expiresAt <= Date.now() || readStore().pairedKey?.sealed || pendingPairCode) return;
+    const claims = JSON.parse(Buffer.from(answer.token.split('.')[1] ?? '', 'base64url').toString('utf8')) as
+      { sub?: string; cnf?: { jwk?: typeof publicKey } };
+    if (claims.sub !== childId || JSON.stringify(claims.cnf?.jwk) !== JSON.stringify(publicKey)) return;
+    clockOffsetMs = offset;
+    session = { token: answer.token, expiresAtMs: answer.expiresAt, key: privateKey, tokenHash: b64url(sha256(answer.token)) };
+    refusal = null;
+    proofs.clear();
+    writeStore({ pairedKey: seal(privateKey.export({ type: 'pkcs8', format: 'pem' }) as string),
+      session: { token: session.token, expiresAt: session.expiresAtMs, key: seal(privateKey.export({ type: 'pkcs8', format: 'pem' }) as string) },
+      clockOffset: clockOffsetMs });
+  })().catch(() => { /* A later connection can retry enrollment. */ }).finally(() => { enrolling = null; });
+  return enrolling;
+}
 
 /** Restores the last token, so a restart doesn't cost a fresh check-in. */
 function restoreSession(): void {
@@ -384,6 +422,11 @@ async function addonFetch(params: AddonFetchParams, signal: AbortSignal): Promis
         signal: AbortSignal.any([signal, AbortSignal.timeout(45_000)]),
       });
     } catch (error) {
+      signal.throwIfAborted();
+      // The manifest may also be unreachable here. The phone independently checks
+      // the advertised source and supplies its own authorization when needed.
+      const remote = await fromPhone();
+      if (remote && remote.status >= 200 && remote.status < 300) return remote;
       const timedOut = error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError');
       throw new AddonError(timedOut ? 'The addon didn’t answer in time' : `Couldn’t reach the addon: ${String(error)}`, 'network');
     }
@@ -402,6 +445,13 @@ async function addonFetch(params: AddonFetchParams, signal: AbortSignal): Promis
       authRetries++;
       continue;
     }
+    if (response.status >= 500) {
+      const remote = await fromPhone();
+      if (remote && remote.status >= 200 && remote.status < 300) {
+        await response.body?.cancel().catch(() => {});
+        return remote;
+      }
+    }
     const out: Record<string, string> = {};
     response.headers.forEach((value, key) => (out[key] = value));
     return { status: response.status, headers: out, body: await response.text(), bodyEncoding: 'text', url: response.url || url.toString(), authed: auth };
@@ -417,6 +467,10 @@ export function isAddonRequest(request: BridgeRequest): boolean {
 export async function handleAddonRequest(request: BridgeRequest): Promise<BridgeResponse> {
   try {
     switch (request.method) {
+      case 'addon.jiosaavnSearch':
+        return okResponse<'addon.jiosaavnSearch'>(request.id, { tracks: await searchSaavn((request as BridgeRequest<'addon.jiosaavnSearch'>).params.query) });
+      case 'addon.jiosaavnStream':
+        return okResponse<'addon.jiosaavnStream'>(request.id, await streamSaavn((request as BridgeRequest<'addon.jiosaavnStream'>).params.id));
       case 'addon.fetch': {
         const params = (request as BridgeRequest<'addon.fetch'>).params;
         const controller = new AbortController();

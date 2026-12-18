@@ -42,9 +42,10 @@ button:disabled { opacity: .35; cursor: default; }
 button:focus-visible, input:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .mini-window-actions button { width: 19px; height: 19px; }
 .mini-progress, .mini-volume { min-width: 0; }
-input[type=range] { --fill: 0%; appearance: none; display: block; width: 100%; height: 5px; margin: 4px 0; border-radius: 10px; background: linear-gradient(to right, #fff var(--fill), #ffffff50 var(--fill)); cursor: pointer; }
-input[type=range]::-webkit-slider-thumb { appearance: none; width: 10px; height: 10px; border-radius: 50%; background: white; opacity: 0; }
-input[type=range]:hover::-webkit-slider-thumb, input[type=range]:focus-visible::-webkit-slider-thumb { opacity: 1; }
+input[type=range] { --fill: 0%; appearance: none; display: block; width: 100%; height: 24px; margin: 0; background: transparent; cursor: pointer; }
+input[type=range]::-webkit-slider-runnable-track { height: 4px; border-radius: 999px; background: linear-gradient(to right, #ffffffbb var(--fill), #ffffff50 var(--fill)); transition: height 120ms ease-in-out; }
+input[type=range]:hover::-webkit-slider-runnable-track, input[type=range]:active::-webkit-slider-runnable-track { height: 8px; background: linear-gradient(to right, #fff var(--fill), #ffffff50 var(--fill)); }
+input[type=range]::-webkit-slider-thumb { appearance: none; width: 1px; height: 1px; background: transparent; }
 input[type=range]:disabled { opacity: .5; cursor: default; }
 .mini-times { display: flex; justify-content: space-between; color: #ffffffb8; font-size: 10px; font-variant-numeric: tabular-nums; }
 .mini-transport { display: flex; justify-content: center; align-items: center; gap: 14px; height: 32px; }
@@ -84,4 +85,5 @@ input[type=range]:disabled { opacity: .5; cursor: default; }
 @media (prefers-reduced-motion: reduce) {
   .mini-panel-wrap.is-open, .mini-panel-wrap.is-closing { animation-duration: 1ms; }
   .mini.fixed-viewport { transition-duration: 1ms; }
+  input[type=range]::-webkit-slider-runnable-track { transition-duration: 1ms; }
 }

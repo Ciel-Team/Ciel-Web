@@ -6,9 +6,8 @@
     <script>
       try {
         var t = localStorage.getItem('ciel:theme');
-        // Dark unless the listener chose otherwise; "system" follows the OS.
-        if (t === 'system') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-        else if (t !== 'light') t = 'dark';
+        // Follow the OS until the listener selects a theme.
+        if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
         document.documentElement.dataset.theme = t;
       } catch {}
     </script>
@@ -17,7 +16,11 @@
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1f1f1f" />
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
     <title>Ciel</title>
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/svg+xml" href="/brand/waves-black-transparent.svg" />
+    <script>
+      document.querySelector('link[rel="icon"]').href = document.documentElement.dataset.theme === 'dark'
+        ? '/brand/waves-white-transparent.svg' : '/brand/waves-black-transparent.svg';
+    </script>
   </head>
   <body>
     <div id="root"></div>

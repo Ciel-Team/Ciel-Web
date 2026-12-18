@@ -174,6 +174,23 @@ export interface AddonRelayResponse {
   contentType?: string;
 }
 
+/** Enroll this computer's own key through an authorized, paired phone. */
+export interface AddonEnrollRequest {
+  t: 'addonEnrollRequest';
+  id: string;
+  challenge: string;
+  publicKey: { kty: string; crv: string; x: string; y: string };
+  signature: string;
+  childId: string;
+}
+export interface AddonEnrollResponse {
+  t: 'addonEnrollResponse';
+  id: string;
+  token?: string;
+  expiresAt?: number;
+  serverTime?: number;
+}
+
 /** A song liked or unliked on one device, so the other's star follows at once. */
 export interface Favorite {
   t: 'favorite';
@@ -226,6 +243,8 @@ export type SessionMessage =
   | Addons
   | AddonRelayRequest
   | AddonRelayResponse
+  | AddonEnrollRequest
+  | AddonEnrollResponse
   | Favorite
   | LyricsRequest
   | LyricsAnswer;

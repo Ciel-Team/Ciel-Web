@@ -15,13 +15,13 @@ export default function DesktopSettingsPage() {
       <PageHeader title="Desktop" back fallback="/settings" />
       <div className={settingsUi.body}>
         <section className={settingsUi.group}>
-          {!mac && desktop?.miniPlayer && (
+          {desktop?.platform === 'win32' && (
             <Toggle
-              label="Mini Player in Taskbar"
-              detail="Show the floating player as a separate taskbar window with playback controls where supported."
+              label="Taskbar Player"
+              detail="Show playback controls directly on the Windows taskbar."
               icon={<AppWindow size={18} />}
-              checked={settings.data?.miniPlayerInTaskbar ?? false}
-              onChange={(on) => set.mutate({ miniPlayerInTaskbar: on })}
+              checked={settings.data?.taskbarPlaybackControls ?? true}
+              onChange={(on) => set.mutate({ taskbarPlaybackControls: on })}
             />
           )}
           <Toggle

@@ -20,3 +20,8 @@ export function isBrandIcon(value: unknown): value is BrandIcon {
 export function brandIconUrl(icon: BrandIcon): string {
   return '/brand/waves-' + icon + '.svg';
 }
+
+/** The transparent mark for the app's resolved appearance. */
+export function themeBrandIcon(dark: boolean): BrandIcon {
+  return dark ? 'white-transparent' : 'black-transparent';
+}

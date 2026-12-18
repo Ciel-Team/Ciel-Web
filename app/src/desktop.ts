@@ -12,7 +12,7 @@ import { queryClient } from '@/lib/queryClient';
 export interface DesktopSettings {
   /** Closing the window keeps Ciel running in the system tray (the menu bar on macOS). */
   closeToTray: boolean;
-  miniPlayerInTaskbar?: boolean;
+  taskbarPlaybackControls?: boolean;
   /** Experimental Windows WASAPI Exclusive direct pass-through for external DACs / speakers. */
   bitPerfectAudio?: boolean;
   /** Specific WASAPI endpoint id, or null for automatic external output selection. */

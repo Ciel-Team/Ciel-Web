@@ -1,7 +1,11 @@
 import { useQueries, useQuery } from '@tanstack/react-query';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { PageHeader } from '@/components/PageHeader';
-import { LogoMark } from '@/components/icons/LogoMark';
+import { ScrollSearchBar } from '@/components/ScrollSearchBar';
+import { Search, X } from '@/components/icons/UiIcons';
+import { brandIconUrl } from '@ciel/shared/brand-icons';
+import { artworkAtPixels, sizedArtwork } from '@/lib/artwork';
+import { useArtworkColor } from '@/lib/artworkColor';
 import { RadioIcon } from '@/components/icons/MenuIcons';
 import { PlayIcon } from '@/components/icons/Transport';
 import { Artwork } from '@/components/music/Artwork';
@@ -18,6 +22,9 @@ import { usePlayer } from '@/state/player';
 import { useRadioHistory, type RadioStation } from '@/state/radioHistory';
 import { toast } from '@/state/toast';
 import { isAiChartHidden, isAiHidden, isAiItemHidden, useAiMusic } from '@/state/aiMusic';
+import { groupRadioMixes } from './radioMixGroups';
+import { useReplay } from '@/replay/store';
+import { periodStart } from '@/replay/model';
 
 type Tile = { id: string; title: string; artist: string; artwork: string | null } & (
   | { type: 'song'; track: Track }
@@ -38,7 +45,7 @@ function historyTile(station: RadioStation): Tile {
   if (station.type === 'country') return { ...station, type: 'chart' };
   return { ...station };
 }
-function mixTile(item: MusicItem): Tile {
+function mixTile(item: MusicItem): Extract<Tile, { type: 'mix' }> {
   return { type: 'mix', id: `mix:${item.id}`, playlistId: item.id, title: item.title,
     artist: item.subtitle || 'Ciel mix', artwork: item.thumbnail };
 }
@@ -59,7 +66,7 @@ async function start(tile: Tile) {
   await usePlayer.getState().startRadio(tile.track);
 }
 
-function StationCard({ tile }: { tile: Tile }) {
+function StationCard({ tile, recent = false }: { tile: Tile; recent?: boolean }) {
   const [loading, setLoading] = useState(false);
   async function play() {
     if (loading) return;
@@ -68,29 +75,75 @@ function StationCard({ tile }: { tile: Tile }) {
     catch { toast('Couldn’t start this station'); }
     finally { setLoading(false); }
   }
-  return <button type="button" disabled={loading} onClick={() => void play()}
-    aria-label={`Start ${tile.type === 'mix' ? tile.title : 'radio for ' + tile.title}`}
-    className="group relative isolate aspect-square w-full overflow-hidden rounded-[16px] bg-quaternary text-white shadow-md focus-visible:outline-2 focus-visible:outline-key disabled:opacity-70">
-    {tile.artwork && <img src={tile.artwork} alt="" loading="lazy" draggable={false}
-      className="absolute inset-0 -z-10 size-full scale-125 object-cover blur-[18px]" />}
-    <span className="absolute inset-0 -z-10 bg-black/35" />
-    <RadioIcon size={21} className="absolute left-3 top-3 opacity-90" />
-    <PlayIcon size={20} className="absolute right-3 top-3 opacity-80" />
-    <span className="absolute inset-x-0 top-0 grid h-[68%] place-items-center"><LogoMark size={64} /></span>
+  const action = () => void play();
+  const label = `Start radio for ${tile.title}`;
+  if (recent) return <button type="button" disabled={loading} onClick={action} aria-label={label}
+    className="group relative isolate aspect-square w-full overflow-hidden rounded-[16px] bg-quaternary text-white focus-visible:outline-2 focus-visible:outline-key disabled:opacity-70">
+    {tile.artwork && <img src={sizedArtwork(tile.artwork, 240)} alt="" loading="lazy" draggable={false}
+      className="absolute inset-0 -z-10 size-full object-cover" />}
+    <span className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,#0001_0%,#0005_45%,#000d_100%)]" />
+    <RadioIcon size={22} className="absolute left-2.5 top-2.5" />
+    <PlayIcon size={22} className="absolute right-2.5 top-2.5" />
     <span className="absolute inset-x-3 bottom-3 flex flex-col text-left">
-      <span className="line-clamp-2 type-title-3-emphasized">{loading ? 'Starting…' : tile.title}</span>
-      <span className="truncate type-callout text-white/75">{tile.artist}</span>
+      <span className="line-clamp-2 type-callout-emphasized">{loading ? 'Starting…' : 'Radio for ' + (tile.artist || tile.title)}</span>
+      <span className="truncate type-caption text-white/75">{tile.title}</span>
+    </span>
+  </button>;
+  return <button type="button" disabled={loading} onClick={action} aria-label={label}
+    className="group relative isolate aspect-square w-full overflow-hidden rounded-[12px] bg-quaternary text-white focus-visible:outline-2 focus-visible:outline-key disabled:opacity-70">
+    {tile.artwork && <img src={artworkAtPixels(tile.artwork, 60)} alt="" loading="lazy" draggable={false}
+      className="absolute inset-0 -z-10 size-full scale-150 object-cover blur-[24px]" />}
+    <span className="absolute inset-0 -z-10 bg-black/20" />
+    <span className="absolute inset-x-0 top-0 bottom-6 grid place-items-center">
+      <img src={brandIconUrl('white-transparent')} alt="" draggable={false} className="w-[42%]" />
+    </span>
+    <span className="absolute inset-x-2 bottom-2 truncate text-center type-callout-emphasized">{loading ? 'Starting…' : tile.title}</span>
+  </button>;
+}
+
+function StationGrid({ title, tiles, recent = false }: { title: string; tiles: Tile[]; recent?: boolean }) {
+  if (!tiles.length) return null;
+  return <section className={shelfSection} aria-label={title}>
+    <ShelfTitle title={title} />
+    <div className={`grid gap-3 px-(--body-gutter) ${recent ? 'grid-cols-2 lg:grid-cols-4' : 'grid-cols-3 lg:grid-cols-6'}`}>
+      {tiles.map((tile) => <StationCard key={tile.id} tile={tile} recent={recent} />)}
+    </div>
+  </section>;
+}
+
+type MixTile = Extract<Tile, { type: 'mix' }>;
+function MixCard({ tile, compact = false }: { tile: MixTile; compact?: boolean }) {
+  const color = useArtworkColor(tile.artwork);
+  const [loading, setLoading] = useState(false);
+  async function play() {
+    if (loading) return;
+    setLoading(true);
+    try { await start(tile); } catch { toast('Couldn’t start this mix'); } finally { setLoading(false); }
+  }
+  if (compact) return <button type="button" disabled={loading} onClick={() => void play()}
+    className="block w-full text-left focus-visible:outline-2 focus-visible:outline-key">
+    <Artwork src={tile.artwork} displayWidth={180} radius="var(--radius-artwork-medium)" />
+    <span className="mt-2 block truncate type-callout-emphasized">{loading ? 'Starting…' : tile.title}</span>
+    <span className="block truncate type-callout text-secondary">{tile.artist}</span>
+  </button>;
+  return <button type="button" disabled={loading} onClick={() => void play()}
+    className="block w-full overflow-hidden rounded-[14px] bg-quaternary text-left focus-visible:outline-2 focus-visible:outline-key"
+    style={{ backgroundColor: color?.background, color: color ? (color.dark ? 'white' : '#151515') : undefined }}>
+    <Artwork src={tile.artwork} displayWidth={240} radius={0} />
+    <span className="block px-3 py-2.5">
+      <span className="block truncate type-title-3-emphasized">{loading ? 'Starting…' : tile.title}</span>
+      <span className="line-clamp-2 min-h-[2.5em] type-callout opacity-75">{tile.artist}</span>
     </span>
   </button>;
 }
 
-function StationGrid({ title, tiles }: { title: string; tiles: Tile[] }) {
+function MixShelf({ title, tiles, compact = false }: { title: string; tiles: MixTile[]; compact?: boolean }) {
   if (!tiles.length) return null;
   return <section className={shelfSection} aria-label={title}>
     <ShelfTitle title={title} />
-    <div className="grid grid-cols-2 gap-3 px-(--body-gutter) sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 lg:gap-5">
-      {tiles.map((tile) => <StationCard key={tile.id} tile={tile} />)}
-    </div>
+    <ShelfScroller kind={compact ? "square" : "editorial"} className={compact ? "" : "[--xs-width:240px] lg:auto-cols-[240px]!"}>
+      {tiles.map(tile => <li key={tile.id}><MixCard tile={tile} compact={compact} /></li>)}
+    </ShelfScroller>
   </section>;
 }
 
@@ -120,19 +173,17 @@ function MixStations() {
   const query = useQuery({ queryKey: ['music', 'radio-mixes', identity],
     queryFn: () => fetchBrowse({ browseId: 'FEmusic_mixed_for_you', params: null }),
     staleTime: 10 * 60_000 });
-  const items = [...(query.data?.grid ?? []), ...(query.data?.shelves.flatMap((s) => s.items) ?? [])];
-  const seen = new Set<string>();
-  const mixes: Tile[] = [], other: Tile[] = [];
-  for (const item of items) {
-    if (item.kind !== 'playlist' || seen.has(item.id) || isAiItemHidden(item, ai)) continue;
-    seen.add(item.id);
-    const target = /my supermix|discover mix|new release mix|replay mix|archive mix|liked music/i.test(item.title) ? mixes : other;
-    target.push(mixTile(item));
-  }
+  const items = [...(query.data?.grid ?? []), ...(query.data?.shelves.flatMap(s => s.items) ?? [])]
+    .filter(item => !isAiItemHidden(item, ai));
+  const groups = groupRadioMixes(items);
   return <>
+    {query.isPending && <div className="grid grid-cols-3 gap-3 px-(--body-gutter) pt-9 lg:grid-cols-6" aria-label="Loading stations" role="status">
+      {Array.from({ length: 6 }, (_, i) => <div key={i} className="aspect-square animate-pulse rounded-[12px] bg-quaternary motion-reduce:animate-none" />)}
+    </div>}
     {query.isError && <p className="mx-(--body-gutter) mt-4 text-secondary">Your mixes couldn’t load. <button className="text-key" onClick={() => void query.refetch()}>Retry</button></p>}
-    <StationGrid title="Your mixes" tiles={mixes} />
-    <StationGrid title="More mixes" tiles={other} />
+    <StationGrid title="Stations" tiles={groups.stations.map(mixTile)} />
+    <MixShelf title="Made for you" tiles={groups.yours.map(mixTile)} />
+    {groups.moods.map(group => <MixShelf key={group.title} title={group.title} tiles={group.items.map(mixTile)} compact />)}
   </>;
 }
 
@@ -142,9 +193,16 @@ export default function RadioPage() {
   const signedIn = useSignedIn();
   const countries = useFeedCountries((s) => s.countries);
   const history = useRadioHistory((s) => s.stations);
+  const sessions = useReplay((s) => s.sessions);
   const recent = useLibrary('recent', countries.length === 0);
+  const searchInput = useRef<HTMLInputElement>(null);
   const [input, setInput] = useState('');
   const [search, setSearch] = useState('');
+  useEffect(() => {
+    if (!ready) return;
+    const timer = setTimeout(() => setSearch(input.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [input, ready]);
   const results = useSearch(countries.length ? '' : search);
   const countryResults = useQueries({ queries: countries.map((country) => ({
     queryKey: ['music', 'country-collection', country, 'songs'],
@@ -162,23 +220,38 @@ export default function RadioPage() {
     : history;
   const artists = new Set<string>();
   const recentSeeds: Tile[] = [];
-  for (const track of countries.length ? [] : recent.data?.pages[0]?.data.tracks ?? []) {
-    if (isAiHidden(track, ai)) continue;
-    const artist = track.artists[0]?.name ?? track.videoId;
-    if (artists.has(artist) || track.videoId.startsWith('src:') || track.videoId.startsWith('disk:')) continue;
+  const monthStart = periodStart('month', Date.now());
+  const localTracks: Track[] = [...sessions].filter(session => session.startedAt >= monthStart && session.listenedMs > 0)
+    .sort((a, b) => b.startedAt - a.startedAt).map(session => ({
+      videoId: session.videoId, title: session.title, artists: session.artist ? [{ name: session.artist, id: session.artistId ?? null }] : [],
+      album: session.album ? { name: session.album, id: session.albumId } : null, thumbnail: session.artwork,
+      durationSec: session.durationSec, explicit: false, index: null, plays: null,
+    }));
+  const libraryTracks = recent.data?.pages[0]?.data.tracks ?? [];
+  for (const track of countries.length ? [] : [...localTracks, ...libraryTracks]) {
+    if (isAiHidden(track, ai) || !/^[\w-]{11}$/.test(track.videoId)) continue;
+    const artist = (track.artists[0]?.name ?? track.videoId).toLocaleLowerCase();
+    if (artists.has(artist)) continue;
     artists.add(artist); recentSeeds.push(songTile(track));
     if (recentSeeds.length >= 6) break;
   }
-  function submit(event: FormEvent) { event.preventDefault(); setSearch(input.trim()); }
+  function submit(event: FormEvent) { event.preventDefault(); if (ready) setSearch(input.trim()); }
   return <>
     <PageHeader title="Radio" />
-    <form onSubmit={submit} className="mx-(--body-gutter) mt-4 flex max-w-xl gap-2">
-      <input type="search" value={input} onChange={(e) => { setInput(e.target.value); if (!e.target.value) setSearch(''); }}
-        aria-label="Find a song for radio" placeholder={countries.length ? 'Find a song in selected charts' : 'Find a song to start a station'}
-        className="min-w-0 flex-1 rounded-pill bg-quaternary px-4 py-2 text-primary outline-none focus-visible:ring-2 focus-visible:ring-key" />
-      <button className="rounded-pill bg-key-bg px-4 py-2 text-white disabled:opacity-50" disabled={!ready || !input.trim()}>Find</button>
-    </form>
+    <ScrollSearchBar variant="radio">
+      <form role="search" onSubmit={submit} className="ciel-radio-search relative flex items-center">
+        <Search size={17} strokeWidth={2} className="pointer-events-none absolute left-3 text-secondary" aria-hidden="true" />
+        <input ref={searchInput} type="search" value={input} onKeyDown={(e) => { if (e.key === 'Escape') { setInput(''); setSearch(''); } }} onChange={(e) => { setInput(e.target.value); if (!e.target.value) setSearch(''); }}
+          aria-label="Find a song for radio" placeholder={countries.length ? 'Find a song in selected charts' : 'Find a song to start a station'}
+          className="h-[38px] w-full min-w-0 border border-transparent pr-9 pl-9 type-body text-primary placeholder:text-secondary" />
+        {input && <button type="button" aria-label="Clear radio search" className="ciel-radio-search-clear absolute right-2 grid size-6 place-items-center rounded-full text-secondary hover:text-primary"
+          onClick={() => { setInput(''); setSearch(''); searchInput.current?.focus(); }}><X size={13} strokeWidth={2.5} /></button>}
+      </form>
+    </ScrollSearchBar>
     {!ready && <p className="mx-(--body-gutter) mt-4 text-secondary">{missing ? 'Connect the Ciel extension to start radio.' : 'Connecting to Ciel…'}</p>}
+    <StationGrid title="Recent stations" recent tiles={visibleHistory.map(historyTile)} />
+    {!countries.length && <StationGrid title="From your listening history" recent tiles={recentSeeds.filter(seed =>
+      !visibleHistory.some(station => station.id === seed.id))} />}
     {ready && <>
       {search && <section className={shelfSection}>
         <ShelfTitle title={`Results for “${search}”`} />
@@ -190,9 +263,7 @@ export default function RadioPage() {
           : !results.data?.songs.length ? <p className="mx-(--body-gutter) text-secondary">No songs found.</p>
           : <ShelfScroller kind="square">{results.data.songs.map((item) => <li key={item.id}><StationCard tile={songTile(itemTrack(item))} /></li>)}</ShelfScroller>}
       </section>}
-      <StationGrid title="Recent stations" tiles={visibleHistory.map(historyTile)} />
       {signedIn && !countries.length && <MixStations />}
-      {!countries.length && <StationGrid title="From your listening history" tiles={recentSeeds} />}
       {(countries.length ? countries : [deviceCountry()]).map((country) => <ChartStations key={country} country={country} />)}
     </>}
   </>;

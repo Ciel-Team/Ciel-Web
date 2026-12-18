@@ -9,7 +9,7 @@ export function BrandIconPicker() {
   return (
     <section className={`${settingsUi.group} mt-3 p-4`} aria-label="Ciel icon">
       <h2 className="type-title-3-emphasized text-primary">Ciel icon</h2>
-      <p className="mt-1 type-callout text-secondary">Choose the icon for Ciel, its desktop window and the extension toolbar.</p>
+      <p className="mt-1 type-callout text-secondary">Choose the desktop window and extension toolbar icon. The in-app mark follows your theme.</p>
       <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
         {BRAND_ICONS.map((option) => (
           <button key={option.id} type="button" aria-pressed={icon === option.id} onClick={() => setIcon(option.id)}

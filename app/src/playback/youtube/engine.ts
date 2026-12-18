@@ -500,6 +500,7 @@ export class YouTubeEngine {
       }
       this.proxyMedia = false;
       this.addonPlaying = null;
+      if (useAddons.getState().youtubeEnabled === false) throw new UnplayableError('YouTube Music is turned off in platform settings');
       this.yt ??= await timed('InnerTube session', videoId, getInnertube);
       void botguard.init().catch((error: unknown) => trackLog.w(`BotGuard init failed: ${String(error)}`, videoId));
 
@@ -689,7 +690,7 @@ export class YouTubeEngine {
   ): Promise<boolean> {
     if (!byHand && upgradesRefused(videoId)) return false;
     await ensureAddonsLoaded();
-    if (!useAddons.getState().playFromAddons || !activeAddons().length) return false;
+    if ((!useAddons.getState().playFromAddons || !activeAddons().length) && !useAddons.getState().jiosaavnEnabled) return false;
     const abort = (this.trackAbort ??= new AbortController());
     let generation = this.generation;
     beginUpgrade(videoId);

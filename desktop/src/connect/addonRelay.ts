@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { AddonRelayResponse, ConnectSnapshot, SessionMessage } from '@ciel/shared/connect';
+import type { AddonRelayResponse, AddonEnrollRequest, AddonEnrollResponse, ConnectSnapshot, SessionMessage } from '@ciel/shared/connect';
 
 /** Only ask a connected phone for endpoints belonging to an addon it advertised. */
 export function matchesAddonRelayUrl(raw: string, base: string): boolean {
@@ -20,12 +20,26 @@ export class AddonRelay {
   private pending = new Map<string, { peer: string; finish: (response: AddonRelayResponse | null) => void }>();
   constructor(private readonly transport: Transport) {}
 
-  request(url: string): Promise<AddonRelayResponse | null> {
-    const peer = this.transport.snapshot().devices.find((device) => device.connected && device.addonRelayVersion === 1 && (
+  async request(url: string): Promise<AddonRelayResponse | null> {
+    const peers = this.transport.snapshot().devices.filter((device) => device.connected && (device.addonRelayVersion ?? 0) >= 1 && (
       device.addons?.some((addon) => addon.kind !== 'module' && addon.relayEnabled === true && matchesAddonRelayUrl(url, addon.url)) ||
       matchesAddonRelayUrl(url, 'https://signature.ciel.party')
     ));
-    if (!peer || this.pending.size >= 32) return Promise.resolve(null);
+    const deadline = Date.now() + 45000;
+    let last: AddonRelayResponse | null = null;
+    for (const peer of peers) {
+      const remaining = deadline - Date.now();
+      if (remaining <= 0 || this.pending.size >= 32) break;
+      const answer = await this.requestPeer(peer.id, url, Math.min(remaining, peers.length > 1 ? 20000 : 45000));
+      if (answer) {
+        last = answer;
+        if (answer.status < 400 || (answer.status !== 401 && answer.status !== 403 && answer.status !== 429 && answer.status < 500)) return answer;
+      }
+    }
+    return last;
+  }
+
+  private requestPeer(peer: string, url: string, timeout: number): Promise<AddonRelayResponse | null> {
     const id = randomUUID();
     return new Promise((resolve) => {
       const finish = (response: AddonRelayResponse | null) => {
@@ -33,9 +47,9 @@ export class AddonRelay {
         this.pending.delete(id);
         resolve(response);
       };
-      const timer = setTimeout(() => finish(null), 45000);
-      this.pending.set(id, { peer: peer.id, finish });
-      if (!this.transport.send(peer.id, { t: 'addonRelayRequest', id, url })) finish(null);
+      const timer = setTimeout(() => finish(null), timeout);
+      this.pending.set(id, { peer, finish });
+      if (!this.transport.send(peer, { t: 'addonRelayRequest', id, url })) finish(null);
     });
   }
 
@@ -51,6 +65,28 @@ export class AddonRelay {
     const connected = new Set(this.transport.snapshot().devices.filter((d) => d.connected).map((d) => d.id));
     for (const pending of this.pending.values()) if (!connected.has(pending.peer)) pending.finish(null);
   }
+
+  private enrollments = new Map<string, { peer: string; finish: (response: AddonEnrollResponse | null) => void }>();
+
+  enroll(peer: string, request: AddonEnrollRequest): Promise<AddonEnrollResponse | null> {
+    const device = this.transport.snapshot().devices.find(d => d.id === peer);
+    if (!device?.paired || !device.connected || (device.addonRelayVersion ?? 0) < 2) return Promise.resolve(null);
+    return new Promise(resolve => {
+      const finish = (response: AddonEnrollResponse | null) => {
+        clearTimeout(timer);
+        this.enrollments.delete(request.id);
+        resolve(response);
+      };
+      const timer = setTimeout(() => finish(null), 30000);
+      this.enrollments.set(request.id, { peer, finish });
+      if (!this.transport.send(peer, request)) finish(null);
+    });
+  }
+
+  receiveEnrollment(peer: string, response: AddonEnrollResponse): void {
+    const pending = this.enrollments.get(response.id);
+    if (pending?.peer === peer) pending.finish(response);
+  }
 }
 
 let relay: AddonRelay | null = null;
@@ -60,3 +96,7 @@ export function requestPhoneAddon(url: string): Promise<AddonRelayResponse | nul
 }
 export function receivePhoneAddon(peer: string, response: AddonRelayResponse): void { relay?.receive(peer, response); }
 export function cancelDisconnectedAddons(): void { relay?.cancelDisconnected(); }
+export function enrollPhoneAddon(peer: string, request: AddonEnrollRequest): Promise<AddonEnrollResponse | null> {
+  return relay?.enroll(peer, request) ?? Promise.resolve(null);
+}
+export function receivePhoneEnrollment(peer: string, response: AddonEnrollResponse): void { relay?.receiveEnrollment(peer, response); }

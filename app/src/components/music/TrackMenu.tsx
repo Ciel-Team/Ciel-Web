@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { AlertCircle, ChevronLeft, ChevronRight, Minus, MoreHorizontal, PictureInPicture2, Plus } from '@/components/icons/UiIcons';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
+import { LevelSlider } from '@/components/LevelSlider';
 import {
   AddToPlaylistIcon,
   AlbumIcon,
@@ -256,18 +257,6 @@ function SleepTimerChoices({ onBack, onDone }: { onBack: () => void; onDone: () 
 function LyricsOffsetChoices({ onBack }: { onBack: () => void }) {
   const offsetMs = useLyricsSettings((s) => s.offsetMs);
   const setOffsetMs = useLyricsSettings((s) => s.setOffsetMs);
-  const [dragging, setDragging] = useState(false);
-
-  const fraction =
-    (offsetMs - MIN_LYRICS_OFFSET_MS) / (MAX_LYRICS_OFFSET_MS - MIN_LYRICS_OFFSET_MS);
-
-  const updateFromClientX = (clientX: number, rect: DOMRect) => {
-    if (rect.width <= 0) return;
-    const f = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
-    const raw = MIN_LYRICS_OFFSET_MS + f * (MAX_LYRICS_OFFSET_MS - MIN_LYRICS_OFFSET_MS);
-    setOffsetMs(Math.round(raw / LYRICS_OFFSET_STEP_MS) * LYRICS_OFFSET_STEP_MS);
-  };
-
   return (
     <>
       <MenuItem icon={<ChevronLeft size={14} />} onSelect={onBack}>
@@ -292,53 +281,9 @@ function LyricsOffsetChoices({ onBack }: { onBack: () => void }) {
             >
               <Minus size={14} strokeWidth={2.2} />
             </button>
-            <div
-              role="slider"
-              tabIndex={0}
-              aria-label="Lyrics offset"
-              aria-valuemin={MIN_LYRICS_OFFSET_MS}
-              aria-valuemax={MAX_LYRICS_OFFSET_MS}
-              aria-valuenow={offsetMs}
-              aria-valuetext={formatLyricsOffset(offsetMs)}
-              data-dragging={dragging || undefined}
-              className="group/offset flex h-7 flex-1 cursor-pointer touch-none items-center outline-none"
-              onPointerDown={(e) => {
-                e.currentTarget.setPointerCapture?.(e.pointerId);
-                setDragging(true);
-                updateFromClientX(e.clientX, e.currentTarget.getBoundingClientRect());
-              }}
-              onPointerMove={(e) => {
-                if (dragging) updateFromClientX(e.clientX, e.currentTarget.getBoundingClientRect());
-              }}
-              onPointerUp={() => setDragging(false)}
-              onPointerCancel={() => setDragging(false)}
-              onKeyDown={(e) => {
-                if (e.key === 'ArrowLeft') {
-                  e.stopPropagation();
-                  e.preventDefault();
-                  setOffsetMs(offsetMs - LYRICS_OFFSET_STEP_MS);
-                } else if (e.key === 'ArrowRight') {
-                  e.stopPropagation();
-                  e.preventDefault();
-                  setOffsetMs(offsetMs + LYRICS_OFFSET_STEP_MS);
-                } else if (e.key === 'Home') {
-                  e.stopPropagation();
-                  e.preventDefault();
-                  setOffsetMs(MIN_LYRICS_OFFSET_MS);
-                } else if (e.key === 'End') {
-                  e.stopPropagation();
-                  e.preventDefault();
-                  setOffsetMs(MAX_LYRICS_OFFSET_MS);
-                }
-              }}
-            >
-              <div className="relative h-1.5 w-full overflow-hidden rounded-pill bg-quaternary transition-[height] duration-120 ease-in-out group-hover/offset:h-2.5 group-data-dragging/offset:h-2.5">
-                <div
-                  className="h-full rounded-pill bg-primary/90"
-                  style={{ width: `${Math.max(4, fraction * 100)}%` }}
-                />
-              </div>
-            </div>
+            <LevelSlider min={MIN_LYRICS_OFFSET_MS} max={MAX_LYRICS_OFFSET_MS} step={LYRICS_OFFSET_STEP_MS}
+              value={offsetMs} onChange={setOffsetMs} label="Lyrics offset" valueText={formatLyricsOffset(offsetMs)}
+              className="flex-1" />
             <button
               type="button"
               className="grid size-7 flex-none place-items-center rounded-full text-primary/85 transition-colors hover:bg-quaternary disabled:opacity-25"

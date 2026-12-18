@@ -1,4 +1,5 @@
 import { useId, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { LevelSlider } from '@/components/LevelSlider';
 import { clampBand, EQ_FREQUENCIES, useAudioLab } from '@/state/audioLab';
 import { bandPoint, curvePath, EQ_HEIGHT, EQ_WIDTH, EQ_TOP, EQ_BOTTOM, EQ_ZERO, gainFromDrag } from './EQCurveGeometry';
 import { EQ_PRESETS, matchingPreset } from './EQPresets';
@@ -133,9 +134,9 @@ export function EQCurve({ disabled }: { disabled: boolean }) {
     <p className="text-center type-callout text-secondary">Drag the curve up or down to adjust each frequency.</p>
     <label className="mt-4 flex items-center gap-3 text-secondary">
       <span className="w-16 type-callout">Fine tune</span>
-      <input type="range" min="-12" max="12" step=".5" value={bands[selected] ?? 0} disabled={disabled}
-        aria-label={`Fine tune ${frequencyLabel(EQ_FREQUENCIES[selected]!)}`} aria-valuetext={dbLabel(bands[selected] ?? 0)}
-        onChange={(e) => setBand(selected, Number(e.currentTarget.value))} className="min-w-0 flex-1 accent-key" />
+      <LevelSlider min={-12} max={12} step={.5} value={bands[selected] ?? 0} disabled={disabled} centered
+        label={`Fine tune ${frequencyLabel(EQ_FREQUENCIES[selected]!)}`} valueText={dbLabel(bands[selected] ?? 0)}
+        onChange={(value) => setBand(selected, value)} className="flex-1" />
       <span className="w-14 text-right type-callout tabular-nums">{dbLabel(bands[selected] ?? 0)}</span>
     </label>
     <p className="mt-1 text-right type-caption text-secondary">{frequencyLabel(EQ_FREQUENCIES[selected]!)}</p>

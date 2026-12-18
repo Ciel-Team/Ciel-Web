@@ -3,6 +3,7 @@ import { trackLog } from '@/playback/trackLog';
 import { AddonNotFound } from './client';
 import { formatOf, isBetter, isLossless, qualityTier, statesNothingLossy, summary, unplayable, type StreamFormat } from './format';
 import type { AddonStream, AddonTrack } from './models';
+import { SAAVN_ID, searchSaavn, streamSaavn } from './jiosaavn';
 import { activeAddons, addonById, addonName, clientFor, ensureAddonsLoaded, lengthSlackSec, recordPolicy, useAddons, type AddonConfig } from './store';
 
 /**
@@ -248,16 +249,29 @@ export async function addonStreamFor(
   }: { exclude?: string | null; forDownload?: boolean; requireLossless?: boolean } = {},
 ): Promise<ResolvedAddonStream | null> {
   await ensureAddonsLoaded();
-  if (!useAddons.getState().playFromAddons || !target.title.trim() || target.isVideo) return null;
-  let sources = activeAddons().filter((source) => source.id !== exclude);
+  const settings = useAddons.getState();
+  if (!target.title.trim() || target.isVideo) return null;
+  let sources = settings.playFromAddons ? activeAddons().filter((source) => source.id !== exclude) : [];
   // An addon that does not allow downloads is never asked for a copy to save.
   if (forDownload && sources.length) {
     const allowed = await Promise.all(sources.map((source) => downloadPermitted(source)));
     sources = sources.filter((_, i) => allowed[i]);
   }
-  if (!sources.length) return null;
   const runs = sources.map((source) => matchAndStream(source, target, signal, { forDownload, requireLossless }).catch(() => null));
-  const answers: (ResolvedAddonStream | null | undefined)[] = sources.map(() => undefined);
+  if (settings.jiosaavnEnabled && exclude !== SAAVN_ID && !requireLossless && !forDownload) {
+    runs.push((async () => {
+      const tracks = await searchSaavn([target.title, target.artist].filter(Boolean).join(' '));
+      if (signal?.aborted) return null;
+      const candidates = tracks.map(track => ({ track, title: track.title, artist: track.artists.map(a => a.name).join(', '),
+        durationSec: track.durationSec, album: track.album?.name ?? null }));
+      const match = ranked(candidates, target).find(row => (!target.artist || sharesArtist(target.artist, row.artist)) &&
+        (target.durationSec == null || withinSeconds(row, target, lengthSlackSec())));
+      const parsed = match && parseTrackKey(match.track.videoId);
+      return parsed ? streamSaavn(parsed.trackId) : null;
+    })().catch(() => null));
+  }
+  if (!runs.length) return null;
+  const answers: (ResolvedAddonStream | null | undefined)[] = runs.map(() => undefined);
   return new Promise((resolve) => {
     const settle = () => {
       // The highest-ranked acceptable answer, once everything ranked above it has answered.
@@ -283,6 +297,10 @@ export async function addonStreamFor(
 export async function streamForKey(key: string, opts: { fresh?: boolean; forDownload?: boolean } = {}): Promise<ResolvedAddonStream | null> {
   await ensureAddonsLoaded();
   const parsed = parseTrackKey(key);
+  if (parsed?.configId === SAAVN_ID) {
+    if (!useAddons.getState().jiosaavnEnabled) throw new Error('JioSaavn is turned off');
+    return streamSaavn(parsed.trackId);
+  }
   const source = parsed && addonById(parsed.configId);
   if (!parsed || !source) return null;
   if (opts.forDownload && !(await downloadPermitted(source))) throw new Error(`${addonName(source)} does not allow downloads`);
@@ -292,28 +310,25 @@ export async function streamForKey(key: string, opts: { fresh?: boolean; forDown
   return streamOf(source, parsed.trackId, !row?.isDolbyAtmos);
 }
 
-/** Rows for the Addons search: every enabled addon at once, each addon's rows in its own order. */
-export async function searchAddons(query: string): Promise<{ key: string; row: AddonTrack; source: AddonConfig }[]> {
-  await ensureAddonsLoaded();
-  const sources = activeAddons();
-  const failures: Error[] = [];
-  const answers = await Promise.all(
-    sources.map((source) =>
-      clientFor(source)
-        .search(query)
-        .then((found) => found.filter((r) => r.id && r.title).map((row) => ({ row, source })))
-        .catch((error: unknown) => {
-          trackLog.w(`${addonName(source)}: search failed: ${describe(error)}`);
-          failures.push(error instanceof Error ? error : new Error(String(error)));
-          return [];
-        }),
-    ),
-  );
-  if (!answers.some((answer) => answer.length) && failures.length) throw failures[0];
-  return answers.flat().map(({ row, source }) => {
+export async function searchAddon(source: AddonConfig, query: string, signal?: AbortSignal): Promise<{ key: string; row: AddonTrack; source: AddonConfig }[]> {
+  const rows = await clientFor(source).search(query, '', '', signal);
+  return rows.filter((row) => row.id && row.title).map((row) => {
     remember(source.id, row);
     return { key: trackKey(source.id, row.id), row, source };
   });
+}
+
+/** Rows for the Addons search, in source order. */
+export async function searchAddons(query: string): Promise<{ key: string; row: AddonTrack; source: AddonConfig }[]> {
+  await ensureAddonsLoaded();
+  const failures: Error[] = [];
+  const answers = await Promise.all(activeAddons().map((source) => searchAddon(source, query).catch((error: unknown) => {
+    trackLog.w(addonName(source) + ': search failed: ' + describe(error));
+    failures.push(error instanceof Error ? error : new Error(String(error)));
+    return [];
+  })));
+  if (!answers.some((answer) => answer.length) && failures.length) throw failures[0];
+  return answers.flat();
 }
 
 /**

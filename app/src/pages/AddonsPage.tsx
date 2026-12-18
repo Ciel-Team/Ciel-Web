@@ -42,6 +42,10 @@ export default function AddonsPage() {
   const lengthSlackSec = useAddons((s) => s.lengthSlackSec);
   const setLengthSlackSec = useAddons((s) => s.setLengthSlackSec);
   const inParty = useParty((s) => !!s.code);
+  const youtubeEnabled = useAddons((s) => s.youtubeEnabled);
+  const jiosaavnEnabled = useAddons((s) => s.jiosaavnEnabled);
+  const setYoutubeEnabled = useAddons((s) => s.setYoutubeEnabled);
+  const setJiosaavnEnabled = useAddons((s) => s.setJiosaavnEnabled);
   useEffect(() => void ensureAddonsLoaded(), []);
 
   if (!config.desktop) {
@@ -57,6 +61,11 @@ export default function AddonsPage() {
     <div className={settingsUi.centered}>
       <PageHeader title="Addons" back fallback="/settings" />
       <div className={settingsUi.body}>
+        <h2 className={settingsUi.sectionHeader}>Platforms</h2>
+        <section className={settingsUi.group}>
+          <Toggle label="YouTube Music" detail="Search and play from YouTube Music." checked={youtubeEnabled} onChange={setYoutubeEnabled} />
+          <Toggle label="JioSaavn" detail="Search and play JioSaavn tracks when available." checked={jiosaavnEnabled} onChange={setJiosaavnEnabled} />
+        </section>
         <section className={settingsUi.group}>
           <Toggle
             label="Play From Addons"

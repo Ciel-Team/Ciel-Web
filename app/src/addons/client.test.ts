@@ -48,3 +48,11 @@ it('cancels shared requests only after the last caller aborts', async () => {
   await b;
   expect(wireSignal?.aborted).toBe(true);
 });
+
+it('reports a provider error returned with HTTP 200 instead of caching it as no results', async () => {
+  bridge.call
+    .mockResolvedValueOnce({ status: 200, headers: {}, body: JSON.stringify({ id: 'test', resources: ['search'] }) })
+    .mockResolvedValueOnce({ status: 200, headers: {}, body: JSON.stringify({ error: 'providers_unavailable' }) });
+  const client = new AddonClient('https://addon.example');
+  await expect(client.search('Yellow')).rejects.toThrow('providers_unavailable');
+});

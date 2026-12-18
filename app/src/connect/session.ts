@@ -14,7 +14,7 @@ import {
   type SessionMessage,
   type State,
 } from '@ciel/shared/connect';
-import { addonName, addonsEditor, duplicateOf, ensureAddonsLoaded, identifyAddon, useAddons } from '@/addons/store';
+import { activeAddons, addonName, addonsEditor, clientFor, duplicateOf, ensureAddonsLoaded, identifyAddon, useAddons } from '@/addons/store';
 import { applyRemoteLike, onLocalLike } from '@/data/music/queries';
 import type { LyricLine } from '@/lyrics/model';
 import { setPeerLyrics, sharedResult, type LyricsResult, type LyricsTrack } from '@/lyrics/repository';
@@ -456,9 +456,11 @@ function onEvent(event: ConnectEvent) {
   if (event.kind === 'snapshot') {
     const previous = useConnect.getState().snapshot;
     const relays = (snapshot: ConnectSnapshot | null) => JSON.stringify((snapshot?.devices ?? [])
-      .filter((d) => d.connected && d.addonRelayVersion === 1)
+      .filter((d) => d.connected && (d.addonRelayVersion ?? 0) >= 1)
       .map((d) => [d.id, d.addons?.map((a) => [a.url, a.relayEnabled])]).sort());
     if (relays(previous) !== relays(event.snapshot)) {
+      // A previously empty answer may have been cached before the phone joined.
+      for (const source of activeAddons()) clientFor(source).clear();
       void queryClient.invalidateQueries({ queryKey: ['addons', 'health'] });
       void queryClient.invalidateQueries({ queryKey: ['addons', 'search'] });
     }
@@ -491,6 +493,11 @@ function onEvent(event: ConnectEvent) {
     if (useConnect.getState().remote === from) mirror(from);
   }
   switch (message.t) {
+    case 'addonEnrollResponse':
+      for (const source of activeAddons()) clientFor(source).clear();
+      void queryClient.invalidateQueries({ queryKey: ['addons', 'health'] });
+      void queryClient.invalidateQueries({ queryKey: ['addons', 'search'] });
+      return;
     case 'load':
       return onLoad(from, message);
     case 'control':
@@ -514,7 +521,7 @@ function onEvent(event: ConnectEvent) {
       void ensureAddonsLoaded().then(() => send(from, { t: 'addons', addons: localAddons() }));
       return;
     case 'addons':
-      if (message.relayVersion === 1 && Array.isArray(message.addons)) void recognizePhoneAddons(from, message.addons);
+      if ((message.relayVersion ?? 0) >= 1 && Array.isArray(message.addons)) void recognizePhoneAddons(from, message.addons);
       return;
     case 'error':
       if (message.code === 'unplayable' && useConnect.getState().remote === from) {

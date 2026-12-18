@@ -58,7 +58,7 @@ describe('floating mini player', () => {
     const trusted = {};
     const showMain = vi.fn();
     setUpMiniPlayer({
-      origin: 'ciel://ciel', icon: {} as never, taskbar: false,
+      origin: 'ciel://ciel', icon: {} as never,
       isMain: (event) => event.sender === trusted, getMain: () => main as never, showMain,
     });
     const send = (channel: string, sender: object, raw?: unknown) => mocks.handlers.get(channel)?.({ sender }, raw);
@@ -81,44 +81,12 @@ describe('floating mini player', () => {
     expect(main.webContents.send).toHaveBeenCalledWith('mini-player:visibility', false);
   });
 
-  it('shows or hides the taskbar entry when switching windows', () => {
-    const player = setUpMiniPlayer({
-      origin: 'ciel://ciel', icon: {} as never, taskbar: false,
-      isMain: () => true, getMain: () => null, showMain: () => {},
-    });
-    player.setTaskbar(true);
-    if (process.platform === 'darwin') {
-      expect(mocks.windows).toHaveLength(0);
-      return;
-    }
-    const mini = mocks.windows[0]!;
-    expect(mini.options.skipTaskbar).toBe(false);
-    player.setTaskbar(false);
-    expect(mini.destroyed).toBe(true);
-    expect(mocks.windows).toHaveLength(2);
-    expect(mocks.windows[1]!.options.skipTaskbar).toBe(true);
-  });
-
-  it('recreates the window with taskbar-compatible options when switching modes', () => {
-    if (process.platform === 'darwin') return;
-    const player = setUpMiniPlayer({
-      origin: 'app://ciel', icon: {} as never, taskbar: false,
-      isMain: () => true, getMain: () => null, showMain: () => {},
-    });
-    player.open();
-    const compact = mocks.windows[0]!;
-    player.setTaskbar(true);
-    expect(compact.destroyed).toBe(true);
-    expect(mocks.windows).toHaveLength(2);
-    expect(mocks.windows[1]!.options).toMatchObject({ skipTaskbar: false, transparent: false });
-  });
-
   it('hides the main window for desktop mini mode and restores it when closed', () => {
     const main = new mocks.FakeWindow({});
     mocks.windows.length = 0;
     const showMain = vi.fn();
     const player = setUpMiniPlayer({
-      origin: 'ciel://ciel', icon: {} as never, taskbar: false,
+      origin: 'ciel://ciel', icon: {} as never,
       isMain: () => true, getMain: () => main as never, showMain,
     });
     player.open();
@@ -130,18 +98,6 @@ describe('floating mini player', () => {
     expect(showMain).toHaveBeenCalledOnce();
   });
 
-  it('keeps the main window visible for taskbar mode', () => {
-    const main = new mocks.FakeWindow({});
-    mocks.windows.length = 0;
-    const player = setUpMiniPlayer({
-      origin: 'ciel://ciel', icon: {} as never, taskbar: true,
-      isMain: () => true, getMain: () => main as never, showMain: vi.fn(),
-    });
-    player.open();
-    mocks.windows[0]!.events.get('ready-to-show')?.();
-    expect(main.hide).not.toHaveBeenCalled();
-  });
-
   it('animates panels upward and routes only the selected panel data', () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'performance'] });
     try {
@@ -149,7 +105,7 @@ describe('floating mini player', () => {
       mocks.windows.length = 0;
       const trusted = {};
       const player = setUpMiniPlayer({
-        origin: 'app://ciel', icon: {} as never, taskbar: false,
+        origin: 'app://ciel', icon: {} as never,
         isMain: (event) => event.sender === trusted, getMain: () => main as never, showMain: () => {},
       });
       player.open();

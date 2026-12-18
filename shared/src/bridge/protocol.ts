@@ -20,6 +20,16 @@ export type Capability = 'yt' | 'yt.auth' | 'yt.stats' | 'addon' | 'lyrics' | 's
 
 export type BrowserFamily = 'chromium' | 'firefox';
 
+export interface JioSaavnTrack {
+  id: string;
+  title: string;
+  artist: string;
+  album: string | null;
+  artwork: string | null;
+  durationSec: number | null;
+  explicit: boolean;
+}
+
 /** A plain HTTP exchange, serialisable across the message channel. */
 export interface HttpRequest {
   url: string;
@@ -222,6 +232,8 @@ export interface BridgeMethods {
    * computer can't be verified, `network` when verification is briefly down.
    */
   'addon.fetch': { params: AddonFetchParams; result: AddonFetchResult };
+  'addon.jiosaavnSearch': { params: { query: string }; result: { tracks: JioSaavnTrack[] } };
+  'addon.jiosaavnStream': { params: { id: string }; result: { url: string; kbps: number | null } };
   'addon.cancel': { params: { requestId: string }; result: Record<string, never> };
   /** Whether this computer can get credentials for the addon at [url], without asking the addon. */
   'addon.checkAuth': { params: { url: string }; result: AddonAuthState };

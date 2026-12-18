@@ -32,6 +32,7 @@ import { installEngine, type RequestContext } from './dnr';
 import { releaseMemoryWhileHidden } from './memory';
 import { attachTrayWindow, closeToTray, refreshTrayIcon, flushDesktopSettings, onSessionEnd, resolveTrayRpc, settingsNow, setUpTray, updateTrayPlayback } from './tray';
 import { setUpThumbar, type ThumbarController } from './thumbar';
+import { setUpTaskbarWidget } from './taskbarWidget';
 import { setUpMiniPlayer } from './miniPlayer';
 import { ensureAppFolders, usingFallbackAppFolder } from './appPaths';
 import { setWindowFullscreen } from './windowTransitions';
@@ -133,6 +134,12 @@ if (!app.requestSingleInstanceLock()) app.quit();
 let mainWindow: BrowserWindow | null = null;
 let thumbar: ThumbarController | null = null;
 let miniPlayer: ReturnType<typeof setUpMiniPlayer> | null = null;
+let taskbarWidget: ReturnType<typeof setUpTaskbarWidget> | null = null;
+
+function refreshTaskbarPlayer(): void {
+  if (process.platform !== 'win32') return;
+  taskbarWidget?.setEnabled(settingsNow().taskbarPlaybackControls);
+}
 
 // ---- The site, from the app's own files ------------------------------------------
 
@@ -364,7 +371,8 @@ function createMainWindow(startHidden = false): void {
   // Windows: logging off or shutting down closes it for real.
   mainWindow.on('session-end', onSessionEnd);
   // Minimised or in the tray: the page goes to the background and lets go of memory.
-  releaseMemoryWhileHidden(mainWindow, () => miniPlayer?.isOpen() ?? false);
+  releaseMemoryWhileHidden(mainWindow, () => Boolean(miniPlayer?.isOpen() ||
+    (process.platform === 'win32' && settingsNow().taskbarPlaybackControls)));
 
   mainWindow.on('closed', () => {
     mainWindow = null;
@@ -430,18 +438,22 @@ app.on('second-instance', (_event, argv) => {
 /** The page's Settings → Desktop section (app/src/desktop.ts, through preload.ts). */
 async function serveDesktopSettings(): Promise<void> {
   const update = await setUpTray(() => mainWindow, createMainWindow);
+  taskbarWidget = setUpTaskbarWidget({
+    action: (action) => {
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('ciel-playback:thumbar-action', action);
+    },
+    openMain: showMainWindow,
+    hide: () => { void update({ taskbarPlaybackControls: false }).then(refreshTaskbarPlayer); },
+  });
   miniPlayer = setUpMiniPlayer({
     origin: PAGE_ORIGIN, icon: windowBrandImage(), isMain: fromPage,
     getMain: () => mainWindow, showMain: showMainWindow,
-    appId, previewArgument,
-    taskbar: settingsNow().miniPlayerInTaskbar,
   });
   ipcMain.handle('ciel-desktop:settings', (event) => (fromPage(event) ? settingsNow() : null));
   ipcMain.handle('ciel-desktop:set-settings', async (event, change: unknown) => {
     if (!fromPage(event) || !change || typeof change !== 'object') return null;
-    const previous = settingsNow().miniPlayerInTaskbar;
     const settings = await update(change);
-    if (settings.miniPlayerInTaskbar !== previous) miniPlayer?.setTaskbar(settings.miniPlayerInTaskbar);
+    refreshTaskbarPlayer();
     return settings;
   });
 }
@@ -537,7 +549,10 @@ app.whenReady().then(async () => {
     if (fromPage(event)) thumbar?.update(state);
   });
   ipcMain.on('ciel-playback:tray', (event, state: unknown) => {
-    if (fromPage(event)) updateTrayPlayback(state);
+    if (fromPage(event)) {
+      updateTrayPlayback(state);
+      taskbarWidget?.update(state);
+    }
   });
   ipcMain.on('ciel-playback:tray-rpc-result', (event, result: unknown) => {
     if (fromPage(event)) resolveTrayRpc(result);
@@ -609,9 +624,9 @@ app.whenReady().then(async () => {
 
   if (app.isPackaged && !previewProfile) app.setAsDefaultProtocolClient('ciel');
   const startMini = process.argv.includes('--mini-player');
-  createMainWindow(startMini && !settingsNow().miniPlayerInTaskbar);
-  if (settingsNow().miniPlayerInTaskbar) miniPlayer?.open();
-  else if (startMini) miniPlayer?.open();
+  refreshTaskbarPlayer();
+  createMainWindow(startMini);
+  if (startMini) miniPlayer?.open();
   app.on('activate', showMainWindow);
 });
 
@@ -623,6 +638,7 @@ app.on('before-quit', () => {
   runShutdownTasks([
     ['exclusive audio', disposeExclusiveSync],
     ['taskbar', () => thumbar?.dispose()],
+    ['taskbar widget', () => taskbarWidget?.dispose()],
     ['mini player', () => miniPlayer?.dispose()],
     ['playback', playbackFlush],
     ['extension storage', () => extensionStorage().flush()],
