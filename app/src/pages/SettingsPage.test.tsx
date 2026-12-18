@@ -94,5 +94,7 @@ describe('SettingsPage sections', () => {
     const headings = [...host.querySelectorAll('h2')].map((h) => h.textContent);
     expect(headings).toContain('Accounts');
     expect(headings).toContain('General');
+    expect(headings).toContain('Your Data');
+    expect(host.querySelector('a[href="/replay"]')?.textContent).toContain('Replay');
   });
 });
