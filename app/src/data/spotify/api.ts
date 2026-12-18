@@ -118,9 +118,9 @@ export async function fetchCanvas(track: { videoId: string; title: string; artis
       durationSec: track.durationSec > 0 ? Math.round(track.durationSec) : null },
   );
   const search = (parts: (string | null | undefined)[]) => bridge().call('spotify.searchTracks',
-    { query: parts.filter(Boolean).join(' ') }, { timeoutMs: 20_000, signal });
+    { query: parts.filter(Boolean).join(' ') }, { timeoutMs: 45_000, signal });
   let pick = match(await search([track.title, track.artist, track.album]));
   if (!pick && track.album) pick = match(await search([track.title, track.artist]));
   signal?.throwIfAborted();
-  return pick ? (await bridge().call('spotify.canvas', { trackId: pick.id }, { timeoutMs: 20_000, signal })).url : null;
+  return pick ? (await bridge().call('spotify.canvas', { trackId: pick.id }, { timeoutMs: 60_000, signal })).url : null;
 }

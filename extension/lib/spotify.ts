@@ -260,7 +260,7 @@ async function mint(): Promise<AccessToken> {
       totpVer: String(player.secret.version),
     });
     const { status, body } = await withSessionCookie(cookie.value, async () => {
-      const response = await fetch(`${WEB_PLAYER}/api/token?${query}`, { credentials: 'omit' });
+      const response = await fetch(`${WEB_PLAYER}/api/token?${query}`, { credentials: 'omit', signal: networkDeadline() });
       return {
         status: response.status,
         body: (await response.json().catch(() => ({}))) as {
@@ -314,6 +314,7 @@ async function clientToken(): Promise<string | null> {
   try {
     const response = await fetch(CLIENT_TOKEN, {
       method: 'POST',
+      signal: networkDeadline(),
       // The bare type, deliberately: clienttoken 400s on a charset suffix.
       headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -353,6 +354,7 @@ async function gql(operation: Operation, variables: Json, retried = false): Prom
   const clientTok = await clientToken();
   const response = await fetch(PATHFINDER, {
     method: 'POST',
+    signal: networkDeadline(),
     headers: {
       Authorization: `Bearer ${bearer.token}`,
       Accept: 'application/json',
