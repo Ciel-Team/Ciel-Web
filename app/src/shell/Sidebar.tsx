@@ -186,11 +186,14 @@ export function Sidebar() {
               </span>
             </button>
           )}
-          <button type="button" className="sidebar-collapse-toggle grid size-9 shrink-0 place-items-center rounded-[11px] text-secondary transition-[background-color] duration-150 hover:bg-quinary hover:text-primary max-sm:hidden"
+          <button type="button" className={`sidebar-collapse-toggle ${item} w-full text-left max-sm:hidden`}
             aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             aria-expanded={!collapsed} onClick={() => setCollapsed(!collapsed)}>
-            {collapsed ? <PanelLeftOpen size={19} /> : <PanelLeftClose size={19} />}
+            <span className={icon} aria-hidden="true">
+              {collapsed ? <PanelLeftOpen size={24} /> : <PanelLeftClose size={24} />}
+            </span>
+            <span className={navLabel}>{collapsed ? 'Expand sidebar' : 'Collapse sidebar'}</span>
           </button>
           <AccountButton />
         </div>
