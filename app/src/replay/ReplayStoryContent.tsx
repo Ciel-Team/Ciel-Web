@@ -22,8 +22,8 @@ export function storyHeadline(s: ReplaySummary, page: StoryPage): [string, strin
   switch (page) {
     case 'intro': return ['Your ', 'Replay', ' is here.'];
     case 'minutes': return ['You spent ', count(minutes(s.totalMs), 'minute'), ' listening.'];
-    case 'songs': return ['All told, ', count(s.plays, 'song'), s.period === 'week' ? ' made up your week.' : ' made up your month.'];
-    case 'artists': return [s.period === 'week' ? 'These past days, ' : 'This month, ', 'The artist', ' kept pulling you back.'];
+    case 'songs': return ['All told, ', count(s.plays, 'play'), ' made up your listening.'];
+    case 'artists': return ['The ', 'artist', ' who kept pulling you back.'];
     case 'albums': return ['Lately, ', 'The album', ' had your ear.'];
     case 'habits': return ['You found ', count(s.songs.length, 'song'), ` from ${count(s.artists.length, 'artist')}.`];
     case 'summary': return ['Your ', s.period === 'week' ? 'week' : replayPeriodLabel(s.period), ' in music.'];
@@ -32,7 +32,7 @@ export function storyHeadline(s: ReplaySummary, page: StoryPage): [string, strin
 
 function Headline({ summary, page }: { summary: ReplaySummary; page: StoryPage }) {
   const [before, focus, after] = storyHeadline(summary, page);
-  return <h2 className="text-[30px] font-semibold leading-[37px] text-white/65">
+  return <h2 className="replay-story-heading text-[30px] font-semibold leading-[37px] text-white/65">
     {before}<strong className="font-extrabold text-white">{focus}</strong>{after}
   </h2>;
 }
@@ -50,36 +50,43 @@ function Collage({ summary }: { summary: ReplaySummary }) {
     .filter((url) => !squares.includes(url)).slice(0, 3);
   const squarePositions = [[26, 34, 168, -3], [5, 10, 88, -9], [62, 4, 72, 7]];
   const circlePositions = [[2, 62, 62, 0], [70, 34, 76, 0], [44, 78, 66, 0]];
-  return <div className="relative h-[300px] w-full flex-none" aria-hidden="true">
+  return <><div className="replay-collage-narrow relative h-[300px] w-full flex-none" aria-hidden="true">
     {[[squares, squarePositions, false], [faces, circlePositions, true]].map(([urls, positions, circular]) =>
       (urls as string[]).map((url, i) => {
         const [x, y, size, angle] = (positions as number[][])[i]!;
         return <img key={url} src={sizedArtwork(url, size!)} alt="" className={`absolute object-cover shadow-[0_10px_22px_#0008] ${circular ? 'rounded-full' : 'rounded-[4px]'}`}
           style={{ left: `${x}%`, top: `${y}%`, width: size, height: size, transform: `rotate(${angle}deg)`, zIndex: i === 0 ? 1 : 0 }} />;
       }))}
-  </div>;
+  </div>
+    <div className="replay-collage-wide" aria-hidden="true">
+      {[...squares.map((url) => ({ url, circular: false })), ...faces.map((url) => ({ url, circular: true }))]
+        .slice(0, 5).map(({ url, circular }, i) => <img key={url} src={sizedArtwork(url, 400)} alt=""
+          className={`replay-wide-art object-cover ${circular ? 'rounded-full' : 'rounded-[14px]'}`}
+          style={{ transform: `rotate(${i % 2 ? 4 : -4}deg)` }} />)}
+    </div></>;
 }
 
 function Leaderboard({ rows, circular = false }: { rows: ReplayRow[]; circular?: boolean }) {
   const lead = rows[0];
   if (!lead) return null;
-  return <>
-    <div className="mt-[18px] flex items-center gap-4">
-      <Cover row={lead} circular={circular} size={116} />
+  return <div className="replay-leaderboard flex min-h-0 flex-1 flex-col">
+    <div className="replay-lead mt-[18px] flex items-center gap-4">
+      <span className="replay-lead-cover"><Cover row={lead} circular={circular} size={116} /></span>
       <div className="min-w-0">
         <div className="line-clamp-3 text-[26px] font-extrabold leading-[30px]">{lead.title}</div>
         {lead.subtitle && <div className="truncate text-base text-white/70">{lead.subtitle}</div>}
         <div className="mt-1 text-sm text-white/55">{formatListening(lead.ms)} · {count(lead.plays, 'play')}</div>
       </div>
     </div>
-    <div className="min-h-3 flex-1" />
-    {rows.slice(1, 5).map((row, i) => <div key={row.key} className="flex items-center gap-3 py-1.5">
+    <div className="replay-ranks flex flex-1 flex-col justify-end">
+    {rows.slice(1, 5).map((row, i) => <div key={row.key} className="replay-rank flex items-center gap-3 py-1.5">
       <span className="w-7 flex-none text-base font-extrabold text-white/45">{i + 2}</span>
       <Cover row={row} circular={circular} size={36} />
       <span className="min-w-0 flex-1 truncate font-semibold text-white/90">{row.title}</span>
       <span className="text-xs text-white/50">{formatListening(row.ms)}</span>
     </div>)}
-  </>;
+    </div>
+  </div>;
 }
 
 function hourLabel(hour: number) {
@@ -110,7 +117,7 @@ export function ReplayStoryContent({ summary: s, page }: { summary: ReplaySummar
     {page === 'habits' && <><div className="flex-1" />{stats.map(([value, label]) =>
       <div key={label} className="mb-[22px]"><div className="text-[26px] font-extrabold">{value}</div>
         <div className="text-sm text-white/60">{label}</div></div>)}</>}
-    {page === 'summary' && <><div className="mt-5">{recap.filter(([, value]) => value).map(([label, value]) =>
+    {page === 'summary' && <><div className="replay-summary-grid mt-5">{recap.filter(([, value]) => value).map(([label, value]) =>
       <div key={label} className="flex items-center py-[9px]"><span className="w-24 flex-none text-sm text-white/50">{label}</span>
         <strong className="truncate font-bold">{value}</strong></div>)}</div>
       <div className="flex-1" /><p className="text-white/55">Tap Share to make a picture.</p></>}

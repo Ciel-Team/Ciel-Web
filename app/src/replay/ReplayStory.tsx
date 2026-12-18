@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Pause, Play, Share2, Volume2, VolumeX, X } from '@/components/icons/UiIcons';
+import { ChevronLeft, ChevronRight, Pause, Play, Share2, Volume2, VolumeX, X } from '@/components/icons/UiIcons';
 import { containTabFocus } from '@/components/focus';
 import { useParty } from '@/party/listenTogether';
 import { usePlayer } from '@/state/player';
@@ -214,12 +214,13 @@ export function ReplayStory({ summary, start, onClose }: {
     if (forward && index === pages.length - 1) onClose();
     else step(forward ? 1 : -1);
   };
-  return createPortal(<><div className="fixed inset-0 z-(--z-modal) grid place-items-center bg-black p-4"
+  return createPortal(<><div className="replay-story-overlay fixed inset-0 z-(--z-modal) grid place-items-center bg-black"
     onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
     <div ref={dialog} role="dialog" aria-modal="true" aria-label="Replay story" tabIndex={-1}
-      className="replay-story-frame relative flex aspect-[9/16] h-[min(calc(100dvh-32px),calc((100vw-32px)*16/9))] flex-col overflow-hidden bg-[#17171a] px-5 pb-[18px] text-white outline-none"
+      className="replay-story-frame relative flex size-full flex-col overflow-hidden bg-[#17171a] px-5 pb-[18px] text-white outline-none"
       onPointerDown={(e) => {
         if ((e.target as Element).closest('button')) return;
+        if (e.pointerType === 'mouse' && window.matchMedia('(min-width: 768px)').matches) return;
         pointer.current = { x: e.clientX, y: e.clientY, at: performance.now() };
         e.currentTarget.setPointerCapture(e.pointerId);
         setHeld(true);
@@ -256,15 +257,22 @@ export function ReplayStory({ summary, start, onClose }: {
         <span className="flex-1">Replay · {replayPeriodLabel(summary.period)}</span>
         <span aria-hidden="true" className="replay-card-logo h-[17px] w-[26px]" /> Ciel
       </div>
-      <div key={page} className="relative mt-5 flex min-h-0 flex-1 flex-col">
+      <div key={page} className="replay-story-body relative mt-5 flex min-h-0 flex-1 flex-col">
         <ReplayStoryContent summary={displaySummary} page={page} />
       </div>
       <div className="relative flex items-center justify-end gap-2">
+        <div className="replay-wide-controls mr-auto items-center gap-2">
+          <button type="button" className={button} disabled={index === 0} aria-label="Previous Replay page" onClick={() => step(-1)}><ChevronLeft size={18} /></button>
+          <span className="text-sm text-white/70">{index + 1} / {pages.length}</span>
+          <button type="button" className={button} aria-label={index === pages.length - 1 ? 'Finish Replay' : 'Next Replay page'} onClick={() => move(true)}><ChevronRight size={18} /></button>
+        </div>
         {soundPending && <span role="status" className="text-xs text-white/80">Loading music…</span>}
         {soundError && sound && !inParty && <button className="rounded-pill bg-black/35 px-3 py-2 text-xs text-white" onClick={resumePreview}>Retry sound</button>}
         <button className="grid size-11 place-items-center rounded-full bg-white/20 hover:bg-white/30" aria-label="Share Replay"
           onClick={() => setSharing(true)}><Share2 size={20} /></button>
       </div>
     </div>
-  </div>{sharing && <ReplayShareSheet summary={summary} page={page} onClose={() => setSharing(false)} />}</>, document.body);
+  </div>{sharing && <ReplayShareSheet summary={summary} page={page}
+    wide={window.matchMedia?.('(min-width: 768px)').matches ?? false}
+    onClose={() => setSharing(false)} />}</>, document.body);
 }
