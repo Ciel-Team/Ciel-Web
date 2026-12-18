@@ -6,6 +6,10 @@ import { ReplayStory } from './ReplayStory';
 import { useReplay } from './store';
 import './replay.css';
 import { listeningSince, type ReplaySummary } from './model';
+import { replayPeriodLabel } from './model';
+import { useReplayArtistArt } from './useReplayArtistArt';
+import { sizedArtwork } from '@/lib/artwork';
+import { Play } from '@/components/icons/UiIcons';
 
 export function ReplayCards({ summary, onOpenStory }: {
   summary: ReplaySummary; onOpenStory?: (page: StoryPage) => void;
@@ -13,6 +17,7 @@ export function ReplayCards({ summary, onOpenStory }: {
   const sessions = useReplay((s) => s.sessions);
   const since = useMemo(() => listeningSince(sessions), [sessions]);
   const holder = partySettings().nickname.trim() || 'Ciel Listener';
+  const display = useReplayArtistArt(summary);
   const [story, setStory] = useState<StoryPage | null>(null);
   const drag = useRef<{ x: number; scroll: number; moved: boolean } | null>(null);
   return <>
@@ -45,27 +50,30 @@ export function ReplayCards({ summary, onOpenStory }: {
       onClickCapture={(e) => {
         if (drag.current?.moved) { e.preventDefault(); e.stopPropagation(); drag.current = null; }
       }}>
-      {replayCards(summary).map((card) => <button key={card.page} type="button"
+      {replayCards(display).map((card) => <button key={card.page} type="button"
         onClick={() => onOpenStory ? onOpenStory(card.page) : setStory(card.page)}
-        className="relative isolate flex aspect-[1.586] w-[min(300px,82vw)] flex-none snap-start flex-col overflow-hidden rounded-[20px] px-[18px] py-4 text-left text-white shadow-[0_8px_16px_rgba(0,0,0,.25)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-key">
-        <ReplayFlow />
-        <span className="relative flex items-start justify-between gap-2">
-          <span className="text-[11px] font-bold uppercase leading-[13px] tracking-[1.4px] text-white/75">How you listened</span>
-          <span aria-hidden="true" className="replay-card-logo h-[22px] w-[34px] flex-none" />
+        aria-label={`Play ${card.label} Replay story`}
+        className="replay-portrait relative isolate flex aspect-[9/16] w-[min(180px,65vw)] flex-none snap-start flex-col overflow-hidden rounded-[22px] p-4 text-left text-white shadow-[0_8px_18px_rgba(0,0,0,.25)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-key">
+        <span className="replay-portrait-glow absolute inset-0" aria-hidden="true"
+          style={{ background: card.artwork ? undefined : 'linear-gradient(145deg,#a23077,#343790 65%,#131327)' }}>
+          {card.artwork && <img src={sizedArtwork(card.artwork, 300)} alt="" className="size-full scale-125 object-cover opacity-60 blur-xl" />}
         </span>
-        <span className="flex-1" />
-        <span className="replay-emboss relative line-clamp-2 text-[27px] font-extrabold leading-[30px] tracking-tight">{card.value}</span>
-        <span className="relative text-[11px] font-bold uppercase leading-4 tracking-[1.8px] text-white/65">{card.label}</span>
-        <span className="flex-[.85]" />
-        <span className="relative flex items-end justify-between gap-2">
-          <span className="min-w-0">
-            <span className="replay-emboss block truncate font-mono text-[13px] font-semibold uppercase tracking-[1.6px]">{holder}</span>
-            {card.detail && <span className="block truncate text-[11px] text-white/60">{card.detail}</span>}
-          </span>
-          {since && <span className="flex-none text-right">
-            <span className="block text-[7px] font-medium uppercase leading-2 tracking-[.8px] text-white/55">Listening since</span>
-            <span className="replay-emboss block font-mono text-[12px] font-semibold tracking-[1.6px]">{since}</span>
-          </span>}
+        <span className="absolute inset-0 bg-gradient-to-b from-black/40 via-black/10 to-black/75" aria-hidden="true" />
+        <span className="relative flex items-center justify-between gap-2">
+          <span className="text-[10px] font-bold uppercase tracking-[1.2px] text-white/80">Replay</span>
+          <span aria-hidden="true" className="replay-card-logo h-[17px] w-[26px] flex-none" />
+        </span>
+        <span className="relative flex min-h-0 flex-1 items-center justify-center">
+          {card.artwork ? <img src={sizedArtwork(card.artwork, 200)} alt="" draggable={false}
+            className={`aspect-square w-full object-cover shadow-[0_8px_20px_#0008] ${card.page === 'artists' ? 'rounded-full' : 'rounded-lg'}`} />
+            : <ReplayFlow />}
+        </span>
+        <span className="relative block text-[10px] font-bold uppercase tracking-[1.2px] text-white/75">{card.label}</span>
+        <span className="relative mt-1 line-clamp-2 text-[23px] font-extrabold leading-[1.08] tracking-tight">{card.value}</span>
+        <span className="relative mt-1 line-clamp-2 text-[11px] leading-4 text-white/70">{card.detail}</span>
+        <span className="relative mt-3 flex items-center justify-between gap-1">
+          <span className="truncate text-[10px] font-semibold text-white/65">{since ? `${holder} · ${since}` : replayPeriodLabel(summary.period)}</span>
+          <span className="grid size-7 flex-none place-items-center rounded-full bg-white/20"><Play size={14} fill="currentColor" /></span>
         </span>
       </button>)}
     </div>
