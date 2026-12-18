@@ -384,6 +384,53 @@ export function useDesktopPlaybackSync(onNavigate?: (to: string) => void): void 
     };
   }, []);
 
+  // The floating window shares the same player and only polls while it is open.
+  useEffect(() => {
+    const api = desktop?.miniPlayer;
+    if (!api) return;
+    let timer: ReturnType<typeof setInterval> | null = null;
+    const push = () => {
+      const s = usePlayer.getState();
+      api.update({
+        title: s.nowPlaying?.title ?? '',
+        artist: s.nowPlaying?.artist ?? '',
+        artworkUrl: s.nowPlaying?.artworkUrl ?? null,
+        playing: s.status === 'playing' || s.status === 'buffering',
+        hasNext: s.index + 1 < s.queue.length || s.repeat !== 'off' || (s.autoplay && s.index >= 0),
+        position: getPlayhead()?.sec ?? 0,
+        duration: s.nowPlaying?.durationSec ?? 0,
+        volume: s.muted ? 0 : s.volume,
+      });
+    };
+    const visibility = api.onVisibility((visible) => {
+      if (timer) clearInterval(timer);
+      timer = null;
+      if (visible) {
+        push();
+        timer = setInterval(push, 500);
+      }
+    });
+    const player = usePlayer.subscribe((s, prev) => {
+      if (timer && (s.nowPlaying !== prev.nowPlaying || s.status !== prev.status ||
+        s.index !== prev.index || s.queue.length !== prev.queue.length || s.repeat !== prev.repeat ||
+        s.autoplay !== prev.autoplay || s.volume !== prev.volume || s.muted !== prev.muted)) push();
+    });
+    const actions = api.onAction((action) => {
+      const s = usePlayer.getState();
+      if (action.type === 'previous') s.previous();
+      else if (action.type === 'togglePlay') s.togglePlay();
+      else if (action.type === 'next') s.next();
+      else if (action.type === 'seek') s.seek(action.value);
+      else if (action.type === 'volume') s.setVolume(action.value);
+    });
+    return () => {
+      if (timer) clearInterval(timer);
+      visibility();
+      player();
+      actions();
+    };
+  }, []);
+
   // Windows taskbar thumbnail preview controls (Shuffle / Previous / Play-Pause / Next / Repeat).
   useEffect(() => {
     const playbackApi = desktop?.playback;

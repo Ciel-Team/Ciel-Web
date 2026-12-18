@@ -12,6 +12,7 @@ import { queryClient } from '@/lib/queryClient';
 export interface DesktopSettings {
   /** Closing the window keeps Ciel running in the system tray (the menu bar on macOS). */
   closeToTray: boolean;
+  miniPlayerInTaskbar?: boolean;
   /** Experimental Windows WASAPI Exclusive direct pass-through for external DACs / speakers. */
   bitPerfectAudio?: boolean;
   /** Specific WASAPI endpoint id, or null for automatic external output selection. */
@@ -19,6 +20,21 @@ export interface DesktopSettings {
   /** When auto-selecting, only engage exclusive mode if an external DAC / speaker / headphone is active. */
   bitPerfectAutoExternalOnly?: boolean;
 }
+
+export interface MiniPlayerState {
+  title: string;
+  artist: string;
+  artworkUrl: string | null;
+  playing: boolean;
+  hasNext: boolean;
+  position: number;
+  duration: number;
+  volume: number;
+}
+
+export type MiniPlayerAction =
+  | { type: 'previous' | 'togglePlay' | 'next' | 'close' | 'openMain' }
+  | { type: 'seek' | 'volume'; value: number };
 
 /** Bit-Perfect is Windows-only (WASAPI Exclusive). */
 export type ExclusiveBackend = 'wasapi' | 'none';
@@ -189,6 +205,12 @@ interface DesktopApi {
   settings: {
     get(): Promise<DesktopSettings>;
     set(change: Partial<DesktopSettings>): Promise<DesktopSettings>;
+  };
+  miniPlayer?: {
+    open(): void;
+    update(state: MiniPlayerState): void;
+    onVisibility(callback: (visible: boolean) => void): () => void;
+    onAction(callback: (action: MiniPlayerAction) => void): () => void;
   };
   paths?: {
     root(): Promise<string>;

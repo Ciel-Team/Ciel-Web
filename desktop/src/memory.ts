@@ -15,8 +15,12 @@ import { join } from 'node:path';
  * processes, two minutes after minimising: idle on Settings, 138 MB → 20–30 MB;
  * playing, 238 MB → 110–160 MB, at half the CPU (5.6% → 2.6% of a core).
  */
-export function releaseMemoryWhileHidden(window: BrowserWindow): void {
+export function releaseMemoryWhileHidden(window: BrowserWindow, keepActive: () => boolean = () => false): void {
   const away = () => {
+    if (keepActive()) {
+      window.webContents.setBackgroundThrottling(false);
+      return;
+    }
     window.webContents.setBackgroundThrottling(true);
     trimWorkingSets();
   };

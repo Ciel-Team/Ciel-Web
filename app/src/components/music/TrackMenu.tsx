@@ -1,6 +1,6 @@
 import { shareSong } from '@ciel/shared/ciel-links';
 import { useQuery } from '@tanstack/react-query';
-import { AlertCircle, ChevronLeft, ChevronRight, Minus, MoreHorizontal, Plus } from 'lucide-react';
+import { AlertCircle, ChevronLeft, ChevronRight, Minus, MoreHorizontal, PictureInPicture2, Plus } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import {
@@ -670,6 +670,14 @@ function TrackMenuItems({
     <>
       <QuickActionsGroup track={track} signedIn={signedIn} nowPlaying={nowPlaying} />
 
+      {nowPlaying && desktop?.miniPlayer && (
+        <MenuItem
+          icon={<PictureInPicture2 size={17} />}
+          onSelect={() => { onClose(); desktop?.miniPlayer?.open(); }}
+        >
+          Open mini player
+        </MenuItem>
+      )}
       {nowPlaying && <NowPlayingItems track={track} onClose={onClose} />}
 
       {showPlaylistGroup && (

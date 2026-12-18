@@ -82,6 +82,15 @@ await build({
 
 await build({
   ...common,
+  entryPoints: [`${root}src/miniPlayerPreload.ts`],
+  outfile: `${root}out/miniPlayerPreload.cjs`,
+  platform: 'browser',
+  target: 'chrome130',
+  format: 'cjs',
+});
+
+await build({
+  ...common,
   entryPoints: [`${root}src/wasapiHost.ts`],
   outfile: `${root}out/wasapiHost.cjs`,
   platform: 'node',

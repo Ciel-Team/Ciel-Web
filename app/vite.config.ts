@@ -23,6 +23,14 @@ export default defineConfig(() => {
     resolve: {
       alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
     },
+    build: {
+      rollupOptions: {
+        input: {
+          main: fileURLToPath(new URL('./index.html', import.meta.url)),
+          miniPlayer: fileURLToPath(new URL('./mini-player.html', import.meta.url)),
+        },
+      },
+    },
     // AutoMix's analysis worker (playback/automix): essentia.js's 2021-era
     // Emscripten glue breaks under dep pre-bundling, and the worker is a module.
     optimizeDeps: { exclude: ['essentia.js'] },

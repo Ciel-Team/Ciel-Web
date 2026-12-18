@@ -1,4 +1,4 @@
-import { Monitor } from 'lucide-react';
+import { AppWindow, Monitor } from 'lucide-react';
 import { PageHeader } from '@/components/PageHeader';
 import { desktop, useDesktopSettings, useSetDesktopSettings } from '@/desktop';
 import { Toggle } from './IntegrationSettings';
@@ -15,6 +15,15 @@ export default function DesktopSettingsPage() {
       <PageHeader title="Desktop" back fallback="/settings" />
       <div className={settingsUi.body}>
         <section className={settingsUi.group}>
+          {!mac && desktop?.miniPlayer && (
+            <Toggle
+              label="Mini Player in Taskbar"
+              detail="Show the floating player as a separate taskbar window with playback controls where supported."
+              icon={<AppWindow size={18} />}
+              checked={settings.data?.miniPlayerInTaskbar ?? false}
+              onChange={(on) => set.mutate({ miniPlayerInTaskbar: on })}
+            />
+          )}
           <Toggle
             label={mac ? 'Keep in Menu Bar When Closed' : 'Keep in System Tray When Closed'}
             detail={
