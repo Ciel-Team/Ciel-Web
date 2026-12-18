@@ -444,8 +444,8 @@ async function recognizePhoneAddons(peer: string, addons: ConnectAddon[]): Promi
       if (useConnect.getState().snapshot?.devices.some((d) => d.id === peer && d.connected) && !duplicateOf(addon.url)) {
         addonsEditor.add(source);
       }
-    } catch (error) {
-      trackLog.w(`connect: couldn’t recognize an advertised addon: ${String(error)}`);
+    } catch {
+      trackLog.w('connect: couldn’t recognize an advertised addon');
     } finally { importingAddons.delete(addon.url); }
   }
 }
@@ -455,8 +455,9 @@ async function recognizePhoneAddons(peer: string, addons: ConnectAddon[]): Promi
 function onEvent(event: ConnectEvent) {
   if (event.kind === 'snapshot') {
     const previous = useConnect.getState().snapshot;
-    const relays = (snapshot: ConnectSnapshot | null) => (snapshot?.devices ?? [])
-      .filter((d) => d.connected && d.addonRelayVersion === 1).map((d) => d.id).sort().join('|');
+    const relays = (snapshot: ConnectSnapshot | null) => JSON.stringify((snapshot?.devices ?? [])
+      .filter((d) => d.connected && d.addonRelayVersion === 1)
+      .map((d) => [d.id, d.addons?.map((a) => [a.url, a.relayEnabled])]).sort());
     if (relays(previous) !== relays(event.snapshot)) {
       void queryClient.invalidateQueries({ queryKey: ['addons', 'health'] });
     }

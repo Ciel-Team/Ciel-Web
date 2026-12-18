@@ -250,7 +250,7 @@ async function attest(): Promise<Session> {
   const paired = !!(saved?.sealed && pem && !pendingPairCode);
   if (!paired) {
     if (!safeStorage.isEncryptionAvailable() || (process.platform === 'linux' && safeStorage.getSelectedStorageBackend() === 'basic_text')) {
-      throw new AttestRefused('Enable the OS keychain before pairing this computer');
+      throw new AttestRefused('Connect an authorized Ciel phone to use protected addons');
     }
     const code = (pendingPairCode || process.env.CIEL_ADDON_PAIR_CODE || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (code.length !== 25) throw new AttestRefused('Connect an authorized Ciel phone to use protected addons');
@@ -445,7 +445,10 @@ export async function handleAddonRequest(request: BridgeRequest): Promise<Bridge
             if (!(error instanceof AddonError) || error.code !== 'unauthenticated') throw error;
             url.pathname = `${url.pathname.replace(/\/+$/, '')}/manifest.json`;
             const remote = await requestPhoneAddon(url.toString());
-            if (!remote || remote.status < 200 || remote.status >= 300) throw error;
+            if (!remote) throw error;
+            if (remote.status < 200 || remote.status >= 300) {
+              throw new AddonError('The connected phone couldn’t authorize this addon', remote.status >= 500 ? 'network' : 'unauthenticated');
+            }
             remoteVerified = true;
           }
           if (remoteVerified) return okResponse<'addon.checkAuth'>(request.id, { verified: true, expiresAt: null, problem: null });
