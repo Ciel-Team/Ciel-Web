@@ -1,12 +1,12 @@
-## Ciel 2.0.2
+## Ciel 2.0.3
 
 ### What's new
 
-- Added Ciel device pairing and authenticated addon requests, with secure key storage and token refresh.
-- Enabled the default Ciel audio addons and improved addon settings.
-- Added Library Replay cards, listening statistics, and audio stories.
-- Defaulted Listen Together and artist signatures to their Ciel services.
-- Improved playback recovery when audio segments are temporarily refused.
+- Added a transparent Windows taskbar player with playback controls.
+- Added JioSaavn support and improved addon search and phone-assisted authorization.
+- Refined Live Picks, time-based moods, radio browsing, and search.
+- Added a dynamic equalizer control and unified audio sliders.
+- Improved system theme icons and playback recovery.
 
 ### Downloads
 
@@ -18,6 +18,6 @@ Windows installers are unsigned. macOS builds use ad hoc signing and are not not
 
 Verify downloads with `SHA256SUMS`.
 
-Version code 3
+Version code 4
 
-<!-- ciel-release {"code":3,"channel":"stable","version":"2.0.2","run":0} -->
+<!-- ciel-release {"code":4,"channel":"stable","version":"2.0.3","run":0} -->
