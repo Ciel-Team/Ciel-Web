@@ -12,6 +12,8 @@ import { extensionQueryKey, useExtension } from '@/extension/useExtension';
 import { useYtAuth, ytAuthSnapshot } from '@/extension/useYtAuth';
 import { queryClient } from '@/lib/queryClient';
 import { feedRegions, useFeedCountries } from '@/state/feedCountries';
+import { isAiItemHidden, useAiMusic } from '@/state/aiMusic';
+import { visibleBrowse, visibleSearch, visibleShelves } from './aiFilter';
 import {
   addToPlaylist,
   fetchAlbum,
@@ -117,7 +119,8 @@ export function useArtist(id: string) {
 export function useExplore() {
   const { ready } = useYouTubeReady();
   const countries = useFeedCountries((s) => s.countries);
-  return useQuery({ ...exploreQuery(feedRegions(countries)), enabled: ready });
+  const ai = useAiMusic();
+  return useQuery({ ...exploreQuery(feedRegions(countries)), enabled: ready, select: (data) => visibleShelves(data, ai) });
 }
 export function useCategories() {
   const { ready } = useYouTubeReady();
@@ -127,20 +130,26 @@ export function useCategories() {
 export function useExploreReleases() {
   const { ready } = useYouTubeReady();
   const countries = useFeedCountries((s) => s.countries);
-  return useQuery({ ...exploreReleasesQuery(feedRegions(countries)), enabled: ready && countries.length === 0 });
+  const ai = useAiMusic();
+  return useQuery({ ...exploreReleasesQuery(feedRegions(countries)), enabled: ready && countries.length === 0,
+    select: (data) => visibleShelves(data, ai) });
 }
 export function useSearch(query: string) {
   const { ready } = useYouTubeReady();
-  return useQuery({ ...searchQuery(query), enabled: ready && query.trim().length > 0 });
+  const ai = useAiMusic();
+  return useQuery({ ...searchQuery(query), enabled: ready && query.trim().length > 0, select: (data) => visibleSearch(data, ai) });
 }
 export function useBrowse(link: BrowseLink) {
   const { ready } = useYouTubeReady();
-  return useQuery({ ...browseQuery(link), enabled: ready });
+  const ai = useAiMusic();
+  return useQuery({ ...browseQuery(link), enabled: ready, select: (data) => visibleBrowse(data, ai) });
 }
 export function useHome() {
   const { ready } = useYouTubeReady();
   const countries = useFeedCountries((s) => s.countries);
-  return useInfiniteQuery({ ...homeQuery(feedRegions(countries)), enabled: ready && countries.length === 0 });
+  const ai = useAiMusic();
+  return useInfiniteQuery({ ...homeQuery(feedRegions(countries)), enabled: ready && countries.length === 0,
+    select: (data) => ({ ...data, pages: data.pages.map((page) => ({ ...page, data: visibleShelves(page.data, ai) })) }) });
 }
 export function usePlaylist(id: string) {
   const { ready } = useYouTubeReady();
@@ -150,6 +159,7 @@ export function usePlaylist(id: string) {
 /** Typeahead: debounced, and anonymous like the app's (Innertube.searchTypeahead). */
 export function useSuggestions(input: string) {
   const { ready } = useYouTubeReady();
+  const ai = useAiMusic();
   const [debounced, setDebounced] = useState(input);
   useEffect(() => {
     const timer = setTimeout(() => setDebounced(input.trim()), 150);
@@ -161,6 +171,7 @@ export function useSuggestions(input: string) {
     enabled: ready && debounced.length > 0,
     staleTime: STALE,
     placeholderData: (previous) => previous,
+    select: (data) => ({ ...data, items: data.items.filter((item) => !isAiItemHidden(item, ai)) }),
   });
 }
 

@@ -17,6 +17,7 @@ import { deviceCountry, useFeedCountries } from '@/state/feedCountries';
 import { usePlayer } from '@/state/player';
 import { useRadioHistory, type RadioStation } from '@/state/radioHistory';
 import { toast } from '@/state/toast';
+import { isAiChartHidden, isAiHidden, isAiItemHidden, useAiMusic } from '@/state/aiMusic';
 
 type Tile = { id: string; title: string; artist: string; artwork: string | null } & (
   | { type: 'song'; track: Track }
@@ -113,6 +114,7 @@ function ChartStations({ country }: { country: string }) {
 }
 
 function MixStations() {
+  const ai = useAiMusic();
   const auth = useYtAuth();
   const identity = auth.state === 'ready' ? identityOf(auth.auth) : 'anonymous';
   const query = useQuery({ queryKey: ['music', 'radio-mixes', identity],
@@ -122,7 +124,7 @@ function MixStations() {
   const seen = new Set<string>();
   const mixes: Tile[] = [], other: Tile[] = [];
   for (const item of items) {
-    if (item.kind !== 'playlist' || seen.has(item.id)) continue;
+    if (item.kind !== 'playlist' || seen.has(item.id) || isAiItemHidden(item, ai)) continue;
     seen.add(item.id);
     const target = /my supermix|discover mix|new release mix|replay mix|archive mix|liked music/i.test(item.title) ? mixes : other;
     target.push(mixTile(item));
@@ -135,6 +137,7 @@ function MixStations() {
 }
 
 export default function RadioPage() {
+  const ai = useAiMusic();
   const { ready, missing } = useYouTubeReady();
   const signedIn = useSignedIn();
   const countries = useFeedCountries((s) => s.countries);
@@ -150,6 +153,7 @@ export default function RadioPage() {
   })) });
   const chartResults: Tile[] = countries.flatMap((country, i) =>
     (countryResults[i]?.data ?? []).filter((chart) =>
+      !isAiChartHidden(chart.title, chart.artist, ai) &&
       (chart.title + ' ' + chart.artist).toLocaleLowerCase().includes(search.toLocaleLowerCase()))
       .map((chart) => ({ type: 'chart' as const, id: 'chart:' + country + ':' + chart.id,
         title: chart.title, artist: chart.artist, artwork: chart.artwork, chart, country })));
@@ -159,6 +163,7 @@ export default function RadioPage() {
   const artists = new Set<string>();
   const recentSeeds: Tile[] = [];
   for (const track of countries.length ? [] : recent.data?.pages[0]?.data.tracks ?? []) {
+    if (isAiHidden(track, ai)) continue;
     const artist = track.artists[0]?.name ?? track.videoId;
     if (artists.has(artist) || track.videoId.startsWith('src:') || track.videoId.startsWith('disk:')) continue;
     artists.add(artist); recentSeeds.push(songTile(track));

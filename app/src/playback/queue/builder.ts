@@ -1,4 +1,5 @@
 import type { Track } from '@/data/music/types';
+import { isAiHidden, useAiMusic } from '@/state/aiMusic';
 
 /**
  * Builds the station that plays on after the queue runs out: a port of
@@ -85,8 +86,10 @@ export function extendStation(
   // differently for any title match. The catalogue cut is what a music app
   // wants — unless a music video is playing, when the station carries on in
   // pictures. Either way the other kind only stands in when there's nothing else.
-  const wanted = candidates.filter((c) => c.isVideo === preferVideo && !taken.some((t) => isSameRecording(t, c.track)));
-  const ordered = (wanted.length ? wanted : candidates).map((c) => c.track);
+  const prefs = useAiMusic.getState();
+  const visible = candidates.filter((c) => !isAiHidden(c.track, prefs));
+  const wanted = visible.filter((c) => c.isVideo === preferVideo && !taken.some((t) => isSameRecording(t, c.track)));
+  const ordered = (wanted.length ? wanted : visible).map((c) => c.track);
 
   for (const candidate of ordered) {
     if (out.length >= limit) break;

@@ -12,6 +12,7 @@ import { fetchCountryChart, fetchCountryCollection, type CountryChartItem, type 
 import { useYouTubeReady } from '@/data/music/queries';
 import { countryOptions } from '@/state/feedCountries';
 import { toast } from '@/state/toast';
+import { isAiChartHidden, useAiMusic } from '@/state/aiMusic';
 
 const names = new Map(countryOptions().map(({ code, name }) => [code, name]));
 
@@ -55,9 +56,10 @@ function ChartCard({ song, kind = 'songs' }: { song: CountrySong; kind?: Country
 }
 
 function ChartShelf({ country, kind, title, genre }: { country: string; kind: CountryChartKind; title: string; genre: string | null }) {
+  const ai = useAiMusic();
   const query = useQuery({ queryKey: ['music', 'country-collection', country, kind],
     queryFn: ({ signal }) => fetchCountryCollection(country, kind, signal), staleTime: 10 * 60_000 });
-  const items = (query.data ?? []).filter((item) => !genre || item.genres.includes(genre));
+  const items = (query.data ?? []).filter((item) => (!genre || item.genres.includes(genre)) && !isAiChartHidden(item.title, item.artist, ai));
   return (
     <section className={shelfSection} aria-label={title}>
       <ShelfTitle title={title} />
@@ -108,6 +110,7 @@ function SingleCountryExperience({ country, page }: { country: string; page: 'ho
 }
 
 function CountryShelf({ country }: { country: string }) {
+  const ai = useAiMusic();
   const query = useQuery({ queryKey: ['music', 'country-chart', country], queryFn: ({ signal }) => fetchCountryChart(country, signal), staleTime: 10 * 60_000 });
   const title = `Top Songs · ${names.get(country) ?? country}`;
   return (
@@ -115,8 +118,8 @@ function CountryShelf({ country }: { country: string }) {
       <ShelfTitle title={title} />
       {query.isPending ? <p className="mx-(--body-gutter) text-secondary">Loading chart…</p>
         : query.isError ? <div className="mx-(--body-gutter) text-secondary">Chart unavailable. <button className="text-key hover:underline" onClick={() => void query.refetch()}>Try again</button></div>
-        : !query.data.length ? <p className="mx-(--body-gutter) text-secondary">No songs available for this country.</p>
-        : <ShelfScroller kind="square">{query.data.map((song) => <ChartCard key={song.id} song={song} />)}</ShelfScroller>}
+        : !query.data.some((song) => !isAiChartHidden(song.title, song.artist, ai)) ? <p className="mx-(--body-gutter) text-secondary">No songs available for this country.</p>
+        : <ShelfScroller kind="square">{query.data.filter((song) => !isAiChartHidden(song.title, song.artist, ai)).map((song) => <ChartCard key={song.id} song={song} />)}</ShelfScroller>}
     </section>
   );
 }
