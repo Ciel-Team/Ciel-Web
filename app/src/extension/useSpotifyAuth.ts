@@ -32,7 +32,7 @@ function adopt(state: SpotifyAuthState): void {
 async function readAuth(refresh: boolean): Promise<SpotifyAuthState> {
   const extension = detected();
   if (!extension || !supported(extension)) return SIGNED_OUT;
-  const state = await extension.bridge.call('spotify.authState', { refresh }, { timeoutMs: 30_000 });
+  const state = await extension.bridge.call('spotify.authState', { refresh }, { timeoutMs: 60_000 });
   adopt(state);
   return state;
 }
