@@ -1,0 +1,30 @@
+.replay-card-logo {
+  background: url('/brand/waves-white-transparent.svg') center / 55px 36px no-repeat;
+}
+
+.replay-emboss {
+  color: #f3f4f8;
+  background: linear-gradient(180deg, #fff, #f3f4f8 55%, #c9ccd6);
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 2.5px 4px #0009);
+}
+
+.replay-card-row {
+  scrollbar-width: none;
+  scroll-padding-inline: 2px;
+}
+
+.replay-card-row::-webkit-scrollbar {
+  display: none;
+}
+
+.replay-card-row[data-dragging] {
+  scroll-snap-type: none;
+  cursor: grabbing;
+  user-select: none;
+}
+
+.replay-story-frame {
+  touch-action: none;
+}

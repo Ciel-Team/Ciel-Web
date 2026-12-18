@@ -9,6 +9,8 @@ export interface ReplaySession {
   videoId: string;
   title: string;
   artist: string;
+  artistId?: string | null;
+  artistArtwork?: string | null;
   album: string | null;
   albumId: string | null;
   artwork: string | null;
@@ -35,6 +37,9 @@ export interface ReplaySummary {
   songs: ReplayRow[];
   artists: ReplayRow[];
   albums: ReplayRow[];
+  busiestDay: number | null;
+  busiestDayMs: number;
+  peakHour: number | null;
 }
 
 export function playThreshold(durationSec: number): number {
@@ -75,6 +80,17 @@ export function summarizeReplay(sessions: ReplaySession[], period: ReplayPeriod,
     return [...groups.values()].sort((a, b) => b.ms - a.ms || a.title.localeCompare(b.title));
   }
   const normalized = (s: string) => s.trim().toLocaleLowerCase();
+  const days = new Map<number, number>();
+  const hours = Array<number>(24).fill(0);
+  for (const row of rows) {
+    const day = new Date(row.startedAt);
+    const hour = day.getHours();
+    day.setHours(0, 0, 0, 0);
+    days.set(day.getTime(), (days.get(day.getTime()) ?? 0) + row.listenedMs);
+    hours[hour] = (hours[hour] ?? 0) + row.listenedMs;
+  }
+  const busiest = [...days].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0];
+  const peak = hours.indexOf(Math.max(...hours));
   return {
     period, totalMs: rows.reduce((sum, s) => sum + s.listenedMs, 0),
     plays: rows.reduce((sum, s) => sum + Number(s.counted), 0),
@@ -82,11 +98,29 @@ export function summarizeReplay(sessions: ReplaySession[], period: ReplayPeriod,
     artists: rank((s) => s.artist.trim() ? normalized(s.artist) : null, (s) => s.artist, () => null),
     albums: rank((s) => s.album ? s.albumId || `${normalized(s.album)}|${normalized(s.artist)}` : null,
       (s) => s.album!, (s) => s.artist),
+    busiestDay: busiest?.[0] ?? null, busiestDayMs: busiest?.[1] ?? 0,
+    peakHour: hours[peak]! > 0 ? peak : null,
   };
 }
 
 export function formatListening(ms: number): string {
   const minutes = Math.floor(ms / 60_000);
   if (minutes < 60) return `${minutes} min`;
+  if (minutes >= 1440) return `${minutes.toLocaleString('en-US')} min`;
   return `${Math.floor(minutes / 60)} hr ${minutes % 60} min`;
+}
+
+export function replayPeriodLabel(period: ReplayPeriod, now = new Date()): string {
+  if (period === 'month') return new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric' }).format(now);
+  if (period === 'year') return String(now.getFullYear());
+  return PERIOD_LABELS[period];
+}
+
+export function listeningSince(sessions: ReplaySession[]): string | null {
+  const first = sessions.reduce((date, s) => s.listenedMs > 0 && Number.isFinite(s.startedAt)
+    ? Math.min(date, s.startedAt) : date, Infinity);
+  if (!Number.isFinite(first)) return null;
+  const date = new Date(first);
+  if (Number.isNaN(date.getTime())) return null;
+  return `${String(date.getMonth() + 1).padStart(2, '0')}/${String(date.getFullYear() % 100).padStart(2, '0')}`;
 }

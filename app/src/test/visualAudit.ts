@@ -9,10 +9,11 @@ import { feedRegions } from '@/state/feedCountries';
 import { useCielAppearance } from '@/state/cielAppearance';
 import { usePlayer } from '@/state/player';
 import { useUi } from '@/state/ui';
+import { useReplay } from '@/replay/store';
 
 const params = new URLSearchParams(location.search);
 const mode = params.get('mode');
-const page = params.get('page') ?? 'home';
+const page = params.get('page') ?? (mode === 'replay' ? 'library' : 'home');
 const pages = new Set(['home', 'explore', 'radio', 'library', 'library/albums', 'library/artists',
   'library/songs', 'library/playlists', 'library/recent', 'library/made-for-you', 'search',
   'settings', 'settings/appearance', 'settings/audio-lab']);
@@ -87,6 +88,14 @@ for (const section of ['playlists', 'albums', 'artists', 'songs', 'recent', 'mad
 }
 seed(['music', 'radio-mixes', channel.id], { title: 'Mixes', shelves: [], grid: [], tracks: [] });
 const track = tracks[0]!;
+if (mode === 'replay') {
+  useReplay.setState({ loaded: true, sessions: tracks.map((entry, i) => ({
+    id: 'audit-replay-' + i, videoId: entry.videoId, title: entry.title, artist: artists[i]!,
+    artistArtwork: cover(i + 2), album: entry.album?.name ?? null, albumId: entry.album?.id ?? null,
+    artwork: entry.thumbnail, durationSec: entry.durationSec ?? 180,
+    startedAt: Date.now() - (i + 1) * 86_400_000, listenedMs: (i + 2) * 120_000, counted: true,
+  })) });
+}
 usePlayer.setState({
   queue: tracks.map((entry, i) => ({ entryId: 'audit-' + i, track: entry, tier: 'context', source: null })),
   index: 0, status: 'paused',

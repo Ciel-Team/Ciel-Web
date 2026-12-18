@@ -34,6 +34,7 @@ export function startReplayRecorder(): () => void {
       const entry = state.queue[state.index]?.track;
       session = {
         id: crypto.randomUUID(), videoId: track.videoId, title: track.title, artist: track.artist,
+        artistId: entry?.artists.length === 1 ? entry.artists[0]?.id ?? null : null,
         album: entry?.album?.name ?? null, albumId: entry?.album?.id ?? null,
         artwork: track.artworkUrl, durationSec: track.durationSec, startedAt: Date.now(),
         listenedMs: 0, counted: false,

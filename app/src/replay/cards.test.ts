@@ -12,7 +12,7 @@ describe('Replay cards and stories', () => {
   it('builds cards from real listening data and selects the matching audio', () => {
     const summary = summarizeReplay([track], 'all', now);
     expect(replayCards(summary).map((c) => [c.label, c.page])).toEqual([
-      ['Listening time', 'minutes'], ['Top song', 'songs'], ['Top artist', 'artists'], ['Top album', 'albums'],
+      ['Minutes of music', 'minutes'], ['Top song', 'songs'], ['Top artist', 'artists'], ['Top album', 'albums'],
     ]);
     expect(storyTrack(summary, 'artists')?.videoId).toBe('video');
     expect(storyTrack(summary, 'albums')?.artwork).toBe(track.artwork);

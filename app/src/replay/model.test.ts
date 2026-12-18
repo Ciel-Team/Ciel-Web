@@ -42,4 +42,16 @@ describe('Replay statistics', () => {
     ], 'week', now);
     expect(summary.totalMs).toBe(60_000);
   });
+
+  it('calculates the busiest day and listening hour for story cards', () => {
+    const summary = summarizeReplay([
+      entry({ startedAt: new Date(2026, 11, 15, 9).getTime(), listenedMs: 90_000 }),
+      entry({ id: 'two', startedAt: new Date(2026, 11, 15, 9, 30).getTime(), listenedMs: 60_000 }),
+      entry({ id: 'three', startedAt: new Date(2026, 11, 16, 12).getTime(), listenedMs: 100_000 }),
+    ], 'all', now);
+    expect(summary.busiestDay).toBe(new Date(2026, 11, 15).getTime());
+    expect(summary.busiestDayMs).toBe(150_000);
+    expect(summary.peakHour).toBe(9);
+    expect(summarizeReplay([], 'all', now).peakHour).toBeNull();
+  });
 });
