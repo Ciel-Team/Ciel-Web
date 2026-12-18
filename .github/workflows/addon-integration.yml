@@ -1,0 +1,41 @@
+name: Add-on integration
+
+on:
+  push:
+    branches: [main, 'integration/**']
+    paths:
+      - 'app/src/addons/**'
+      - 'app/src/data/artistSignature.ts'
+      - 'app/src/pages/AddonsPage.tsx'
+      - 'desktop/src/addons*'
+      - 'desktop/scripts/build.mjs'
+      - 'shared/src/bridge/**'
+      - '.github/workflows/addon-integration.yml'
+  pull_request:
+    paths:
+      - 'app/src/addons/**'
+      - 'app/src/data/artistSignature.ts'
+      - 'app/src/pages/AddonsPage.tsx'
+      - 'desktop/src/addons*'
+      - 'desktop/scripts/build.mjs'
+      - 'shared/src/bridge/**'
+      - '.github/workflows/addon-integration.yml'
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.11.2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm --filter @ciel/app build
+      - run: pnpm --filter @ciel/desktop build
