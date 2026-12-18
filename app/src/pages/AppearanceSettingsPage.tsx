@@ -5,6 +5,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { useAppleSettings, type MotionQuality } from '@/data/apple/motionArt';
 import {
   checkSignatureHealth,
+  DEFAULT_SIGNATURE_API_URL,
   fetchArtistSignature,
   isValidSignatureApiUrl,
   normalizeSignatureApiUrl,
@@ -125,9 +126,9 @@ function ArtistSignatureSettings() {
       setStatus({ text: error instanceof Error ? error.message : 'Signature lookup failed.', ok: false });
     } finally { setBusy(false); }
   };
-  const removeUrl = () => {
-    setApiUrl('');
-    setDraft('');
+  const resetUrl = () => {
+    setApiUrl(DEFAULT_SIGNATURE_API_URL);
+    setDraft(DEFAULT_SIGNATURE_API_URL);
     setStatus(null);
     void queryClient.invalidateQueries({ queryKey: ['artist-signature'] });
   };
@@ -176,14 +177,14 @@ function ArtistSignatureSettings() {
               >
                 Save
               </button>
-              {apiUrl && (
+              {apiUrl !== DEFAULT_SIGNATURE_API_URL && (
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={removeUrl}
-                  className={`${settingsUi.secondaryButton} text-destructive!`}
+                  onClick={resetUrl}
+                  className={settingsUi.secondaryButton}
                 >
-                  Remove
+                  Restore default
                 </button>
               )}
             </div>
@@ -194,7 +195,7 @@ function ArtistSignatureSettings() {
             <button type="button" disabled={busy || !draft.trim() || !testArtist.trim()}
               onClick={() => void testLookup()} className={settingsUi.secondaryButton}>Test artist</button>
           </div>
-          <p className="pl-8 type-callout text-secondary">The API may have signatures for only some artists. Artist logos from Apple Music take priority in the page header.</p>          {status && (
+          <p className="pl-8 type-callout text-secondary">The default service requires a paired desktop app. Some artists have no signature. Apple Music logos take priority in the page header.</p>          {status && (
             <p role="status" className={`pl-8 type-callout ${status.ok ? 'text-green' : 'text-destructive'}`}>
               {status.text}
             </p>

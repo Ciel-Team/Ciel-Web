@@ -1,7 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { effectiveSignatureBaseUrl, isValidSignatureApiUrl, normalizeSignatureApiUrl, parseArtistSignature } from './artistSignature';
+import { DEFAULT_SIGNATURE_API_URL, effectiveSignatureBaseUrl, isValidSignatureApiUrl, normalizeSignatureApiUrl,
+  parseArtistSignature, signatureApiUrlOrDefault, useArtistSignatureSettings } from './artistSignature';
 
 describe('artistSignature helpers', () => {
+  it('restores the official default for empty saved settings and preserves custom servers', () => {
+    expect(DEFAULT_SIGNATURE_API_URL).toBe('https://signature.ciel.party');
+    expect(signatureApiUrlOrDefault('  ')).toBe(DEFAULT_SIGNATURE_API_URL);
+    expect(signatureApiUrlOrDefault(' https://custom.example/ ')).toBe('https://custom.example');
+    const settings = useArtistSignatureSettings.getState();
+    settings.hydrate({ enabled: false, apiUrl: '' });
+    expect(useArtistSignatureSettings.getState()).toMatchObject({ enabled: false, apiUrl: DEFAULT_SIGNATURE_API_URL });
+    settings.hydrate({ enabled: true, apiUrl: 'https://custom.example/' });
+    expect(useArtistSignatureSettings.getState()).toMatchObject({ enabled: true, apiUrl: 'https://custom.example' });
+    settings.hydrate({ enabled: true, apiUrl: DEFAULT_SIGNATURE_API_URL });
+  });
   it('normalizes and validates signature API URLs like Android AppSettings', () => {
     expect(normalizeSignatureApiUrl('  https://sigs.example.com///  ')).toBe('https://sigs.example.com');
     expect(isValidSignatureApiUrl('https://sigs.example.com')).toBe(true);
