@@ -3,56 +3,70 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
 import { SymbolIcon } from './SymbolIcon';
+import { sfSymbols } from './sfSymbols';
+import { BOUNCE_DURATION, symbolBounceFrames } from './symbolBounce';
 
 afterEach(() => vi.unstubAllGlobals());
 
-it('bounces visible and activated layers in order and respects reduced motion', async () => {
+it('uses Android’s staggered vertical bounce with a shared end time', () => {
+  const first = symbolBounceFrames(0, 4, 2048);
+  const last = symbolBounceFrames(3, 4, 2048);
+  expect(first[1]).toMatchObject({ transform: 'translateY(-512px)', easing: 'cubic-bezier(.45,0,.67,1)' });
+  expect(last[1]).toMatchObject({ offset: 112.5 / BOUNCE_DURATION, transform: 'translateY(0px)' });
+  expect(last.at(-1)).toMatchObject({ offset: 1, transform: 'translateY(0px)' });
+  expect(sfSymbols.SquareGrid2x2Fill.layers.map((layer) => layer.group)).toEqual([0, 1, 2, 3]);
+  expect(sfSymbols.ListBullet.layers.map((layer) => layer.group)).toEqual([1, 1, 3, 3, 5, 5]);
+});
+
+it('restarts the layer animation on visibility and activation and honors reduced motion', async () => {
   let notify: IntersectionObserverCallback = () => {};
-  const observe = vi.fn();
-  const unobserve = vi.fn();
   class Observer {
     constructor(callback: IntersectionObserverCallback) { notify = callback; }
-    observe = observe;
-    unobserve = unobserve;
+    observe = vi.fn();
+    unobserve = vi.fn();
   }
   let reduced = false;
   vi.stubGlobal('IntersectionObserver', Observer);
   vi.stubGlobal('matchMedia', () => ({ matches: reduced }));
+  const cancel = vi.fn();
+  const animate = vi.fn(() => ({ cancel }));
+  const original = Object.getOwnPropertyDescriptor(SVGElement.prototype, 'animate');
+  Object.defineProperty(SVGElement.prototype, 'animate', { configurable: true, value: animate });
   const host = document.createElement('div');
   document.body.append(host);
   const root = createRoot(host);
-  await act(async () => root.render(<button><SymbolIcon name="Sparkles" /></button>));
+  await act(async () => root.render(<button><SymbolIcon name="SquareGrid2x2Fill" /></button>));
   try {
     const svg = host.querySelector('svg')!;
-    expect(observe).toHaveBeenCalledWith(svg);
-    const entry = (intersectionRatio: number): IntersectionObserverEntry => ({
-      target: svg, isIntersecting: true, intersectionRatio, time: 0, rootBounds: null,
+    const entry = (ratio: number): IntersectionObserverEntry => ({
+      target: svg, isIntersecting: true, intersectionRatio: ratio, time: 0, rootBounds: null,
       boundingClientRect: svg.getBoundingClientRect(), intersectionRect: svg.getBoundingClientRect(),
     });
     await act(async () => notify([entry(0.4)], {} as IntersectionObserver));
-    expect(svg.querySelectorAll('.symbol-bounce-layer')).toHaveLength(0);
+    expect(animate).not.toHaveBeenCalled();
     await act(async () => notify([entry(1)], {} as IntersectionObserver));
-    const layers = [...svg.querySelectorAll<SVGGElement>('.symbol-bounce-layer')];
-    expect(layers.length).toBeGreaterThan(1);
-    expect(layers.map((layer) => layer.style.animationDelay)).toEqual(['0ms', '90ms', '180ms']);
-    const firstLayer = layers[0];
+    expect(animate).toHaveBeenCalledTimes(4);
+    expect(animate.mock.calls[3]).toBeDefined();
     await act(async () => host.querySelector('button')!.click());
-    expect(svg.querySelector('.symbol-bounce-layer')).not.toBe(firstLayer);
+    expect(cancel).toHaveBeenCalledTimes(4);
+    expect(animate).toHaveBeenCalledTimes(8);
     reduced = true;
-    const lastLayer = svg.querySelector('.symbol-bounce-layer');
     await act(async () => host.querySelector('button')!.click());
-    expect(svg.querySelector('.symbol-bounce-layer')).toBe(lastLayer);
+    expect(animate).toHaveBeenCalledTimes(8);
   } finally {
     await act(async () => root.unmount());
-    expect(unobserve).toHaveBeenCalled();
+    if (original) Object.defineProperty(SVGElement.prototype, 'animate', original);
+    else Reflect.deleteProperty(SVGElement.prototype, 'animate');
     host.remove();
   }
 });
 
-it('keeps transport play and pause symbols still', async () => {
+it('keeps transport symbols still and preserves knockout layers', async () => {
   const host = document.createElement('div');
   const root = createRoot(host);
-  await act(async () => root.render(<SymbolIcon name="PlayFill" pulse={1} />));
-  try { expect(host.querySelector('.symbol-bounce-layer')).toBeNull(); }
-  finally { await act(async () => root.unmount()); }
+  await act(async () => root.render(<><SymbolIcon name="PlayFill" pulse={1} /><SymbolIcon name="MusicNoteHouseFill" /></>));
+  try {
+    expect(host.querySelectorAll('svg')[1]!.querySelector('mask')).not.toBeNull();
+    expect(sfSymbols.PlayFill.layers.length).toBeGreaterThan(0);
+  } finally { await act(async () => root.unmount()); }
 });

@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type SVGProps } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode, type SVGProps } from 'react';
 import { sfSymbols } from './sfSymbols';
-import './symbolMotion.css';
+import { BOUNCE_DURATION, symbolBounceFrames } from './symbolBounce';
 
 export type SymbolName = keyof typeof sfSymbols;
 export type SymbolIconProps = Omit<SVGProps<SVGSVGElement>, 'children' | 'name'> & {
@@ -40,6 +40,7 @@ function motionAllowed() {
 
 export function SymbolIcon({ name, size = 24, pulse, ...props }: SymbolIconProps & { name: SymbolName }) {
   const ref = useRef<SVGSVGElement>(null);
+  const id = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const [revision, setRevision] = useState(0);
   const previousPulse = useRef(pulse);
   const animated = !still.has(name);
@@ -63,20 +64,50 @@ export function SymbolIcon({ name, size = 24, pulse, ...props }: SymbolIconProps
   }, [pulse, animated]);
 
   const symbol = sfSymbols[name];
-  const [, , width, height] = symbol.viewBox.split(' ').map(Number) as [number, number, number, number];
-  // The Android symbols leave room around the glyph for the bounce.
-  const pad = Math.max(width, height) * 0.1;
+  useEffect(() => {
+    const element = ref.current;
+    if (!element || !animated || revision === 0 || !motionAllowed()) return;
+    const groups = Math.max(...symbol.layers.map((layer) => layer.group)) + 1;
+    const animations = Array.from(element.querySelectorAll<SVGGElement>('[data-bounce-group]'))
+      .filter((layer) => typeof layer.animate === 'function')
+      .map((layer) => {
+        const animation = layer.animate(
+          symbolBounceFrames(Number(layer.dataset.bounceGroup), groups, symbol.em),
+          { duration: BOUNCE_DURATION },
+        );
+        // Canceling a replay rejects the finished promise.
+        void animation.finished?.catch(() => {});
+        return animation;
+      });
+    return () => animations.forEach((animation) => animation.cancel());
+  }, [animated, revision, symbol]);
+
+  const [left, top, width, height] = symbol.viewBox.split(' ').map(Number) as [number, number, number, number];
+  // Android gives the symbol 80% of the available square.
+  const side = Math.max(width, height) / 0.8;
+  const box = `${left + (width - side) / 2} ${top + (height - side) / 2} ${side} ${side}`;
+  const maskBox = { x: left - symbol.em, y: top - symbol.em, width: width + 2 * symbol.em, height: height + 2 * symbol.em };
+  const masks: ReactNode[] = [];
+  let drawing: ReactNode = null;
+  for (const [index, layer] of symbol.layers.entries()) {
+    const shape = <g data-bounce-group={layer.group}><path d={layer.d}
+      stroke={'stroke' in symbol ? 'currentColor' : undefined}
+      strokeWidth={'stroke' in symbol ? symbol.stroke : undefined} strokeLinejoin="round" /></g>;
+    if (layer.erase) {
+      const maskId = `symbol-${id}-${index}`;
+      masks.push(<mask key={maskId} id={maskId} maskUnits="userSpaceOnUse" {...maskBox}>
+        <rect {...maskBox} fill="white" /><g fill="black" stroke="none">{shape}</g>
+      </mask>);
+      drawing = <g mask={`url(#${maskId})`}>{drawing}</g>;
+    } else {
+      drawing = <>{drawing}{shape}</>;
+    }
+  }
   return (
     <svg ref={ref} width={size} height={size}
-      viewBox={`${-pad} ${-pad} ${width + 2 * pad} ${height + 2 * pad}`}
-      fill="currentColor" aria-hidden="true" {...props}>
-      {symbol.paths.map((path, index) => (
-        <g key={`${name}-${revision}-${index}`}
-          className={animated && revision > 0 ? 'symbol-bounce-layer' : undefined}
-          style={{ animationDelay: `${index * 90}ms` }}>
-          <path d={path} stroke="currentColor" strokeWidth=".65" strokeLinejoin="round" />
-        </g>
-      ))}
+      viewBox={box}
+      fill="currentColor" overflow="visible" aria-hidden="true" {...props}>
+      <defs>{masks}</defs>{drawing}
     </svg>
   );
 }
