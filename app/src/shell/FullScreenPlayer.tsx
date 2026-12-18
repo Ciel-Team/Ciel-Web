@@ -18,6 +18,7 @@ import { FavoriteButton } from '@/components/music/FavoriteButton';
 import { TrackMenu } from '@/components/music/TrackMenu';
 import { albumHref } from '@/components/music/links';
 import { MotionArtwork } from '@/components/music/MotionArtwork';
+import { useCielCanvas } from '@/data/ciel/canvas';
 import { VideoSurface } from '@/components/music/VideoSurface';
 import { useTrackMotion } from '@/data/apple/motionArt';
 import { highestArtwork, sizedArtwork } from '@/lib/artwork';
@@ -330,7 +331,9 @@ function DeferredMotionArtwork({
   album: string | undefined;
   playing: boolean;
 }) {
+  const cielCanvas = useCielCanvas();
   const motion = useTrackMotion(title, artist, album, videoId);
+  if (cielCanvas) return <CielCanvasArtwork url={cielCanvas} playing={playing} />;
   if (!motion) return null;
   return (
     <MotionArtwork
@@ -338,6 +341,29 @@ function DeferredMotionArtwork({
       motion={motion}
       className="absolute inset-0 size-full rounded-[inherit] object-cover opacity-0 transition-opacity duration-600 ease-in data-ready:opacity-100"
       playing={playing}
+    />
+  );
+}
+
+function CielCanvasArtwork({ url, playing }: { url: string; playing: boolean }) {
+  const video = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const el = video.current;
+    if (!el) return;
+    if (playing) void el.play().catch(() => undefined);
+    else el.pause();
+  }, [url, playing]);
+  return (
+    <video
+      key={url}
+      ref={video}
+      src={url}
+      muted
+      loop
+      playsInline
+      disablePictureInPicture
+      aria-hidden="true"
+      className="absolute inset-0 size-full rounded-[inherit] object-cover"
     />
   );
 }

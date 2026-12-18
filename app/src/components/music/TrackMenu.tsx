@@ -52,6 +52,7 @@ import type { Track } from '@/data/music/types';
 import { ensureAddonsLoaded, useAddons } from '@/addons/store';
 import { useUpgrades } from '@/addons/upgrade';
 import { config } from '@/config';
+import { desktop } from '@/desktop';
 import { useParty } from '@/party/listenTogether';
 import {
   cancelDownload,
@@ -759,6 +760,22 @@ function TrackMenuItems({
       <MenuItem icon={<InfoIcon size={17} />} onSelect={() => (onClose(), openSongInfo(track))}>
         Song Info
       </MenuItem>
+      {!isAddonTrack && shareSong(track.videoId) && (
+        <MenuItem
+          icon={<VideoIcon size={17} />}
+          onSelect={() => {
+            const url = new URL('https://canvas.ciel.party/');
+            url.searchParams.set('link', shareSong(track.videoId)!);
+            url.searchParams.set('title', track.title);
+            url.searchParams.set('artist', artistNames);
+            onClose();
+            if (desktop?.openExternal) desktop.openExternal(url.href);
+            else window.open(url.href, '_blank', 'noopener,noreferrer');
+          }}
+        >
+          Submit Live Canvas
+        </MenuItem>
+      )}
 
       {nowPlaying && (
         <>
