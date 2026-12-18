@@ -1,5 +1,5 @@
-import { useEffect } from 'react';
-import { Album, ChevronRight, Clock3, Download, FolderOpen, ListMusic, Music2, Radio, Users } from 'lucide-react';
+import { useEffect, useMemo } from 'react';
+import { Album, AudioLines, ChevronRight, Clock3, Download, FolderOpen, Headphones, ListMusic, Music2, Radio, Users } from 'lucide-react';
 import { PageHeader } from '@/components/PageHeader';
 import { PrefetchLink } from '@/components/PrefetchLink';
 import { CircleLockup, SquareLockup } from '@/components/music/Lockups';
@@ -9,6 +9,9 @@ import { useLocalMusic } from '@/state/localMusic';
 import { useDownloads } from '@/playback/downloadedStore';
 import { syncDownloadsWithDisk } from '@/playback/download';
 import { playList } from '@/components/music/play';
+import { ReplayCards } from '@/replay/ReplayCards';
+import { summarizeReplay } from '@/replay/model';
+import { useReplay } from '@/replay/store';
 
 const links = [
   { title: 'Playlists', to: '/library/playlists', Icon: ListMusic },
@@ -16,6 +19,8 @@ const links = [
   { title: 'Artists', to: '/library/artists', Icon: Users },
   { title: 'Songs', to: '/library/songs', Icon: Music2 },
   { title: 'Recently Played', to: '/library/recent', Icon: Clock3 },
+  { title: 'Replay', to: '/replay', Icon: AudioLines },
+  { title: 'Listen Together', to: '/settings/listen-together', Icon: Headphones },
   { title: 'Made for You', to: '/library/made-for-you', Icon: Radio },
   { title: 'Downloads', to: '/downloads', Icon: Download },
   { title: 'Local Music', to: '/local-music', Icon: FolderOpen },
@@ -29,6 +34,8 @@ export default function LibraryHomePage() {
   const entries = useLocalMusic((s) => s.entries);
   const load = useLocalMusic((s) => s.load);
   const downloads = useDownloads((s) => s.meta);
+  const sessions = useReplay((s) => s.sessions);
+  const replay = useMemo(() => summarizeReplay(sessions, 'all'), [sessions]);
   useEffect(() => { void load().catch(() => {}); void syncDownloadsWithDisk().catch(() => {}); }, [load]);
   const p = playlists.data?.pages[0]?.data.grid ?? [];
   const a = albums.data?.pages[0]?.data.grid ?? [];
@@ -39,6 +46,13 @@ export default function LibraryHomePage() {
   return <>
     <PageHeader title="Library" />
     <div className="mx-(--body-gutter) mt-5">
+      {replay.totalMs > 0 && <section className="mb-6">
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="type-header-emphasized">Your Replay</h2>
+          <PrefetchLink to="/replay" className="type-callout text-key">View Replay</PrefetchLink>
+        </div>
+        <ReplayCards summary={replay} />
+      </section>}
       <nav aria-label="Library sections" className="ciel-library-sections">
         {rows.map(({ title, to, Icon }) => <PrefetchLink key={to} to={to}
           className="ciel-library-row flex items-center gap-3 px-4 py-3.5 text-primary">
