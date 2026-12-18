@@ -52,7 +52,7 @@ jobs:
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       VITE_PUBLIC_SITE_URL: https://ciel.party
       VITE_PARTY_SERVER_URL: ${{ vars.VITE_PARTY_SERVER_URL }}
-      CIEL_ADDON_AUTH_URL: ${{ vars.CIEL_ADDON_AUTH_URL }}
+      CIEL_PAIR_AUTH_URL: ${{ vars.CIEL_PAIR_AUTH_URL }}
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

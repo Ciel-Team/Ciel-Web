@@ -29,19 +29,13 @@ import {
 
 // ---- Auth service ----------------------------------------------------------------
 
-/**
- * The service that issues addon tokens (cielAddonAuth). Set at build time
- * from CIEL_ADDON_AUTH_URL (app/.env.local, or the CI secret), so the
- * address isn't in the source; the same variable at run time overrides it for
- * a staging deployment. Empty: addon auth isn't configured in this build.
- */
-declare const __ADDON_AUTH_URL__: string;
-const AUTH_URL = (process.env.CIEL_ADDON_AUTH_URL || __ADDON_AUTH_URL__).trim().replace(/\/+$/, '');
+/** The pairing service, overridable for staging deployments. */
+declare const __PAIR_AUTH_URL__: string;
+const AUTH_URL = (process.env.CIEL_PAIR_AUTH_URL || __PAIR_AUTH_URL__).trim().replace(/\/+$/, '');
 
 const TOKEN_HEADER = 'X-Ciel-Token';
 const PROOF_HEADER = 'X-Ciel-Proof';
 const PROOF_CONTEXT = 'ciel-addon-proof/v1';
-const DESKTOP_CONTEXT = 'ciel-desktop-attest/v1';
 
 /** Refreshed this long before expiry, so a request never carries a token about to lapse. */
 const REFRESH_BEFORE_MS = 5 * 60_000;
@@ -97,6 +91,8 @@ interface Sealed {
 
 interface Stored {
   sources?: Sealed;
+  presetsMigrated?: boolean;
+  pairedKey?: Sealed;
   session?: { token: string; expiresAt: number; key: Sealed };
   clockOffset?: number;
 }
@@ -143,6 +139,7 @@ let session: Session | null = null;
 let refusal: Refusal | null = null;
 let clockOffsetMs = 0;
 let attesting: Promise<Session> | null = null;
+let pendingPairCode: string | null = null;
 const proofs = new Map<string, { madeAt: number; header: string }>();
 
 /** Restores the last token, so a restart doesn't cost a fresh check-in. */
@@ -244,37 +241,42 @@ async function service(path: string, init?: RequestInit): Promise<unknown> {
   );
 }
 
-/**
- * The desktop check-in (POST /v1/attest-desktop): a fresh P-256 key, the
- * service's challenge signed with it. A desktop has no hardware attestation,
- * so the service admits any desktop and marks its token `sl: "desktop"`; the
- * key binds the token to this install, and the proofs below are made with it,
- * as on the phone.
- */
+/** Pair once with a code, then refresh using the key held in the OS keychain. */
 async function attest(): Promise<Session> {
+  const saved = readStore().pairedKey;
+  let pem = unseal(saved);
+  const paired = !!(saved?.sealed && pem && !pendingPairCode);
+  if (!paired) {
+    if (!safeStorage.isEncryptionAvailable() || (process.platform === 'linux' && safeStorage.getSelectedStorageBackend() === 'basic_text')) {
+      throw new AttestRefused('Enable the OS keychain before pairing this computer');
+    }
+    const code = (pendingPairCode || process.env.CIEL_ADDON_PAIR_CODE || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (code.length !== 25) throw new AttestRefused('Enter your pairing code in Settings → Addons');
+    pem = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey.export({type:'pkcs8',format:'pem'}) as string;
+  }
+  const key = crypto.createPrivateKey(pem!);
+  const {kty,crv,x,y} = crypto.createPublicKey(key).export({format:'jwk'});
   const started = Date.now();
-  const challenge = (await service('/v1/challenge')) as { challenge: string; serverTime: number };
-  // NTP-style midpoint: proofs are timed against the addon's clock, and PCs drift too.
+  const challenge = await service('/v1/challenge') as {challenge:string;serverTime:number};
   clockOffsetMs = challenge.serverTime - (started + Date.now()) / 2;
-
-  const { privateKey, publicKey } = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' });
-  const { kty, crv, x, y } = publicKey.export({ format: 'jwk' });
-  const signature = crypto.sign('sha256', Buffer.from(`${DESKTOP_CONTEXT}\n${challenge.challenge}`), {
-    key: privateKey,
-    dsaEncoding: 'ieee-p1363',
-  });
-  const answer = (await service('/v1/attest-desktop', {
-    method: 'POST',
-    body: JSON.stringify({
-      challenge: challenge.challenge,
-      publicKey: { kty, crv, x, y },
-      signature: b64url(signature),
-      platform: process.platform,
-      version: app.getVersion(),
-    }),
-  })) as { token: string; expiresAt: number };
-  console.info(`Ciel: addon auth: verified until ${new Date(answer.expiresAt).toISOString()}`);
-  return { token: answer.token, expiresAtMs: answer.expiresAt, key: privateKey, tokenHash: b64url(sha256(answer.token)) };
+  const signature = crypto.sign('sha256', Buffer.from('ciel-pair-session/v1\n'+challenge.challenge),
+    {key,dsaEncoding:'ieee-p1363'});
+  let answer: {token:string;expiresAt:number};
+  try {
+    answer = await service(paired ? '/v1/session' : '/v1/pair', {
+      method:'POST',
+      body:JSON.stringify({challenge:challenge.challenge,publicKey:{kty,crv,x,y},signature:b64url(signature),
+        ...(!paired ? {code:(pendingPairCode || process.env.CIEL_ADDON_PAIR_CODE || '').toUpperCase().replace(/[^A-Z0-9]/g, '')} : {})}),
+    }) as typeof answer;
+  } catch (error) {
+    if (paired && error instanceof AttestRefused) {
+      writeStore({pairedKey:undefined});
+      throw new AttestRefused('This device must be paired again with a new code');
+    }
+    throw error;
+  }
+  if (!paired) writeStore({pairedKey:seal(pem!)});
+  return {token:answer.token,expiresAtMs:answer.expiresAt,key,tokenHash:b64url(sha256(answer.token))};
 }
 
 /** Lowercase, no port, no brackets, no trailing dot: what the addon-side verifiers compare. */
@@ -364,6 +366,7 @@ async function addonFetch(params: AddonFetchParams, signal: AbortSignal): Promis
         method: params.method ?? 'GET',
         headers,
         credentials: 'omit',
+        redirect: auth ? 'error' : 'follow',
         // A cold-caching addon can take half a minute before it answers at all (AddonClient.kt).
         signal: AbortSignal.any([signal, AbortSignal.timeout(45_000)]),
       });
@@ -413,6 +416,17 @@ export async function handleAddonRequest(request: BridgeRequest): Promise<Bridge
         addonRequests.get(requestId)?.abort();
         return okResponse<'addon.cancel'>(request.id, {});
       }
+      case 'addon.pair': {
+        const code = (request as BridgeRequest<'addon.pair'>).params.code.toUpperCase().replace(/[^A-Z0-9]/g, '');
+        if (code.length !== 25) throw new AddonError('Enter a 25-character pairing code', 'unauthenticated');
+        if (attesting) await attesting.catch(() => {});
+        const previousSession = session, previousRefusal = refusal;
+        session = null; refusal = null; pendingPairCode = code;
+        try { await currentSession(null); }
+        catch (error) { session = previousSession; refusal = previousRefusal; throw error; }
+        finally { pendingPairCode = null; }
+        return okResponse<'addon.pair'>(request.id, authState());
+      }
       case 'addon.checkAuth':
         await authHeaders(new URL((request as BridgeRequest<'addon.checkAuth'>).params.url), null);
         return okResponse<'addon.checkAuth'>(request.id, authState());
@@ -424,12 +438,12 @@ export async function handleAddonRequest(request: BridgeRequest): Promise<Bridge
         } catch {
           sources = null;
         }
-        return okResponse<'addon.loadSources'>(request.id, { sources });
+        return okResponse<'addon.loadSources'>(request.id, { sources, presetsMigrated: readStore().presetsMigrated === true });
       }
       case 'addon.saveSources': {
-        const { sources } = (request as BridgeRequest<'addon.saveSources'>).params;
+        const { sources, presetsMigrated } = (request as BridgeRequest<'addon.saveSources'>).params;
         if (!Array.isArray(sources)) return errorResponse(request.id, 'internal', 'sources must be a list');
-        writeStore({ sources: seal(JSON.stringify(sources)) });
+        writeStore({ sources: seal(JSON.stringify(sources)), ...(presetsMigrated === true ? { presetsMigrated: true } : {}) });
         return okResponse<'addon.saveSources'>(request.id, {});
       }
       default:

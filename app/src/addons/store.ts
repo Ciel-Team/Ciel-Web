@@ -146,8 +146,13 @@ export function ensureAddonsLoaded(): Promise<void> {
   loading ??= (async () => {
     try {
       const bridge = await waitForBridge();
-      const answer = bridge ? await bridge.call('addon.loadSources', {}) : { sources: null };
-      const sources = (answer.sources ?? []).flatMap((raw) => {
+      if (!bridge) throw new Error('Ciel desktop bridge is unavailable');
+      const answer = await bridge.call('addon.loadSources', {});
+      const presets: AddonConfig[] = ['flachires','monochrome','hires','flaclo','trueloss','selfflac','loless'].map(name => ({
+        id:'ciel-'+name, label:'Ciel '+name, baseUrl:'https://'+name+'.ciel.party', enabled:false,
+        qualityOptions:[], pickedQuality:null, cielAuth:true,
+      }));
+      let sources: AddonConfig[] = (answer.sources ?? []).flatMap((raw) => {
         const s = raw as Partial<AddonConfig>;
         return s && typeof s.id === 'string' && typeof s.baseUrl === 'string'
           ? [
@@ -164,6 +169,10 @@ export function ensureAddonsLoaded(): Promise<void> {
             ]
           : [];
       });
+      if (!answer.presetsMigrated) {
+        sources = [...sources, ...presets.filter((preset) => !sources.some((source) => normalizeBase(source.baseUrl) === preset.baseUrl))];
+        await bridge.call('addon.saveSources', { sources, presetsMigrated: true });
+      }
       useAddons.setState({ sources, loaded: true });
     } catch (error) {
       trackLog.w(`addons: couldn’t read the saved list: ${String(error)}`);
