@@ -45,7 +45,7 @@
 }
 .ciel-library-row {
   min-height: 54px;
-  transition: background-color 150ms ease;
+  transition: background-color 150ms var(--motion-ease);
 }
 .ciel-library-row + .ciel-library-row {
   border-top: 1px solid var(--labelDivider);

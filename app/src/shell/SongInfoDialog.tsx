@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Copy, Loader2 } from 'lucide-react';
+import { Copy, Loader2 } from '@/components/icons/UiIcons';
 import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { create } from 'zustand';

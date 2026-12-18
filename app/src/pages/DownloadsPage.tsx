@@ -15,7 +15,7 @@ import {
   Shuffle,
   Trash2,
   X,
-} from 'lucide-react';
+} from '@/components/icons/UiIcons';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
@@ -634,7 +634,7 @@ export default function DownloadsPage() {
 
             <div
               ref={searchPillRef}
-              className={`relative flex h-9 items-center justify-end overflow-hidden rounded-pill [transition:width_280ms_cubic-bezier(0.22,1,0.36,1),background-color_200ms_ease] ${
+              className={`relative flex h-9 items-center justify-end overflow-hidden rounded-pill [transition:width_280ms_cubic-bezier(.42,0,.58,1),background-color_200ms_ease-in-out] ${
                 searchOpen
                   ? 'w-[min(220px,calc(100vw-110px))] bg-quinary shadow-[inset_0_0_0_0.75px_var(--systemQuaternary)] [backdrop-filter:blur(16px)] sm:w-[240px]'
                   : 'w-[82px] bg-transparent'
@@ -880,7 +880,7 @@ export default function DownloadsPage() {
                           aria-label={isPlaying ? `Pause ${entry.track.title}` : `Play ${entry.track.title}`}
                           className="absolute inset-0 z-1 rounded-[inherit]"
                         />
-                        <div className="pointer-events-none absolute inset-0 z-2 rounded-[inherit] bg-lockup-hover opacity-0 transition-opacity duration-100 ease-in group-focus-visible/art:opacity-100 group-hover/art:opacity-100">
+                        <div className="pointer-events-none absolute inset-0 z-2 rounded-[inherit] bg-lockup-hover opacity-0 transition-opacity duration-100 ease-in-out group-focus-visible/art:opacity-100 group-hover/art:opacity-100">
                           <button
                             type="button"
                             className="pointer-events-auto absolute bottom-2.5 left-2.5 grid size-[30px] place-items-center rounded-full bg-thin-material text-white group-hover/art:[backdrop-filter:saturate(180%)_blur(16px)] group-focus-visible/art:[backdrop-filter:saturate(180%)_blur(16px)] hover:bg-key-bg"
@@ -896,7 +896,7 @@ export default function DownloadsPage() {
                         <TrackMenu
                           track={entry.track}
                           source={DOWNLOADS_SOURCE}
-                          className="absolute top-2 right-2 z-3 grid size-7 place-items-center rounded-full bg-thin-material text-white opacity-0 transition-opacity duration-100 ease-in group-hover/art:opacity-100 group-hover/art:[backdrop-filter:saturate(180%)_blur(16px)] focus-visible:opacity-100 focus-visible:[backdrop-filter:saturate(180%)_blur(16px)] hover:bg-key-bg data-open:opacity-100 data-open:[backdrop-filter:saturate(180%)_blur(16px)]"
+                          className="absolute top-2 right-2 z-3 grid size-7 place-items-center rounded-full bg-thin-material text-white opacity-0 transition-opacity duration-100 ease-in-out group-hover/art:opacity-100 group-hover/art:[backdrop-filter:saturate(180%)_blur(16px)] focus-visible:opacity-100 focus-visible:[backdrop-filter:saturate(180%)_blur(16px)] hover:bg-key-bg data-open:opacity-100 data-open:[backdrop-filter:saturate(180%)_blur(16px)]"
                         />
                       </>
                     )}
@@ -1141,7 +1141,7 @@ export default function DownloadsPage() {
                       className="pointer-events-none absolute bottom-2.5 left-2.5 z-1 group-hover/art:invisible"
                     />
                   )}
-                  <div className="pointer-events-none absolute inset-0 z-2 rounded-[inherit] bg-lockup-hover opacity-0 transition-opacity duration-100 ease-in group-focus-visible/art:opacity-100 group-hover/art:opacity-100">
+                  <div className="pointer-events-none absolute inset-0 z-2 rounded-[inherit] bg-lockup-hover opacity-0 transition-opacity duration-100 ease-in-out group-focus-visible/art:opacity-100 group-hover/art:opacity-100">
                     <button
                       type="button"
                       onClick={() => (isGroupCurrent ? togglePlay() : playList(group.tracks, 0, DOWNLOADS_CONTEXT))}
@@ -1156,7 +1156,7 @@ export default function DownloadsPage() {
                     onClick={() => void removeAlbumDownloads(group.title, group.tracks)}
                     aria-label={`Remove ${group.title} downloads`}
                     title="Remove downloaded songs"
-                    className="absolute top-2 right-2 z-3 grid size-7 place-items-center rounded-full bg-thin-material text-white opacity-0 transition-opacity duration-100 ease-in group-hover/art:opacity-100 group-hover/art:[backdrop-filter:saturate(180%)_blur(16px)] hover:bg-red/85"
+                    className="absolute top-2 right-2 z-3 grid size-7 place-items-center rounded-full bg-thin-material text-white opacity-0 transition-opacity duration-100 ease-in-out group-hover/art:opacity-100 group-hover/art:[backdrop-filter:saturate(180%)_blur(16px)] hover:bg-red/85"
                   >
                     <Trash2 size={13} />
                   </button>
@@ -1240,7 +1240,7 @@ export default function DownloadsPage() {
                       className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-1 group-hover/art:invisible"
                     />
                   )}
-                  <div className="pointer-events-none absolute inset-0 z-2 grid place-items-center rounded-full bg-lockup-hover opacity-0 transition-opacity duration-100 ease-in group-focus-visible/art:opacity-100 group-hover/art:opacity-100">
+                  <div className="pointer-events-none absolute inset-0 z-2 grid place-items-center rounded-full bg-lockup-hover opacity-0 transition-opacity duration-100 ease-in-out group-focus-visible/art:opacity-100 group-hover/art:opacity-100">
                     <button
                       type="button"
                       onClick={() => (isArtistCurrent ? togglePlay() : playList(group.tracks, 0, DOWNLOADS_CONTEXT))}

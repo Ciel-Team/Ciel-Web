@@ -1,4 +1,4 @@
-import { AudioLines, Cpu, FileText, SlidersHorizontal, Volume2 } from 'lucide-react';
+import { AudioLines, Cpu, FileText, SlidersHorizontal, Volume2 } from '@/components/icons/UiIcons';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useUpgrades } from '@/addons/upgrade';
@@ -528,7 +528,7 @@ function AudioPipelineModal() {
               data-visible={showPill || undefined}
               data-dragging={draggingScroll || undefined}
               aria-hidden="true"
-              className={`group/sb absolute inset-y-2 right-1.5 z-20 flex w-2.5 justify-end transition-opacity duration-180 ease-out ${
+              className={`group/sb absolute inset-y-2 right-1.5 z-20 flex w-2.5 justify-end transition-opacity duration-180 ease-in-out ${
                 showPill ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0'
               }`}
               onPointerDown={(e) => {
@@ -586,7 +586,7 @@ function AudioPipelineModal() {
             >
               <div
                 data-pipeline-scrollbar-thumb
-                className={`self-start shrink-0 rounded-pill will-change-transform transition-colors duration-150 ease-out ${
+                className={`self-start shrink-0 rounded-pill will-change-transform transition-colors duration-150 ease-in-out ${
                   draggingScroll ? 'w-1.5 bg-white/65' : 'w-1.5 bg-white/30 group-hover/sb:bg-white/55'
                 }`}
                 style={{ height: `${thumbHeight}px`, transform: `translate3d(0, ${thumbTop}px, 0)` }}

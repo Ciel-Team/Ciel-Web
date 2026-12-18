@@ -1,4 +1,4 @@
-import { Copy, Minus, Square, X } from 'lucide-react';
+import { Copy, Minus, Square, X } from '@/components/icons/UiIcons';
 import { useEffect, useState } from 'react';
 import { desktop } from '@/desktop';
 import { useCurrentPageTint } from '@/lib/usePageTint';

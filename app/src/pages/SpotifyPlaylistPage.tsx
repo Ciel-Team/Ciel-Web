@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query';
-import { ListPlus } from 'lucide-react';
+import { ListPlus } from '@/components/icons/UiIcons';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { DetailHeader, detailButton } from '@/components/music/DetailHeader';

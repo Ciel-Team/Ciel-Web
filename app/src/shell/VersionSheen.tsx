@@ -60,7 +60,7 @@ export function VersionLoadingSheen({ visible }: { visible: boolean }) {
   return (
     <div
       data-version-sheen
-      className={`pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit] text-primary transition-opacity duration-[450ms] ease-[cubic-bezier(0.4,0,0.2,1)] ${
+      className={`pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit] text-primary transition-opacity duration-[450ms] ease-[cubic-bezier(.42,0,.58,1)] ${
         visible ? 'opacity-100' : 'opacity-0'
       }`}
       aria-hidden="true"

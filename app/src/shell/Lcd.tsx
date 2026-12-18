@@ -1,4 +1,4 @@
-﻿import { Maximize2 } from 'lucide-react';
+﻿import { Maximize2 } from '@/components/icons/UiIcons';
 import { useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { LogoMark } from '@/components/icons/LogoMark';
@@ -137,7 +137,7 @@ export function Lcd() {
             alt=""
             referrerPolicy="no-referrer"
             decoding="async"
-            className="size-full object-cover opacity-0 transition-opacity duration-200 ease-in data-loaded:opacity-100"
+            className="size-full object-cover opacity-0 transition-opacity duration-200 ease-in-out data-loaded:opacity-100"
             onLoad={(e) => e.currentTarget.setAttribute('data-loaded', '')}
           />
         )}
@@ -220,12 +220,12 @@ function Progress() {
       <span ref={elapsed} className={`${time} left-0`} />
       <span ref={remaining} className={`${time} right-0`} />
       <div
-        className="absolute inset-x-0 bottom-1.5 h-0.5 overflow-hidden rounded-[1px] bg-quaternary transition-[height,left,right] duration-100 ease-in group-hover/scrub:bottom-[5px] group-hover/scrub:h-1 group-data-dragging/scrub:bottom-[5px] group-data-dragging/scrub:h-1"
+        className="absolute inset-x-0 bottom-1.5 h-0.5 overflow-hidden rounded-[1px] bg-quaternary transition-[height,left,right] duration-100 ease-in-out group-hover/scrub:bottom-[5px] group-hover/scrub:h-1 group-data-dragging/scrub:bottom-[5px] group-data-dragging/scrub:h-1"
         aria-hidden="true"
       >
         <MixWindowHighlight />
         <div
-          className={`size-full transition-opacity duration-[450ms] ease-[cubic-bezier(0.4,0,0.2,1)] ${
+          className={`size-full transition-opacity duration-[450ms] ease-[cubic-bezier(.42,0,.58,1)] ${
             sheenVisible ? 'opacity-0' : 'opacity-100'
           }`}
         >

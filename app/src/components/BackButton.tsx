@@ -1,4 +1,4 @@
-import { ChevronLeft } from 'lucide-react';
+import { ChevronLeft } from '@/components/icons/UiIcons';
 import { useNavigate } from 'react-router';
 
 const base =

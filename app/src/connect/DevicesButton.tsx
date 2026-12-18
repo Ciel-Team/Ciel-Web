@@ -1,4 +1,4 @@
-import { Check, Laptop, Loader2, MonitorSmartphone, Settings, Smartphone, Tablet } from 'lucide-react';
+import { Check, Laptop, Loader2, MonitorSmartphone, Settings, Smartphone, Tablet } from '@/components/icons/UiIcons';
 import { useNavigate } from 'react-router';
 import { useEffect, useRef, useState } from 'react';
 import type { ConnectDevice } from '@ciel/shared/connect';

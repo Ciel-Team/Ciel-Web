@@ -1,11 +1,11 @@
-import { CircleArrowDown, Library, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { CircleArrowDown, PanelLeftClose, PanelLeftOpen } from '@/components/icons/UiIcons';
 import type { CSSProperties, MouseEvent } from 'react';
-import { MdOutlineExtension } from 'react-icons/md';
+import { Puzzle as MdOutlineExtension } from '@/components/icons/UiIcons';
 import { useLocation } from 'react-router';
 import { PrefetchLink, PrefetchNavLink } from '@/components/PrefetchLink';
 import { LogoMark } from '@/components/icons/LogoMark';
 import { RadioIcon } from '@/components/icons/MenuIcons';
-import { HomeIcon, ExploreIcon, SearchIcon, type NavIconProps } from '@/components/icons/NavIcons';
+import { HomeIcon, ExploreIcon, SearchIcon, LibraryIcon, type NavIconProps } from '@/components/icons/NavIcons';
 import { config } from '@/config';
 import { desktop } from '@/desktop';
 import { useExtensionUpdate } from '@/extension/useExtensionUpdate';
@@ -28,7 +28,7 @@ const PRIMARY: NavItem[] = [
   { to: '/home', label: 'Home', Icon: HomeIcon },
   { to: '/explore', label: 'Explore', Icon: ExploreIcon },
   { to: '/radio', label: 'Radio', Icon: RadioIcon },
-  { to: '/library', label: 'Library', Icon: Library },
+  { to: '/library', label: 'Library', Icon: LibraryIcon },
 ];
 
 // A sidebar row; NavLink sets aria-current on the page's own row.

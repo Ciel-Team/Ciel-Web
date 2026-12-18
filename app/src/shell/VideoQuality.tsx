@@ -31,7 +31,7 @@ export function VideoQuality({ className = '' }: { className?: string }) {
   return (
     <>
       <button
-        className={`grid h-7 min-w-11 place-items-center overflow-hidden rounded-[8px] bg-white/10 px-2 [backdrop-filter:saturate(1.8)_blur(18px)] [interpolate-size:allow-keywords] [transition:width_0.3s_ease,background-color_0.1s_ease-in,opacity_0.3s_ease] hover:bg-white/20 ${className}`}
+        className={`grid h-7 min-w-11 place-items-center overflow-hidden rounded-[8px] bg-white/10 px-2 [backdrop-filter:saturate(1.8)_blur(18px)] [interpolate-size:allow-keywords] [transition:width_0.3s_ease-in-out,background-color_0.1s_ease-in-out,opacity_0.3s_ease-in-out] hover:bg-white/20 ${className}`}
         aria-haspopup="menu"
         aria-label={`Video quality: ${quality === 'auto' ? `Auto (${label})` : label}`}
         onClick={(event) => setAnchor(event.currentTarget)}

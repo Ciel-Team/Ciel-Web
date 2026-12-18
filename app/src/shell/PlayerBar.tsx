@@ -176,7 +176,7 @@ export function PlayerBar() {
             className="grid size-full grid-cols-[184px_minmax(180px,427px)_minmax(57px,auto)] items-center"
             style={{
               opacity: contentHidden ? 0 : 1,
-              transition: contentHidden ? 'opacity 0.08s ease-out' : 'opacity 0.2s ease-out',
+              transition: contentHidden ? 'opacity 0.08s ease-in-out' : 'opacity 0.2s ease-in-out',
             }}
           >
         <div data-pill-transport className="mr-2 flex items-center justify-between">

@@ -1,4 +1,4 @@
-import { Globe } from 'lucide-react';
+import { Globe } from '@/components/icons/UiIcons';
 import { Fragment, useId, useState } from 'react';
 import { desktop } from '@/desktop';
 

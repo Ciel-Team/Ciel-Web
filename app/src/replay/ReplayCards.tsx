@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import { AudioLines } from 'lucide-react';
+import { AudioLines } from '@/components/icons/UiIcons';
 import { sizedArtwork } from '@/lib/artwork';
 import { replayCards } from './cards';
 import type { ReplaySummary } from './model';

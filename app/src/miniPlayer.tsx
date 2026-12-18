@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Maximize2, X } from 'lucide-react';
+import { Maximize2, X } from '@/components/icons/UiIcons';
 import {
   BackwardIcon, ForwardIcon, LyricsActiveIcon, LyricsIcon, PauseIcon, PlayIcon, UpNextIcon, VolumeIcon,
 } from './components/icons/Transport';

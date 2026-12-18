@@ -1,4 +1,4 @@
-﻿import { ChevronDown, Film, Image as ImageIcon, Maximize, Minimize } from 'lucide-react';
+﻿import { ChevronDown, Film, Image as ImageIcon, Maximize, Minimize } from '@/components/icons/UiIcons';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
 import {
@@ -121,18 +121,18 @@ function Scrubber({ paused = false }: { paused?: boolean }) {
       {/* A taller hit area than the line it carries. */}
       <div className="group/hit flex h-4 cursor-pointer touch-none items-center" {...sliderProps}>
         <div
-          className="relative h-1 flex-1 overflow-hidden rounded-pill bg-quaternary transition-[height] duration-120 ease-in group-hover/hit:h-2 group-data-dragging/scrub:h-2"
+          className="relative h-1 flex-1 overflow-hidden rounded-pill bg-quaternary transition-[height] duration-120 ease-in-out group-hover/hit:h-2 group-data-dragging/scrub:h-2"
           aria-hidden="true"
         >
           <MixWindowHighlight />
           <div
-            className={`size-full transition-opacity duration-[450ms] ease-[cubic-bezier(0.4,0,0.2,1)] ${
+            className={`size-full transition-opacity duration-[450ms] ease-[cubic-bezier(.42,0,.58,1)] ${
               sheenVisible ? 'opacity-0' : 'opacity-100'
             }`}
           >
             <div
               ref={bar}
-              className="relative size-full origin-left [transform:scaleX(0)] bg-secondary transition-[background-color] duration-120 ease-in group-hover/hit:bg-primary group-data-dragging/scrub:bg-primary"
+              className="relative size-full origin-left [transform:scaleX(0)] bg-secondary transition-[background-color] duration-120 ease-in-out group-hover/hit:bg-primary group-data-dragging/scrub:bg-primary"
             />
           </div>
           <VersionLoadingSheen visible={sheenVisible} />
@@ -166,7 +166,7 @@ function Scrubber({ paused = false }: { paused?: boolean }) {
 }
 
 const transportButton =
-  'grid place-items-center rounded-full transition-[background-color,scale] duration-100 ease-in enabled:hover:bg-quinary enabled:active:scale-90 disabled:opacity-40';
+  'grid place-items-center rounded-full transition-[background-color,scale] duration-100 ease-in-out enabled:hover:bg-quinary enabled:active:scale-90 disabled:opacity-40';
 // Shuffle and repeat, when on: full white on the mesh, where red would clash.
 const toggle = `${transportButton} size-9 text-tertiary aria-pressed:text-primary`;
 const skip = `${transportButton} size-12 text-primary`;
@@ -235,9 +235,9 @@ function Transport() {
 
 // Close, browser full screen, the column toggles and the speaker, in the corners.
 const chromeButton =
-  'grid size-8 place-items-center rounded-full text-secondary transition-[background-color,color] duration-100 ease-in hover:bg-quinary hover:text-primary';
+  'grid size-8 place-items-center rounded-full text-secondary transition-[background-color,color] duration-100 ease-in-out hover:bg-quinary hover:text-primary';
 const chrome = `absolute z-1 ${chromeButton}`;
-const artworkLayer = 'absolute inset-0 size-full rounded-[inherit] object-cover opacity-0 transition-opacity duration-300 ease-in';
+const artworkLayer = 'absolute inset-0 size-full rounded-[inherit] object-cover opacity-0 transition-opacity duration-300 ease-in-out';
 
 /** How long the pointer can rest before a playing music video hides its controls. */
 const IDLE_MS = 3000;
@@ -288,7 +288,7 @@ function runAnim(
   el: HTMLElement,
   keyframes: Keyframe[],
   options: KeyframeAnimationOptions,
-  fallbackEasing = 'cubic-bezier(0.22, 1, 0.36, 1)',
+  fallbackEasing = 'cubic-bezier(.42,0,.58,1)',
 ): Animation | null {
   if (typeof el.animate !== 'function') return null;
   try {
@@ -340,7 +340,7 @@ function DeferredMotionArtwork({
     <MotionArtwork
       key={motion.url}
       motion={motion}
-      className="absolute inset-0 size-full rounded-[inherit] object-cover opacity-0 transition-opacity duration-600 ease-in data-ready:opacity-100"
+      className="absolute inset-0 size-full rounded-[inherit] object-cover opacity-0 transition-opacity duration-600 ease-in-out data-ready:opacity-100"
       playing={playing}
     />
   );
@@ -452,13 +452,13 @@ export function FullScreenPlayer() {
         const nextAnims: Animation[] = [];
         const clipAnim = runAnim(root, [{ clipPath: fromClip }, { clipPath: OPEN_CLIP }], {
           duration: 420,
-          easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+          easing: 'cubic-bezier(.42,0,.58,1)',
         });
         if (clipAnim) nextAnims.push(clipAnim);
         if (fromOpacity < 0.99) {
           const opacityAnim = runAnim(root, [{ opacity: fromOpacity }, { opacity: 1 }], {
             duration: 120,
-            easing: 'ease-out',
+            easing: 'ease-in-out',
           });
           if (opacityAnim) nextAnims.push(opacityAnim);
         }
@@ -466,7 +466,7 @@ export function FullScreenPlayer() {
           artFly.style.willChange = 'transform';
           const artAnim = runAnim(artFly, [{ transform: fromArt }, { transform: IDENTITY_TRANSFORM }], {
             duration: 520,
-            easing: readEasing('--spring-hero', 'cubic-bezier(0.22, 1, 0.36, 1)'),
+            easing: readEasing('--spring-hero', 'cubic-bezier(.42,0,.58,1)'),
           });
           if (artAnim) nextAnims.push(artAnim);
         }
@@ -538,14 +538,14 @@ export function FullScreenPlayer() {
           ],
           {
             duration: 360,
-            easing: 'cubic-bezier(0.32, 0.72, 0, 1)',
+            easing: 'cubic-bezier(.42,0,.58,1)',
             fill: 'forwards',
           },
         );
         const opacityAnim = runAnim(root, [{ opacity: cur.opacity }, { opacity: 0 }], {
           duration: 140,
           delay: 280,
-          easing: 'ease-out',
+          easing: 'ease-in-out',
           fill: 'forwards',
         });
         if (clipAnim) nextAnims.push(clipAnim);
@@ -554,7 +554,7 @@ export function FullScreenPlayer() {
           artFly.style.willChange = 'transform';
           const artAnim = runAnim(artFly, [{ transform: cur.art }, { transform: artFlip }], {
             duration: 360,
-            easing: readEasing('--spring-close', 'cubic-bezier(0.32, 0.72, 0, 1)'),
+            easing: readEasing('--spring-close', 'cubic-bezier(.42,0,.58,1)'),
             fill: 'forwards',
           });
           if (artAnim) nextAnims.push(artAnim);
@@ -575,8 +575,8 @@ export function FullScreenPlayer() {
     const root = rootRef.current;
     if (!root || fullScreenPhase !== 'open') return;
     const transition = modalOpen
-      ? 'transform 0.48s var(--spring-envelope), opacity 0.32s ease-out'
-      : 'transform 0.42s var(--spring-soft), opacity 0.32s ease-out';
+      ? 'transform 0.48s var(--spring-envelope), opacity 0.32s ease-in-out'
+      : 'transform 0.42s var(--spring-soft), opacity 0.32s ease-in-out';
     const transform = modalOpen ? 'translate3d(0, 0, 0) scale(0.92)' : 'translate3d(0, 0, 0) scale(1)';
     const opacity = modalOpen ? '0.72' : '1';
     const radius = modalOpen ? '22px' : '0px';
@@ -732,7 +732,7 @@ export function FullScreenPlayer() {
     let dragging = false;
 
     const resetPullStyles = () => {
-      root.style.transition = 'transform 0.32s var(--spring-soft), border-radius 0.32s ease-out';
+      root.style.transition = 'transform 0.32s var(--spring-soft), border-radius 0.32s ease-in-out';
       root.style.transform = 'translate3d(0px, 0px, 0px)';
       root.style.borderRadius = '0px';
       pullSettleRef.current = setTimeout(() => {
@@ -824,7 +824,7 @@ export function FullScreenPlayer() {
   const hidden = theater && playing && idle ? ' pointer-events-none opacity-0' : '';
   const glassy = fullScreenTheme === 'glassy' && !theater;
   const chromeStyle = glassy
-    ? 'grid size-8 place-items-center rounded-full bg-white/10 text-secondary ring-1 ring-white/18 [backdrop-filter:blur(18px)_saturate(1.5)] shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] transition-[background-color,color] duration-100 ease-in hover:bg-white/18 hover:text-primary'
+    ? 'grid size-8 place-items-center rounded-full bg-white/10 text-secondary ring-1 ring-white/18 [backdrop-filter:blur(18px)_saturate(1.5)] shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] transition-[background-color,color] duration-100 ease-in-out hover:bg-white/18 hover:text-primary'
     : chromeButton;
   const actionPillStyle = glassy
     ? 'grid size-8 flex-none place-items-center rounded-full bg-white/12 text-primary ring-1 ring-white/20 [backdrop-filter:blur(18px)_saturate(1.5)] shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] hover:bg-white/20'
@@ -960,7 +960,7 @@ export function FullScreenPlayer() {
             <div ref={artFlyRef} className="origin-center">
               {/* Shrinks a touch while paused, as Apple's does. Beside a column, a music video plays here at 16:9. */}
               <div
-                className={`relative w-(--art) rounded-[10px] shadow-[0_8px_32px_#00000040] transition-[scale] duration-450 ease-[cubic-bezier(0.34,1.3,0.64,1)] motion-reduce:transition-none${
+                className={`relative w-(--art) rounded-[10px] shadow-[0_8px_32px_#00000040] transition-[scale] duration-450 ease-[cubic-bezier(.42,0,.58,1)] motion-reduce:transition-none${
                   video ? ' aspect-video overflow-hidden bg-black' : ' aspect-square'
                 }${playing ? '' : ' scale-92'}`}
               >

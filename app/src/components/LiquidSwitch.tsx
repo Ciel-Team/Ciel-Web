@@ -128,7 +128,7 @@ export function LiquidSwitch({ checked, onChange, disabled = false }: LiquidSwit
       />
       <span
         aria-hidden="true"
-        className="absolute inset-0 rounded-pill transition-[background-color,box-shadow] duration-250 ease-out"
+        className="absolute inset-0 rounded-pill transition-[background-color,box-shadow] duration-250 ease-in-out"
         style={{
           backgroundColor: visualOn ? 'var(--systemGreen)' : 'var(--systemQuaternary)',
           boxShadow: visualOn
@@ -153,8 +153,8 @@ export function LiquidSwitch({ checked, onChange, disabled = false }: LiquidSwit
             : '0 2px 6px rgba(0, 0, 0, 0.22), 0 0 1px rgba(0, 0, 0, 0.12)',
           transition:
             dragRatio !== null
-              ? 'width 0.22s var(--spring-hero), height 0.22s var(--spring-hero), top 0.22s var(--spring-hero), background-color 0.18s ease-out, box-shadow 0.2s ease-out'
-              : 'transform 0.42s var(--spring-hero), width 0.34s var(--spring-hero), height 0.34s var(--spring-hero), top 0.34s var(--spring-hero), background-color 0.22s ease-out, box-shadow 0.22s ease-out',
+              ? 'width 0.22s var(--spring-hero), height 0.22s var(--spring-hero), top 0.22s var(--spring-hero), background-color 0.18s ease-in-out, box-shadow 0.2s ease-in-out'
+              : 'transform 0.42s var(--spring-hero), width 0.34s var(--spring-hero), height 0.34s var(--spring-hero), top 0.34s var(--spring-hero), background-color 0.22s ease-in-out, box-shadow 0.22s ease-in-out',
         }}
       />
     </span>

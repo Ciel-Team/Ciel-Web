@@ -1,4 +1,4 @@
-import { Check } from 'lucide-react';
+import { Check } from '@/components/icons/UiIcons';
 import { BRAND_ICONS, brandIconUrl } from '@ciel/shared/brand-icons';
 import { useBrandIcon } from '@/state/brandIcon';
 import { settingsUi } from './settingsStyles';

@@ -1,8 +1,8 @@
 /**
- * Apple-style miniplayer <-> full-screen player spring transition.
+ * Miniplayer <-> full-screen player transition.
  *
- * Uses Web Animations API (WAAPI) keyframes sampled along a critically-damped
- * spring (~480 ms open / ~420 ms close, zero bounce) so:
+ * Uses Web Animations API (WAAPI) keyframes sampled with slow-fast-slow
+ * easing so:
  *  - the full-screen container expands out of / collapses back into the
  *    miniplayer pill (`clip-path: inset(... round ...)`),
  *  - the mesh backdrop blooms in from / dissolves back into the glass pill,
@@ -22,17 +22,13 @@ const OPEN_MS = 480;
 // Same as open: the close should feel like the open played in reverse.
 const CLOSE_MS = 480;
 const REDUCED_MS = 150;
-// Sampled along the spring. 48 is smooth on 60/120/144 Hz displays without the
+// 48 samples are smooth on 60/120/144 Hz displays without the
 // per-frame array cost of 72 (which hitched the first frame on slower devices).
 const STEPS = 48;
-/** Critically-damped spring frequency (matches ~0.45s Apple Music settle). */
-const OMEGA = 7.5;
-const SPRING_NORM = 1 - (1 + OMEGA) * Math.exp(-OMEGA);
-
-function spring(u: number): number {
-  if (u <= 0) return 0;
-  if (u >= 1) return 1;
-  return (1 - (1 + OMEGA * u) * Math.exp(-OMEGA * u)) / SPRING_NORM;
+// Smoothstep has zero velocity at both ends.
+export function motionProgress(u: number): number {
+  const t = Math.max(0, Math.min(1, u));
+  return t * t * (3 - 2 * t);
 }
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -152,7 +148,7 @@ export function startFullScreenTransition({
       typeof rootEl.animate === 'function'
         ? rootEl.animate(
             [{ opacity: hadPrevious ? currentRootOpacity : open ? 0 : 1 }, { opacity: open ? 1 : 0 }],
-            { duration: REDUCED_MS, easing: 'ease-out', fill: 'forwards' },
+            { duration: REDUCED_MS, easing: 'ease-in-out', fill: 'forwards' },
           )
         : null;
     if (anim) {
@@ -250,9 +246,8 @@ export function startFullScreenTransition({
     const rootFrames: Keyframe[] = [];
     for (let i = 0; i <= STEPS; i++) {
       const u = i / STEPS;
-      // Open: critically-damped spring (gentle start, settle). Close: ease-out
-      // cubic so the sheet responds immediately instead of lingering full-size.
-      const p = open ? spring(u) : 1 - Math.pow(1 - u, 3);
+      // Use the same slow-fast-slow progression in both directions.
+      const p = motionProgress(u);
       const clipPath = lerpClip(startInsets, endInsets, p);
       if (!animateRootOpacity) {
         rootFrames.push({ offset: u, clipPath });
@@ -274,7 +269,7 @@ export function startFullScreenTransition({
       const fromOpacity = hadPrevious ? currentBackdropOpacity : open ? 0 : 1;
       for (let i = 0; i <= STEPS; i++) {
         const u = i / STEPS;
-        const p = open ? spring(u) : 1 - Math.pow(1 - u, 3);
+        const p = motionProgress(u);
         const opacity = open
           ? lerp(fromOpacity, 1, clamp01(p / 0.35))
           : lerp(fromOpacity, 0, clamp01((p - 0.6) / 0.4));
@@ -289,7 +284,7 @@ export function startFullScreenTransition({
       const pillFrames: Keyframe[] = [];
       for (let i = 0; i <= STEPS; i++) {
         const u = i / STEPS;
-        const p = 1 - Math.pow(1 - u, 3);
+        const p = motionProgress(u);
         const opacity = clamp01((p - 0.8) / 0.2);
         pillFrames.push({ offset: u, opacity });
       }
@@ -317,7 +312,7 @@ export function startFullScreenTransition({
       const innerFrames: Keyframe[] = [];
       for (let i = 0; i <= STEPS; i++) {
         const u = i / STEPS;
-        const p = open ? spring(u) : 1 - Math.pow(1 - u, 3);
+        const p = motionProgress(u);
         const r = lerpRect(startArt, endArt, p);
         const tx = r.left + r.width / 2 - fullCx;
         const ty = r.top + r.height / 2 - fullCy;
@@ -363,7 +358,7 @@ export function startFullScreenTransition({
       // sync origin
       infoEl.style.transformOrigin = '0 0';
       infoEl.style.transform = open ? from : to;
-      animations.push(infoEl.animate([{ transform: from }, { transform: to }], { duration, easing: 'linear', fill: 'forwards' }));
+      animations.push(infoEl.animate([{ transform: from }, { transform: to }], { duration, easing: 'ease-in-out', fill: 'forwards' }));
     }
 
     if (transportEl && fullTransportRect && miniTransportRect && miniTransportRect.width > 0 && fullTransportRect.width > 0) {
@@ -374,7 +369,7 @@ export function startFullScreenTransition({
       const to = open ? 'translate3d(0, 0, 0) scale(1)' : `translate3d(${dx}px, ${dy}px, 0) scale(${sx})`;
       transportEl.style.transformOrigin = 'center center';
       transportEl.style.transform = open ? from : to;
-      animations.push(transportEl.animate([{ transform: from }, { transform: to }], { duration, easing: 'linear', fill: 'forwards' }));
+      animations.push(transportEl.animate([{ transform: from }, { transform: to }], { duration, easing: 'ease-in-out', fill: 'forwards' }));
     }
 
     // 4. Metadata, transport, corner chrome and lyrics/queue fade & settle.
@@ -383,7 +378,7 @@ export function startFullScreenTransition({
       const frames: Keyframe[] = [];
       for (let i = 0; i <= STEPS; i++) {
         const u = i / STEPS;
-        const p = open ? spring(u) : 1 - Math.pow(1 - u, 3);
+        const p = motionProgress(u);
         if (open) {
           const alpha = clamp01((p - 0.16) / 0.62);
           const y = lerp(14, 0, clamp01((p - 0.12) / 0.72));

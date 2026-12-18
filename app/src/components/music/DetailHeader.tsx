@@ -1,4 +1,4 @@
-import { Check, Plus, Shuffle } from 'lucide-react';
+import { Check, Plus, Shuffle } from '@/components/icons/UiIcons';
 import { useState } from 'react';
 import { BackButton } from '@/components/BackButton';
 import { PrefetchLink } from '@/components/PrefetchLink';
@@ -77,7 +77,7 @@ export function DetailHeader({ info, onPlay, onShuffle, canPlay, extra, rightAct
             <MotionArtwork
               key={motion.url}
               motion={motion}
-              className="absolute inset-0 size-full rounded-artwork-lg object-cover opacity-0 transition-opacity duration-600 ease-in data-ready:opacity-100"
+              className="absolute inset-0 size-full rounded-artwork-lg object-cover opacity-0 transition-opacity duration-600 ease-in-out data-ready:opacity-100"
               playing={!covered}
             />
           )}

@@ -1,4 +1,4 @@
-import { ChevronsUpDown } from 'lucide-react';
+import { ChevronsUpDown } from '@/components/icons/UiIcons';
 import { useCallback, useState } from 'react';
 import { Menu, MenuItem } from './Menu';
 

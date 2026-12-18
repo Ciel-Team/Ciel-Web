@@ -1,5 +1,5 @@
 import { shareAlbum } from '@ciel/shared/ciel-links';
-import { ChevronRight, MoreHorizontal, Search, X } from 'lucide-react';
+import { ChevronRight, MoreHorizontal, Search, X } from '@/components/icons/UiIcons';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Menu, MenuHeader, MenuItem, MenuSeparator } from '@/components/Menu';
 import {
@@ -308,7 +308,7 @@ export function AlbumActions({
     <>
       <div
         ref={pillRef}
-        className={`relative flex h-9 items-center justify-end overflow-hidden rounded-pill [transition:width_320ms_var(--spring-soft,cubic-bezier(0.22,1,0.36,1)),background-color_220ms_ease,box-shadow_220ms_ease] ${
+        className={`relative flex h-9 items-center justify-end overflow-hidden rounded-pill [transition:width_320ms_var(--spring-soft,cubic-bezier(.42,0,.58,1)),background-color_220ms_ease-in-out,box-shadow_220ms_ease-in-out] ${
           searchOpen
             ? 'w-[min(240px,calc(100vw-110px))] bg-quinary shadow-[inset_0_0_0_0.75px_var(--systemQuaternary)] [backdrop-filter:blur(16px)] sm:w-[270px]'
             : 'w-[82px] bg-transparent shadow-none'

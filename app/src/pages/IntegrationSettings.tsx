@@ -1,5 +1,5 @@
 import type { DiscordPresenceOptions } from '@ciel/shared/bridge';
-import { Clapperboard, Image, Sparkles } from 'lucide-react';
+import { Clapperboard, Image, Sparkles } from '@/components/icons/UiIcons';
 import type { ReactNode } from 'react';
 import { APPLE_ORIGINS, useAppleAccess } from '@/data/apple/artistArt';
 import { useAppleSettings } from '@/data/apple/motionArt';

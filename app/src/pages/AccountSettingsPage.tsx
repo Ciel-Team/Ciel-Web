@@ -1,6 +1,6 @@
 import { SiDiscord, SiSpotify, SiYoutubemusic } from 'react-icons/si';
-import { MdOutlineExtension } from 'react-icons/md';
-import { History, Sparkles } from 'lucide-react';
+import { Puzzle as MdOutlineExtension } from '@/components/icons/UiIcons';
+import { History, Sparkles } from '@/components/icons/UiIcons';
 import { config } from '@/config';
 import { PageHeader } from '@/components/PageHeader';
 import { PrefetchLink } from '@/components/PrefetchLink';
