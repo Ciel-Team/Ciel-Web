@@ -4,6 +4,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import desktopPackage from '../../../desktop/package.json';
 
 const { mockOpenExternal, mockDesktop } = vi.hoisted(() => {
   const openExternal = vi.fn();
@@ -64,14 +65,18 @@ describe('SettingsPage footer', () => {
     const footer = host.querySelector('footer');
     expect(footer).not.toBeNull();
     expect(footer!.textContent).toContain('Ciel · by haze');
+    expect(footer!.textContent).toContain(` · ${desktopPackage.version} · GPLv3`);
+    expect(footer!.querySelector('a[href="https://github.com/diimhaze/Ciel-Desktop/blob/main/LICENSE"]')?.textContent).toBe('GPLv3');
     expect(footer!.querySelector('a[href="https://github.com/diimhaze/Ciel-Desktop"]')?.textContent).toBe('Ciel');
     expect(footer!.querySelector('a[href="https://github.com/diimhaze"]')?.textContent).toBe('haze');
     act(() => {
       footer!.querySelector<HTMLAnchorElement>('a[href="https://github.com/diimhaze/Ciel-Desktop"]')!.click();
       footer!.querySelector<HTMLAnchorElement>('a[href="https://github.com/diimhaze"]')!.click();
+      footer!.querySelector<HTMLAnchorElement>('a[href="https://github.com/diimhaze/Ciel-Desktop/blob/main/LICENSE"]')!.click();
     });
     expect(mockOpenExternal).toHaveBeenNthCalledWith(1, 'https://github.com/diimhaze/Ciel-Desktop');
     expect(mockOpenExternal).toHaveBeenNthCalledWith(2, 'https://github.com/diimhaze');
+    expect(mockOpenExternal).toHaveBeenNthCalledWith(3, 'https://github.com/diimhaze/Ciel-Desktop/blob/main/LICENSE');
 
     const input = host.querySelector('input[aria-label="Search settings"]') as HTMLInputElement;
     act(() => {

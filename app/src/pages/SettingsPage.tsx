@@ -169,7 +169,7 @@ export default function SettingsPage() {
         )}
 
         {!q && (
-          <footer className="mt-6 mb-2 text-center type-caption-1 text-secondary"><CielCredit /></footer>
+          <footer className="mt-6 mb-2 text-center type-caption-1 text-secondary"><CielCredit showVersionAndLicense /></footer>
         )}
       </div>
     </div>
