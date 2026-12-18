@@ -44,7 +44,7 @@ export default function ReplayPage() {
     <div className="mx-(--body-gutter) mt-5 pb-12">
       <div className="mb-6 flex flex-wrap gap-2" aria-label="Replay period">
         {REPLAY_PERIODS.map((p) => <button key={p} aria-pressed={period === p}
-          className={`rounded-full px-4 py-2 type-callout-emphasized ${period === p ? 'bg-key text-white' : 'bg-quinary text-primary'}`}
+          className={`rounded-pill px-4 py-2 type-callout-emphasized ${period === p ? 'bg-pill-bg text-pill' : 'bg-quinary text-primary'}`}
           onClick={() => setParams({ period: p })}>{PERIOD_LABELS[p]}</button>)}
       </div>
       {error && <p role="status" className="mb-4 text-secondary">{error}</p>}
@@ -55,10 +55,10 @@ export default function ReplayPage() {
         </div> : <>
           <ReplayCards summary={summary} onOpenStory={openStory} />
           <div className="my-5 flex flex-wrap gap-3">
-            <button className="inline-flex items-center gap-2 rounded-full bg-key px-5 py-2.5 text-white" onClick={() => openStory('intro')}>
+            <button type="button" className="inline-flex h-9 items-center gap-2 rounded-pill bg-pill-bg px-5 type-body-emphasized text-pill enabled:hover:opacity-90" onClick={() => openStory('intro')}>
               <Play size={18} fill="currentColor" /> Play your Replay
             </button>
-            <button className="inline-flex items-center gap-2 rounded-full bg-quinary px-5 py-2.5" onClick={() => setSharing(true)}>
+            <button type="button" className="inline-flex h-9 items-center gap-2 rounded-pill bg-quinary px-5 type-body-emphasized text-primary hover:bg-quaternary" onClick={() => setSharing(true)}>
               <Share2 size={18} /> Share summary
             </button>
           </div>
