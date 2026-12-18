@@ -460,6 +460,7 @@ function onEvent(event: ConnectEvent) {
       .map((d) => [d.id, d.addons?.map((a) => [a.url, a.relayEnabled])]).sort());
     if (relays(previous) !== relays(event.snapshot)) {
       void queryClient.invalidateQueries({ queryKey: ['addons', 'health'] });
+      void queryClient.invalidateQueries({ queryKey: ['addons', 'search'] });
     }
     const joined = event.snapshot.devices.some(
       (device) => device.connected && !previous?.devices.some((old) => old.id === device.id && old.connected),

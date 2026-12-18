@@ -182,10 +182,13 @@ function Landing() {
  * search). Each addon's rows in its own order, addons in theirs.
  */
 function AddonResults({ query }: { query: string }) {
+  const sourcesKey = useAddons((s) => JSON.stringify(s.sources.filter((source) => source.enabled)
+    .map(({ id, pickedQuality }) => [id, pickedQuality])));
   const results = useQuery({
-    queryKey: ['addons', 'search', query],
+    queryKey: ['addons', 'search', query, sourcesKey],
     queryFn: () => searchAddons(query),
     staleTime: 5 * 60_000,
+    retry: false,
   });
   if (results.isError) return <LoadError error={results.error} onRetry={() => void results.refetch()} />;
   if (!results.data) return <ResultsSkeleton />;

@@ -296,6 +296,7 @@ export async function streamForKey(key: string, opts: { fresh?: boolean; forDown
 export async function searchAddons(query: string): Promise<{ key: string; row: AddonTrack; source: AddonConfig }[]> {
   await ensureAddonsLoaded();
   const sources = activeAddons();
+  const failures: Error[] = [];
   const answers = await Promise.all(
     sources.map((source) =>
       clientFor(source)
@@ -303,10 +304,12 @@ export async function searchAddons(query: string): Promise<{ key: string; row: A
         .then((found) => found.filter((r) => r.id && r.title).map((row) => ({ row, source })))
         .catch((error: unknown) => {
           trackLog.w(`${addonName(source)}: search failed: ${describe(error)}`);
+          failures.push(error instanceof Error ? error : new Error(String(error)));
           return [];
         }),
     ),
   );
+  if (!answers.some((answer) => answer.length) && failures.length) throw failures[0];
   return answers.flat().map(({ row, source }) => {
     remember(source.id, row);
     return { key: trackKey(source.id, row.id), row, source };
