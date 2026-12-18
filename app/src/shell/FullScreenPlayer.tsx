@@ -19,7 +19,7 @@ import { FavoriteButton } from '@/components/music/FavoriteButton';
 import { TrackMenu } from '@/components/music/TrackMenu';
 import { albumHref } from '@/components/music/links';
 import { MotionArtwork } from '@/components/music/MotionArtwork';
-import { useCielCanvas } from '@/data/ciel/canvas';
+import { useCanvasArtwork } from '@/data/useCanvasArtwork';
 import { VideoSurface } from '@/components/music/VideoSurface';
 import { useTrackMotion } from '@/data/apple/motionArt';
 import { highestArtwork, sizedArtwork } from '@/lib/artwork';
@@ -332,9 +332,9 @@ function DeferredMotionArtwork({
   album: string | undefined;
   playing: boolean;
 }) {
-  const cielCanvas = useCielCanvas();
+  const canvas = useCanvasArtwork();
   const motion = useTrackMotion(title, artist, album, videoId);
-  if (cielCanvas) return <CielCanvasArtwork url={cielCanvas} playing={playing} />;
+  if (canvas.url) return <CanvasArtwork key={canvas.url} url={canvas.url} playing={playing} onError={canvas.onError} />;
   if (!motion) return null;
   return (
     <MotionArtwork
@@ -346,8 +346,9 @@ function DeferredMotionArtwork({
   );
 }
 
-function CielCanvasArtwork({ url, playing }: { url: string; playing: boolean }) {
+function CanvasArtwork({ url, playing, onError }: { url: string; playing: boolean; onError: () => void }) {
   const video = useRef<HTMLVideoElement>(null);
+  const [ready, setReady] = useState(false);
   useEffect(() => {
     const el = video.current;
     if (!el) return;
@@ -363,8 +364,10 @@ function CielCanvasArtwork({ url, playing }: { url: string; playing: boolean }) 
       loop
       playsInline
       disablePictureInPicture
+      onCanPlay={() => setReady(true)}
+      onError={onError}
       aria-hidden="true"
-      className="absolute inset-0 size-full rounded-[inherit] object-cover"
+      className={`absolute inset-0 size-full rounded-[inherit] object-cover transition-opacity duration-600 ${ready ? 'opacity-100' : 'opacity-0'}`}
     />
   );
 }

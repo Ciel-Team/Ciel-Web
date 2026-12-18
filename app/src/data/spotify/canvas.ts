@@ -41,11 +41,15 @@ export function useCanvas(): string | null {
   const allowed = signedIn && enabled && !still && !metered();
   const query = useQuery({
     queryKey: ['spotify', 'data', 'canvas', track?.videoId ?? ''],
-    queryFn: () => fetchCanvas(track!),
+    queryFn: ({ signal }) => {
+      const { queue, index } = usePlayer.getState();
+      const row = queue[index]?.track;
+      return fetchCanvas({ ...track!, album: row?.videoId === track!.videoId ? row.album?.name : null }, signal);
+    },
     enabled: allowed && !!track?.title,
-    staleTime: Infinity,
+    staleTime: 5 * 60_000,
     gcTime: 30 * 60_000,
-    retry: false,
+    retry: 1,
   });
   return allowed && track ? (query.data ?? null) : null;
 }

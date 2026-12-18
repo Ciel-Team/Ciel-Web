@@ -99,19 +99,14 @@ export async function matchToYouTube(track: SpotifyTrack): Promise<Track | null>
 
 // ---- Canvas (SpotifyCanvas / DesktopSpotifyCanvas) ---------------------------------
 
-const canvases = new Map<string, string | null>();
-
 /**
  * The looping clip Spotify shows behind [track], or null. The Spotify
  * counterpart is found with the same matcher, so a cover or a remix never
  * lends its canvas to the original.
  */
-export async function fetchCanvas(track: { videoId: string; title: string; artist: string; durationSec: number }, signal?: AbortSignal): Promise<string | null> {
+export async function fetchCanvas(track: { videoId: string; title: string; artist: string; durationSec: number; album?: string | null }, signal?: AbortSignal): Promise<string | null> {
   signal?.throwIfAborted();
-  if (canvases.has(track.videoId)) return canvases.get(track.videoId)!;
-  const hits = await bridge().call('spotify.searchTracks', { query: `${track.title} ${track.artist}` }, { timeoutMs: 20_000, signal });
-  signal?.throwIfAborted();
-  const pick = best(
+  const match = (hits: SpotifyTrack[]) => best(
     hits.map((h) => ({
       title: h.title,
       artist: h.artist,
@@ -119,10 +114,13 @@ export async function fetchCanvas(track: { videoId: string; title: string; artis
       album: h.album,
       id: h.id,
     })),
-    { title: track.title, artist: track.artist, durationSec: track.durationSec > 0 ? Math.round(track.durationSec) : null },
+    { title: track.title, artist: track.artist, album: track.album, isVideo: true,
+      durationSec: track.durationSec > 0 ? Math.round(track.durationSec) : null },
   );
-  const url = pick ? (await bridge().call('spotify.canvas', { trackId: pick.id }, { timeoutMs: 20_000, signal })).url : null;
-  canvases.set(track.videoId, url);
-  if (canvases.size > 200) canvases.delete(canvases.keys().next().value!);
-  return url;
+  const search = (parts: (string | null | undefined)[]) => bridge().call('spotify.searchTracks',
+    { query: parts.filter(Boolean).join(' ') }, { timeoutMs: 20_000, signal });
+  let pick = match(await search([track.title, track.artist, track.album]));
+  if (!pick && track.album) pick = match(await search([track.title, track.artist]));
+  signal?.throwIfAborted();
+  return pick ? (await bridge().call('spotify.canvas', { trackId: pick.id }, { timeoutMs: 20_000, signal })).url : null;
 }
