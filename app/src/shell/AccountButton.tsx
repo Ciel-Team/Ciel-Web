@@ -42,11 +42,13 @@ export function AccountButton() {
         aria-expanded={anchor !== null}
         onClick={(event) => setAnchor(anchor ? null : event.currentTarget)}
       >
-        {active ? <Avatar src={active.avatarUrl} name={active.name} size={28} /> : (
-          <span className="grid size-7 flex-none place-items-center rounded-full bg-quinary text-secondary">
-            <UserRound size={17} />
-          </span>
-        )}
+        <span key={active?.id ?? 'signed-out'} className="ciel-account-icon grid size-7 flex-none place-items-center">
+          {active ? <Avatar src={active.avatarUrl} name={active.name} size={28} /> : (
+            <span className="grid size-7 place-items-center rounded-full bg-quinary text-secondary">
+              <UserRound size={17} />
+            </span>
+          )}
+        </span>
         <span className="sidebar-label min-w-0 flex-1 truncate">{active?.name ?? 'Account'}</span>
       </button>
       {anchor && (
