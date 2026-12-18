@@ -261,7 +261,7 @@ export function ReplayStory({ summary, start, onClose }: {
       </div>
       <div className="relative flex items-center justify-end gap-2">
         {soundPending && <span role="status" className="text-xs text-white/80">Loading music…</span>}
-        {soundError && sound && !inParty && <button className="rounded-full bg-black/35 px-3 py-2 text-xs text-white" onClick={resumePreview}>Retry sound</button>}
+        {soundError && sound && !inParty && <button className="rounded-pill bg-black/35 px-3 py-2 text-xs text-white" onClick={resumePreview}>Retry sound</button>}
         <button className="grid size-11 place-items-center rounded-full bg-white/20 hover:bg-white/30" aria-label="Share Replay"
           onClick={() => setSharing(true)}><Share2 size={20} /></button>
       </div>
