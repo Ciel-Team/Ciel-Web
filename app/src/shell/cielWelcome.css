@@ -173,13 +173,24 @@
   inherits: true;
   initial-value: 260px;
 }
+@media (max-width: 483px) {
+  .ciel-sidebar { transition: transform 260ms cubic-bezier(.4, 0, .2, 1); }
+  .ciel-sidebar[data-open="true"] {
+    transition-duration: 380ms;
+    transition-timing-function: cubic-bezier(.22, 1, .36, 1);
+  }
+}
 @media (min-width: 484px) {
   .ciel-shell {
     --ciel-sidebar-width: var(--web-navigation-expanded-width);
     --web-navigation-width: var(--ciel-sidebar-width);
-    transition: --ciel-sidebar-width 500ms var(--motion-ease);
+    transition: --ciel-sidebar-width 440ms cubic-bezier(.22, 1, .36, 1);
   }
-  .ciel-shell[data-sidebar-collapsed="true"] { --ciel-sidebar-width: 64px; }
+  .ciel-shell[data-sidebar-collapsed="true"] {
+    --ciel-sidebar-width: 64px;
+    transition-duration: 300ms;
+    transition-timing-function: cubic-bezier(.4, 0, .2, 1);
+  }
   .ciel-sidebar .sidebar-label {
     flex: 0 1 auto;
     min-width: 0;
@@ -187,23 +198,32 @@
     overflow: hidden;
     white-space: nowrap;
     opacity: 1;
-    transition: max-width 500ms var(--motion-ease), opacity 240ms var(--motion-ease) 90ms;
+    transition: max-width 440ms cubic-bezier(.22, 1, .36, 1), opacity 200ms ease-out 90ms;
   }
   .ciel-sidebar a, .ciel-sidebar button[aria-label="Account menu"], .ciel-sidebar .sidebar-collapse-toggle {
-    transition: column-gap 500ms var(--motion-ease), background-color 180ms var(--motion-ease);
+    transition: column-gap 440ms cubic-bezier(.22, 1, .36, 1), background-color 180ms var(--motion-ease);
   }
   .ciel-sidebar .sidebar-heading {
-    transition: padding-inline 500ms var(--motion-ease);
+    transition: padding-inline 440ms cubic-bezier(.22, 1, .36, 1);
   }
   .ciel-sidebar[data-collapsed="true"] .sidebar-label {
     max-width: 0;
     opacity: 0;
-    transition: max-width 500ms var(--motion-ease), opacity 180ms var(--motion-ease);
+    transition: max-width 300ms cubic-bezier(.4, 0, .2, 1), opacity 110ms ease-in;
+  }
+  .ciel-sidebar[data-collapsed="true"] a,
+  .ciel-sidebar[data-collapsed="true"] button {
+    transition-duration: 300ms, 180ms;
+    transition-timing-function: cubic-bezier(.4, 0, .2, 1), var(--motion-ease);
   }
   .ciel-sidebar[data-collapsed="true"] a,
   .ciel-sidebar[data-collapsed="true"] button[aria-label="Account menu"],
   .ciel-sidebar[data-collapsed="true"] .sidebar-collapse-toggle { column-gap: 0; }
-  .ciel-sidebar[data-collapsed="true"] .sidebar-heading { padding-inline: 21px; }
+  .ciel-sidebar[data-collapsed="true"] .sidebar-heading {
+    padding-inline: 21px;
+    transition-duration: 300ms;
+    transition-timing-function: cubic-bezier(.4, 0, .2, 1);
+  }
   .ciel-sidebar[data-collapsed="true"] .sidebar-badge { display: none; }
 }
 
@@ -211,11 +231,18 @@
   from { opacity: .55; transform: translateY(2px) scale(.9); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
-.ciel-sidebar-symbol, .ciel-account-icon {
+.ciel-account-icon {
   animation: ciel-sidebar-icon-appear 320ms var(--motion-ease) both;
 }
+.ciel-sidebar-symbol { display: grid; place-items: center; }
+.ciel-sidebar-symbol svg {
+  grid-area: 1 / 1;
+  transition: transform 300ms cubic-bezier(.22, 1, .36, 1), opacity 150ms ease-out;
+}
+.ciel-sidebar-symbol svg[data-visible="false"] { opacity: 0; transform: scale(.75) rotate(-12deg); }
+.ciel-sidebar-symbol svg[data-visible="true"] { opacity: 1; transform: scale(1) rotate(0); }
 @media (prefers-reduced-motion: reduce) {
-  .ciel-shell, .ciel-sidebar .sidebar-label, .ciel-sidebar a,
+  .ciel-shell, .ciel-sidebar, .ciel-sidebar-symbol svg, .ciel-sidebar .sidebar-label, .ciel-sidebar a,
   .ciel-sidebar button[aria-label="Account menu"], .ciel-sidebar .sidebar-heading,
   .ciel-sidebar .sidebar-collapse-toggle { transition: none !important; }
 }

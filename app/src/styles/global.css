@@ -24,11 +24,25 @@ button[aria-haspopup='menu']:active > svg,
 button[aria-label='Account menu']:active .ciel-account-icon > * {
   transform: scale(.9);
 }
+button[aria-haspopup='menu'][aria-expanded='true'] > svg,
+button[aria-haspopup='menu'][data-open='true'] > svg,
+button[aria-label='Account menu'][aria-expanded='true'] .ciel-account-icon > * {
+  transform: scale(1.08);
+}
+button[aria-haspopup='menu']:active > svg,
+button[aria-label='Account menu']:active .ciel-account-icon > * {
+  transform: scale(.9);
+}
 @media (prefers-reduced-motion: reduce) {
   button[aria-haspopup='menu'] > svg,
   .sidebar-collapse-toggle > span > svg,
   .ciel-account-icon > * { transition: none; }
   .ciel-sidebar-symbol, .ciel-account-icon { animation: none !important; }
+  button[aria-haspopup='menu']:active > svg,
+  button[aria-haspopup='menu'][aria-expanded='true'] > svg,
+  button[aria-haspopup='menu'][data-open='true'] > svg,
+  button[aria-label='Account menu']:active .ciel-account-icon > *,
+  button[aria-label='Account menu'][aria-expanded='true'] .ciel-account-icon > * { transform: none; }
 }
 
 /* Tailwind's hover: is (hover: hover)-gated; the design's hovers aren't. */

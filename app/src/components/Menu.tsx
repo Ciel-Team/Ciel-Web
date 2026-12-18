@@ -18,8 +18,6 @@ interface MenuProps {
   children: ReactNode;
 }
 
-const MENU_RADIUS = 16;
-
 function originFor(placement: MenuPlacement): string {
   if (placement === 'above-start') return 'bottom left';
   if (placement === 'above-end') return 'bottom right';
@@ -27,13 +25,51 @@ function originFor(placement: MenuPlacement): string {
   return 'top right';
 }
 
-function anchorRadiusPx(anchor: HTMLElement, rect: DOMRect): number {
-  const raw = parseFloat(getComputedStyle(anchor).borderRadius) || 0;
-  const maxR = Math.min(rect.width, rect.height) / 2;
-  return Math.min(maxR, raw > 0 ? raw : 10);
+function menuRestTransform(placement: MenuPlacement): string {
+  const offset = placement.startsWith('above') ? 5 : -5;
+  return `translateY(${offset}px) scale(.94)`;
 }
 
-/** Contextual glass menu that morphs from its trigger button's bounds. */
+function cancelAnimation(animation: Animation | null) {
+  if (!animation) return;
+  // Canceling an in-flight Web Animation rejects its finished promise.
+  void animation.finished.catch(() => {});
+  animation.cancel();
+}
+
+function animateSelectedMenuAway(el: HTMLDivElement, placement: MenuPlacement) {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || typeof el.animate !== 'function') return;
+  // Keep the visual dismissal alive when an action immediately unmounts the menu.
+  const current = getComputedStyle(el);
+  const ghost = el.cloneNode(true) as HTMLDivElement;
+  ghost.inert = true;
+  ghost.setAttribute('aria-hidden', 'true');
+  ghost.removeAttribute('role');
+  ghost.removeAttribute('aria-label');
+  ghost.removeAttribute('id');
+  for (const node of ghost.querySelectorAll('[role], [id], [tabindex]')) {
+    node.removeAttribute('role');
+    node.removeAttribute('id');
+    node.removeAttribute('tabindex');
+  }
+  for (const control of ghost.querySelectorAll('button, a')) {
+    const visual = document.createElement('span');
+    visual.className = control.className;
+    visual.append(...control.childNodes);
+    control.replaceWith(visual);
+  }
+  ghost.style.pointerEvents = 'none';
+  ghost.style.transform = current.transform;
+  ghost.style.opacity = current.opacity;
+  document.body.appendChild(ghost);
+  const exit = ghost.animate(
+    [{ transform: current.transform, opacity: current.opacity }, { transform: menuRestTransform(placement), opacity: 0 }],
+    { duration: 170, easing: 'cubic-bezier(.4, 0, 1, 1)', fill: 'forwards' },
+  );
+  void exit.finished.then(() => ghost.remove(), () => ghost.remove());
+}
+
+/** Contextual glass menu animated from the corner nearest its trigger. */
 export function Menu({
   anchor,
   placement = 'below-end',
@@ -44,15 +80,12 @@ export function Menu({
   children,
 }: MenuProps) {
   const panel = useRef<HTMLDivElement>(null);
-  const content = useRef<HTMLDivElement>(null);
   const closingRef = useRef(false);
-  const openFrame = useRef<number | null>(null);
-  const settleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const revealAnchorTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const selectingRef = useRef(false);
+  const animation = useRef<Animation | null>(null);
   const [closing, setClosing] = useState(false);
 
-  // Anchor the menu's corner directly onto the trigger button so the circle expands out of its exact spot.
+  // Align the menu corner with the trigger and keep the panel inside the viewport.
   const [position] = useState<React.CSSProperties>(() => {
     const rect = anchor.getBoundingClientRect();
     const pad = 8;
@@ -76,159 +109,47 @@ export function Menu({
     (refocus = false) => {
       if (closingRef.current) return;
       closingRef.current = true;
-      if (openFrame.current !== null) cancelAnimationFrame(openFrame.current);
-      if (settleTimer.current !== null) clearTimeout(settleTimer.current);
       setClosing(true);
 
       const el = panel.current;
-      const inner = content.current;
       const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (!el || reducedMotion) {
-        anchor.style.opacity = '';
+      if (!el || reducedMotion || typeof el.animate !== 'function') {
         onClose();
         if (refocus) anchor.focus();
         return;
       }
 
-      const menuRect = el.getBoundingClientRect();
-      const anchorRect = anchor.getBoundingClientRect();
-      const targetR = anchorRadiusPx(anchor, anchorRect);
-
-      // Lock inner width so items don't wrap while collapsing.
-      if (inner) {
-        inner.style.width = `${inner.offsetWidth}px`;
-      }
-      el.style.transition = 'none';
-      el.style.minWidth = '0px';
-      el.style.width = `${menuRect.width}px`;
-      el.style.height = `${menuRect.height}px`;
-      el.style.borderRadius = `${MENU_RADIUS}px`;
-      el.style.overflow = 'hidden';
-      void el.offsetHeight;
-
-      el.style.willChange = 'width, height, border-radius, opacity';
-      el.style.transition =
-        'width 280ms var(--motion-ease), height 280ms var(--motion-ease), border-radius 280ms var(--motion-ease), opacity 150ms var(--motion-ease) 120ms';
-      el.style.width = `${anchorRect.width}px`;
-      el.style.height = `${anchorRect.height}px`;
-      el.style.borderRadius = `${targetR}px`;
-      el.style.opacity = '0';
-
-      if (inner) {
-        inner.style.transition = 'opacity 140ms var(--motion-ease), transform 240ms var(--motion-ease)';
-        inner.style.opacity = '0';
-        inner.style.transform = 'scale(0.94)';
-      }
-
-      anchor.style.transition = 'opacity 160ms var(--motion-ease)';
-      revealAnchorTimer.current = setTimeout(() => {
-        anchor.style.opacity = '';
-      }, 120);
-
-      closeTimer.current = setTimeout(() => {
+      // Capture the current frame so a quick dismissal can reverse an opening smoothly.
+      const current = getComputedStyle(el);
+      const from = { transform: current.transform, opacity: current.opacity };
+      cancelAnimation(animation.current);
+      animation.current = el.animate(
+        [from, { transform: menuRestTransform(placement), opacity: 0 }],
+        { duration: 170, easing: 'cubic-bezier(.4, 0, 1, 1)', fill: 'forwards' },
+      );
+      animation.current.onfinish = () => {
         onClose();
         if (refocus) anchor.focus();
-      }, 300);
+      };
     },
-    [anchor, onClose],
+    [anchor, onClose, placement],
   );
 
   useLayoutEffect(() => {
     const el = panel.current;
-    const inner = content.current;
     if (!el) return;
-
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const prevAnchorTransition = anchor.style.transition;
-
-    anchor.style.transition = 'none';
-    anchor.style.opacity = '0';
-
-    if (reducedMotion) {
-      return () => {
-        anchor.style.opacity = '';
-        anchor.style.transition = prevAnchorTransition;
-      };
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches && typeof el.animate === 'function') {
+      animation.current = el.animate(
+        [{ transform: menuRestTransform(placement), opacity: 0 }, { transform: 'translateY(0) scale(1)', opacity: 1 }],
+        { duration: 270, easing: 'cubic-bezier(.22, 1, .36, 1)' },
+      );
     }
-
-    // Clear prior inline dimensions before measuring (React StrictMode mounts twice).
-    el.style.transition = 'none';
-    el.style.width = '';
-    el.style.height = '';
-    el.style.minWidth = '';
-    el.style.overflow = '';
-    if (inner) inner.style.width = '';
-
-    const fullW = el.offsetWidth;
-    const fullH = el.offsetHeight;
-    const anchorRect = anchor.getBoundingClientRect();
-    const startR = anchorRadiusPx(anchor, anchorRect);
-
-    if (inner) {
-      inner.style.width = `${inner.offsetWidth}px`;
-      inner.style.transition = 'none';
-      inner.style.opacity = '0';
-      inner.style.transform = 'scale(0.94)';
-    }
-
-    el.style.willChange = 'width, height, border-radius';
-    el.style.transition = 'none';
-    el.style.minWidth = '0px';
-    el.style.overflow = 'hidden';
-    el.style.width = `${anchorRect.width}px`;
-    el.style.height = `${anchorRect.height}px`;
-    el.style.borderRadius = `${startR}px`;
-
-    void el.offsetHeight;
-
-    openFrame.current = requestAnimationFrame(() => {
-      openFrame.current = null;
-      if (closingRef.current) return;
-      el.style.transition =
-        'width 400ms var(--motion-ease), height 400ms var(--motion-ease), border-radius 400ms var(--motion-ease)';
-      el.style.width = `${fullW}px`;
-      el.style.height = `${fullH}px`;
-      el.style.borderRadius = `${MENU_RADIUS}px`;
-
-      if (inner) {
-        inner.style.transition = 'opacity 220ms var(--motion-ease) 50ms, transform 380ms var(--motion-ease) 20ms';
-        inner.style.opacity = '1';
-        inner.style.transform = 'scale(1)';
-      }
-
-      // Release fixed dimensions after settling so submenus can resize.
-      settleTimer.current = setTimeout(() => {
-        if (!closingRef.current) {
-          el.style.width = '';
-          el.style.height = '';
-          el.style.minWidth = '';
-          el.style.overflow = '';
-          el.style.willChange = 'auto';
-          if (inner) inner.style.width = '';
-        }
-      }, 420);
-    });
-
     return () => {
-      if (openFrame.current !== null) cancelAnimationFrame(openFrame.current);
-      if (settleTimer.current !== null) clearTimeout(settleTimer.current);
-      if (closeTimer.current) clearTimeout(closeTimer.current);
-      if (revealAnchorTimer.current) clearTimeout(revealAnchorTimer.current);
-      el.style.width = '';
-      el.style.height = '';
-      el.style.minWidth = '';
-      el.style.overflow = '';
-      el.style.borderRadius = '';
-      el.style.willChange = '';
-      if (inner) {
-        inner.style.width = '';
-        inner.style.opacity = '';
-        inner.style.transform = '';
-      }
-      anchor.style.opacity = '';
-      anchor.style.transition = prevAnchorTransition;
+      if (selectingRef.current && !closingRef.current) animateSelectedMenuAway(el, placement);
+      cancelAnimation(animation.current);
+      animation.current = null;
     };
-  }, [anchor]);
+  }, [placement]);
 
   useEffect(() => {
     const items = [...(panel.current?.querySelectorAll<HTMLElement>('[role^="menuitem"]') ?? [])].filter(isVisibleFocusable);
@@ -236,7 +157,6 @@ export function Menu({
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Tab' && !closingRef.current) {
         closingRef.current = true;
-        anchor.style.opacity = '';
         onClose();
         anchor.focus();
       } else if (event.key === 'Escape') {
@@ -279,11 +199,16 @@ export function Menu({
       <div
         ref={panel}
         className={`fixed z-(--z-contextual-menus) overflow-y-auto rounded-[16px] border-[0.5px] border-vibrant-divider bg-(--menuMaterialBackground) p-[6px] shadow-[inset_0_0.5px_0_rgba(255,255,255,0.28),0_12px_40px_var(--glassMaterialShadowColor)] [backdrop-filter:saturate(2.2)_blur(32px)] [contain:layout_style] ${panelClassName} ${closing ? 'pointer-events-none' : ''}`}
-        style={position}
+        style={{ ...position, transformOrigin: originFor(placement) }}
         role="menu"
         aria-label={label}
+        onClickCapture={(event) => {
+          if (!(event.target as Element).closest('[role^="menuitem"]')) return;
+          selectingRef.current = true;
+          queueMicrotask(() => { selectingRef.current = false; });
+        }}
       >
-        <div ref={content} style={{ transformOrigin: originFor(placement) }}>
+        <div>
           {children}
         </div>
       </div>

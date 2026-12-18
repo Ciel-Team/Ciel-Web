@@ -32,26 +32,3 @@ it('focuses the first enabled menu item', async () => {
     expect(document.activeElement?.textContent).toBe('Available');
   } finally { await act(async () => root.unmount()); anchor.remove(); }
 });
-
-it('cancels the opening animation when a menu is dismissed immediately', async () => {
-  const frame = vi.fn(() => 42);
-  const cancel = vi.fn();
-  vi.stubGlobal('requestAnimationFrame', frame);
-  vi.stubGlobal('cancelAnimationFrame', cancel);
-  const anchor = document.createElement('button');
-  document.body.append(anchor);
-  const root = createRoot(document.createElement('div'));
-  try {
-    await act(async () => root.render(<Menu anchor={anchor} label="Actions" onClose={vi.fn()}>
-      <MenuItem onSelect={() => {}}>Available</MenuItem>
-    </Menu>));
-    await act(async () => {
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    });
-    expect(cancel).toHaveBeenCalledWith(42);
-  } finally {
-    await act(async () => root.unmount());
-    anchor.remove();
-    vi.unstubAllGlobals();
-  }
-});
