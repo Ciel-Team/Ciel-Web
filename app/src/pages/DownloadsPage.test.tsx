@@ -181,6 +181,11 @@ describe('Sidebar collapse', () => {
     });
     const collapse = host.querySelector<HTMLButtonElement>('button[aria-label="Collapse sidebar"]')!;
     expect(collapse).toBeTruthy();
+    const navigation = host.querySelector<HTMLAnchorElement>('a[aria-label="Library"]')!;
+    expect(collapse.classList.contains('ciel-nav-item')).toBe(true);
+    for (const className of ['h-10', 'px-2.5', 'rounded-[11px]', 'hover:bg-quinary']) {
+      expect(collapse.classList.contains(className)).toBe(navigation.classList.contains(className));
+    }
     act(() => collapse.click());
     expect(host.querySelector('nav[aria-label="Main"]')?.getAttribute('data-collapsed')).toBe('true');
     expect(localStorage.getItem('ciel:sidebar-collapsed')).toBe('1');

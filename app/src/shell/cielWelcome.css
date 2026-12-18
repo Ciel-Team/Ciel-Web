@@ -189,15 +189,11 @@
     opacity: 1;
     transition: max-width 500ms cubic-bezier(.42,0,.58,1), opacity 220ms var(--motion-ease) 100ms;
   }
-  .ciel-sidebar a, .ciel-sidebar button[aria-label="Account menu"] {
+  .ciel-sidebar a, .ciel-sidebar button[aria-label="Account menu"], .ciel-sidebar .sidebar-collapse-toggle {
     transition: column-gap 500ms cubic-bezier(.42,0,.58,1), background-color 150ms var(--motion-ease);
   }
   .ciel-sidebar .sidebar-heading {
     transition: padding-inline 500ms cubic-bezier(.42,0,.58,1);
-  }
-  .ciel-sidebar .sidebar-collapse-toggle {
-    margin-left: 0;
-    transition: margin-left 500ms cubic-bezier(.42,0,.58,1), background-color 150ms var(--motion-ease);
   }
   .ciel-sidebar[data-collapsed="true"] .sidebar-label {
     max-width: 0;
@@ -205,9 +201,9 @@
     transition: max-width 500ms cubic-bezier(.42,0,.58,1), opacity 140ms var(--motion-ease);
   }
   .ciel-sidebar[data-collapsed="true"] a,
-  .ciel-sidebar[data-collapsed="true"] button[aria-label="Account menu"] { column-gap: 0; }
+  .ciel-sidebar[data-collapsed="true"] button[aria-label="Account menu"],
+  .ciel-sidebar[data-collapsed="true"] .sidebar-collapse-toggle { column-gap: 0; }
   .ciel-sidebar[data-collapsed="true"] .sidebar-heading { padding-inline: 21px; }
-  .ciel-sidebar[data-collapsed="true"] .sidebar-collapse-toggle { margin-left: 2px; }
   .ciel-sidebar[data-collapsed="true"] .sidebar-badge { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
