@@ -80,8 +80,10 @@ const LOCAL_SCHEME = 'ciel-local';
 const THUMB_SCHEME = 'ciel-thumb';
 
 // Keep Ciel's profile and single-instance lock scoped to this application ID.
-const previewProfile = process.argv.includes('--preview-profile');
-const appId = previewProfile ? 'app.ciel.haze.preview' : 'app.ciel.haze';
+const previewArgument = process.argv.find((arg) => /^--preview-profile(?:=[a-z0-9-]{1,32})?$/.test(arg));
+const previewProfile = Boolean(previewArgument);
+const previewName = previewArgument?.split('=')[1];
+const appId = previewProfile ? `app.ciel.haze.preview${previewName ? `.${previewName}` : ''}` : 'app.ciel.haze';
 const profilePath = join(app.getPath('appData'), appId);
 mkdirSync(profilePath, { recursive: true });
 app.setPath('userData', profilePath);
@@ -431,7 +433,7 @@ async function serveDesktopSettings(): Promise<void> {
   miniPlayer = setUpMiniPlayer({
     origin: PAGE_ORIGIN, icon: windowBrandImage(), isMain: fromPage,
     getMain: () => mainWindow, showMain: showMainWindow,
-    appId, previewProfile,
+    appId, previewArgument,
     taskbar: settingsNow().miniPlayerInTaskbar,
   });
   ipcMain.handle('ciel-desktop:settings', (event) => (fromPage(event) ? settingsNow() : null));
@@ -608,7 +610,7 @@ app.whenReady().then(async () => {
   if (app.isPackaged && !previewProfile) app.setAsDefaultProtocolClient('ciel');
   const startMini = process.argv.includes('--mini-player');
   createMainWindow(startMini && !settingsNow().miniPlayerInTaskbar);
-  if (settingsNow().miniPlayerInTaskbar) miniPlayer?.setTaskbar(true);
+  if (settingsNow().miniPlayerInTaskbar) miniPlayer?.open();
   else if (startMini) miniPlayer?.open();
   app.on('activate', showMainWindow);
 });

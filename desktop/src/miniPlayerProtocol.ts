@@ -1,3 +1,5 @@
+import { parseMiniPlayerPanelSelection, type MiniPlayerPanel } from './miniPlayerPanels';
+
 export interface MiniPlayerState {
   title: string;
   artist: string;
@@ -11,7 +13,8 @@ export interface MiniPlayerState {
 
 export type MiniPlayerAction =
   | { type: 'previous' | 'togglePlay' | 'next' | 'close' | 'openMain' }
-  | { type: 'seek' | 'volume'; value: number };
+  | { type: 'seek' | 'volume' | 'jump'; value: number }
+  | { type: 'panel'; value: MiniPlayerPanel };
 
 const record = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
@@ -48,6 +51,12 @@ export function parseMiniPlayerAction(raw: unknown): MiniPlayerAction | null {
   if (!record(raw)) return null;
   if (raw.type === 'previous' || raw.type === 'togglePlay' || raw.type === 'next' ||
     raw.type === 'close' || raw.type === 'openMain') return { type: raw.type };
+  if (raw.type === 'panel') {
+    const value = parseMiniPlayerPanelSelection(raw.value);
+    return value === undefined ? null : { type: 'panel', value };
+  }
+  if (raw.type === 'jump' && typeof raw.value === 'number' && Number.isSafeInteger(raw.value) && raw.value >= 0)
+    return { type: 'jump', value: raw.value };
   if ((raw.type === 'seek' || raw.type === 'volume') &&
     typeof raw.value === 'number' && Number.isFinite(raw.value)) {
     return { type: raw.type, value: raw.type === 'volume' ? clamp(raw.value, 1) : Math.max(0, raw.value) };

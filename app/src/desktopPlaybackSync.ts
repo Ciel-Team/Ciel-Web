@@ -422,6 +422,7 @@ export function useDesktopPlaybackSync(onNavigate?: (to: string) => void): void 
       else if (action.type === 'next') s.next();
       else if (action.type === 'seek') s.seek(action.value);
       else if (action.type === 'volume') s.setVolume(action.value);
+      else if (action.type === 'jump' && action.value < s.queue.length) s.jumpTo(action.value);
     });
     return () => {
       if (timer) clearInterval(timer);

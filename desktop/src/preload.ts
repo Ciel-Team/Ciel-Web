@@ -36,6 +36,12 @@ contextBridge.exposeInMainWorld('cielDesktop', {
   miniPlayer: {
     open: () => ipcRenderer.send('mini-player:open'),
     update: (state: unknown) => ipcRenderer.send('mini-player:update', state),
+    updatePanel: (data: unknown) => ipcRenderer.send('mini-player:panel-data', data),
+    onPanel: (callback: (panel: 'queue' | 'lyrics' | null) => void) => {
+      const handler = (_event: unknown, panel: 'queue' | 'lyrics' | null) => callback(panel);
+      ipcRenderer.on('mini-player:panel', handler);
+      return () => ipcRenderer.removeListener('mini-player:panel', handler);
+    },
     onVisibility: (callback: (visible: boolean) => void) => {
       const handler = (_event: unknown, visible: boolean) => callback(visible);
       ipcRenderer.on('mini-player:visibility', handler);

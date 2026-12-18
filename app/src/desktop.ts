@@ -34,7 +34,14 @@ export interface MiniPlayerState {
 
 export type MiniPlayerAction =
   | { type: 'previous' | 'togglePlay' | 'next' | 'close' | 'openMain' }
-  | { type: 'seek' | 'volume'; value: number };
+  | { type: 'seek' | 'volume' | 'jump'; value: number }
+  | { type: 'panel'; value: MiniPlayerPanel };
+
+export type MiniPlayerPanel = 'queue' | 'lyrics' | null;
+export type MiniPlayerPanelData =
+  | { kind: 'queue'; items: { index: number; title: string; artist: string; current: boolean }[] }
+  | { kind: 'lyrics'; status: 'loading' | 'ready' | 'empty'; synced: boolean; offsetMs: number;
+      lines: { timeMs: number; text: string }[] };
 
 /** Bit-Perfect is Windows-only (WASAPI Exclusive). */
 export type ExclusiveBackend = 'wasapi' | 'none';
@@ -209,6 +216,8 @@ interface DesktopApi {
   miniPlayer?: {
     open(): void;
     update(state: MiniPlayerState): void;
+    updatePanel(data: MiniPlayerPanelData): void;
+    onPanel(callback: (panel: MiniPlayerPanel) => void): () => void;
     onVisibility(callback: (visible: boolean) => void): () => void;
     onAction(callback: (action: MiniPlayerAction) => void): () => void;
   };

@@ -46,7 +46,7 @@ function reportState(videoId: string, source: LyricsSourceId, state: SourceState
 }
 
 /** The playing track's lyrics, from the provider chain or the provider picked for it. */
-export function useLyrics() {
+export function useLyrics(enabled = true) {
   const videoId = usePlayer((s) => s.nowPlaying?.videoId ?? null);
   const title = usePlayer((s) => s.nowPlaying?.title ?? '');
   const artist = usePlayer((s) => s.nowPlaying?.artist ?? '');
@@ -59,7 +59,7 @@ export function useLyrics() {
 
   return useQuery<LyricsResult | null>({
     queryKey: ['lyrics', videoId, title, artist, durationSec, album, only ?? null, downloadedPath, order, preferSyllables],
-    enabled: !!videoId && !!title,
+    enabled: enabled && !!videoId && !!title,
     staleTime: Infinity,
     gcTime: 30 * 60_000,
     retry: false,

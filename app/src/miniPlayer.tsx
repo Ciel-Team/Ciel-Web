@@ -1,15 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
-import { Maximize2, Pause, Play, SkipBack, SkipForward, Volume2, VolumeX, X } from 'lucide-react';
+import { Maximize2, X } from 'lucide-react';
+import {
+  BackwardIcon, ForwardIcon, LyricsActiveIcon, LyricsIcon, PauseIcon, PlayIcon, UpNextIcon, VolumeIcon,
+} from './components/icons/Transport';
 import { createRoot } from 'react-dom/client';
-import type { MiniPlayerAction, MiniPlayerState } from './desktop';
+import type { MiniPlayerAction, MiniPlayerPanel, MiniPlayerPanelData, MiniPlayerState } from './desktop';
+import { MiniPlayerPanelView } from './miniPlayerPanel';
 import './miniPlayer.css';
 
 interface MiniPlayerBridge {
   send(action: MiniPlayerAction): void;
   onState(callback: (state: MiniPlayerState) => void): () => void;
+  onPanelData(callback: (data: MiniPlayerPanelData) => void): () => void;
 }
 
 const bridge = (window as Window & { cielMiniPlayer?: MiniPlayerBridge }).cielMiniPlayer;
+const fixedViewport = new URLSearchParams(window.location.search).get('fixed') === '1';
 const initial: MiniPlayerState = {
   title: '', artist: '', artworkUrl: null, playing: false, hasNext: false,
   position: 0, duration: 0, volume: 1,
@@ -24,10 +30,25 @@ function MiniPlayer() {
   const [state, setState] = useState(initial);
   const [seekDraft, setSeekDraft] = useState<number | null>(null);
   const [failedArtwork, setFailedArtwork] = useState<string | null>(null);
+  const [panel, setPanel] = useState<MiniPlayerPanel>(null);
+  const [displayPanel, setDisplayPanel] = useState<MiniPlayerPanel>(null);
+  const [panelData, setPanelData] = useState<MiniPlayerPanelData | null>(null);
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const seekRef = useRef<number | null>(null);
   const previousVolume = useRef(1);
   useEffect(() => bridge?.onState(setState), []);
+  useEffect(() => bridge?.onPanelData(setPanelData), []);
+  useEffect(() => () => { if (closeTimer.current) clearTimeout(closeTimer.current); }, []);
   const send = (action: MiniPlayerAction) => bridge?.send(action);
+  const togglePanel = (next: Exclude<MiniPlayerPanel, null>) => {
+    if (closeTimer.current) clearTimeout(closeTimer.current);
+    const selection = panel === next ? null : next;
+    setPanel(selection);
+    if (selection) setPanelData(null);
+    send({ type: 'panel', value: selection });
+    if (selection) setDisplayPanel(selection);
+    else closeTimer.current = setTimeout(() => setDisplayPanel(null), 260);
+  };
   const commitSeek = () => {
     if (seekRef.current !== null) send({ type: 'seek', value: seekRef.current });
     seekRef.current = null;
@@ -38,9 +59,16 @@ function MiniPlayer() {
   const progress = state.duration > 0 ? Math.min(100, position / state.duration * 100) : 0;
 
   return (
-    <main className="mini">
+    <main className={`mini${fixedViewport ? ' fixed-viewport' : ''}${panel ? ' is-expanded' : ''}`}>
       {artwork && <img className="mini-backdrop" src={artwork} alt="" draggable={false} />}
       <div className="mini-shade" />
+      {displayPanel && (
+        <div className={`mini-panel-wrap ${panel ? 'is-open' : 'is-closing'}`} key={displayPanel}>
+          <MiniPlayerPanelView panel={displayPanel} data={panelData} position={state.position}
+            onJump={(index) => send({ type: 'jump', value: index })}
+            onSeek={(seconds) => send({ type: 'seek', value: seconds })} />
+        </div>
+      )}
       <div className="mini-content">
         <div className="mini-cover">
           <img
@@ -71,20 +99,24 @@ function MiniPlayer() {
             <div className="mini-times"><span>{time(position)}</span><span>{state.duration ? `−${time(state.duration - position)}` : '0:00'}</span></div>
           </div>
           <div className="mini-transport">
-            <button aria-label="Previous track" title="Previous" disabled={!state.title} onClick={() => send({ type: 'previous' })}><SkipBack size={20} fill="currentColor" /></button>
+            <button aria-label="Previous track" title="Previous" disabled={!state.title} onClick={() => send({ type: 'previous' })}><BackwardIcon size={24} /></button>
             <button className="mini-play" aria-label={state.playing ? 'Pause' : 'Play'} title={state.playing ? 'Pause' : 'Play'} disabled={!state.title} onClick={() => send({ type: 'togglePlay' })}>
-              {state.playing ? <Pause size={23} fill="currentColor" /> : <Play size={23} fill="currentColor" />}
+              {state.playing ? <PauseIcon size={28} /> : <PlayIcon size={28} />}
             </button>
-            <button aria-label="Next track" title="Next" disabled={!state.hasNext} onClick={() => send({ type: 'next' })}><SkipForward size={20} fill="currentColor" /></button>
+            <button aria-label="Next track" title="Next" disabled={!state.hasNext} onClick={() => send({ type: 'next' })}><ForwardIcon size={24} /></button>
           </div>
           <div className="mini-volume">
             <button aria-label={state.volume ? 'Mute' : 'Unmute'} title={state.volume ? 'Mute' : 'Unmute'} onClick={() => {
               if (state.volume) previousVolume.current = state.volume;
               send({ type: 'volume', value: state.volume ? 0 : previousVolume.current || 1 });
-            }}>{state.volume ? <Volume2 size={15} /> : <VolumeX size={15} />}</button>
+            }}><VolumeIcon level={state.volume} size={18} /></button>
             <input aria-label="Volume" type="range" min={0} max={1} step={0.01} value={state.volume}
               style={{ '--fill': `${state.volume * 100}%` } as React.CSSProperties}
               onChange={(event) => send({ type: 'volume', value: Number(event.target.value) })} />
+            <button aria-label="Queue" title="Queue" aria-pressed={panel === 'queue'}
+              onClick={() => togglePanel('queue')}><UpNextIcon size={18} /></button>
+            <button aria-label="Lyrics" title="Lyrics" aria-pressed={panel === 'lyrics'}
+              onClick={() => togglePanel('lyrics')}>{panel === 'lyrics' ? <LyricsActiveIcon size={18} /> : <LyricsIcon size={18} />}</button>
           </div>
         </div>
       </div>
