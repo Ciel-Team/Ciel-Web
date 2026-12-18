@@ -262,19 +262,28 @@ export class ConnectManager {
         candidates.push({ id: null, name: null, host, port: CONNECT_DEFAULT_PORT, via: 'gateway' });
       }
     }
-    await Promise.all(candidates.map((candidate) => this.consider(candidate)));
+    const seen = new Set<string>();
+    await Promise.all(candidates.map((candidate) => this.consider(candidate, seen)));
+    for (const [id, entry] of this.live) {
+      if (!entry.link && !seen.has(id) && !this.phones.some((phone) => phone.id === id) && this.pairing?.deviceId !== id) {
+        this.live.delete(id);
+      }
+    }
     this.changed();
   }
 
   /** Says hello to one candidate; resumes the session when it is a paired phone, lists it when not. */
-  private async consider(candidate: Found) {
+  private async consider(candidate: Found, seen: Set<string>) {
     if (candidate.id && this.live.get(candidate.id)?.link) return;
     const key = `${candidate.host}:${candidate.port}`;
     if (this.dialling.has(key)) return;
     this.dialling.add(key);
+    let peerId: string | null = null;
     try {
       const greeting = await greet(candidate.host, candidate.port, this.own(), candidate.via === 'mdns' ? 3000 : 1500);
       const id = greeting.hello.id;
+      peerId = id;
+      seen.add(id);
       const found: Found = { ...candidate, id, name: greeting.hello.name };
       const entry = this.entry(id);
       entry.found = found;
@@ -299,8 +308,8 @@ export class ConnectManager {
       const link = await Link.resume(greeting, Buffer.from(phone.key, 'base64'), this.own(), (m) => this.onMessage(id, m));
       this.attach(id, link, found);
     } catch (error) {
-      if (error instanceof HandshakeError && error.code === 'unpaired' && candidate.id) {
-        this.phones = this.phones.filter((p) => p.id !== candidate.id);
+      if (error instanceof HandshakeError && error.code === 'unpaired' && peerId) {
+        this.phones = this.phones.filter((p) => p.id !== peerId);
         this.savePhones();
       }
     } finally {

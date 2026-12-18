@@ -1,8 +1,6 @@
 import { create } from 'zustand';
 import {
   isPortable,
-  QUEUE_AHEAD,
-  QUEUE_BEHIND,
   type ConnectAddon,
   type ConnectDevice,
   type ConnectEvent,
@@ -27,6 +25,7 @@ import type { QueueSource } from '@/playback/queue/timeline';
 import { trackLog } from '@/playback/trackLog';
 import { connectPlayer, getAudio, getPlayhead, setRemoteHooks, usePlayer } from '@/state/player';
 import { toast } from '@/state/toast';
+import { queueWindow } from './queueWindow';
 
 /**
  * Ciel Connect in the page: phones running Ciel on this network
@@ -61,8 +60,8 @@ const PHONE_SOURCE = (name: string): QueueSource => ({ title: `From ${name}`, ty
 
 /** The phone this computer plays for, when one sent its music here. */
 let servingFor: string | null = null;
-/** Where the last Queue published starts in the local queue. */
-let windowStart = 0;
+/** Local queue positions represented by the last published Queue. */
+let windowPositions: number[] = [];
 
 // ---- Conversions -------------------------------------------------------------------------
 
@@ -141,6 +140,7 @@ export async function transferTo(id: string) {
     return;
   }
   const { tracks, index: at } = windowOf(queue.map((e) => e.track), index);
+  if (at < 0) return toast('This track can’t play on the phone');
   const load: Load = {
     t: 'load',
     tracks,
@@ -234,10 +234,9 @@ export function control(action: Control['action'], extra: Omit<Control, 't' | 'a
   if (id) void send(id, { t: 'control', action, ...extra });
 }
 
-function windowOf(tracks: Track[], index: number): { tracks: ConnectTrack[]; index: number } {
-  const start = Math.max(0, index - QUEUE_BEHIND);
-  const end = Math.min(tracks.length, index + QUEUE_AHEAD + 1);
-  return { tracks: tracks.slice(start, end).map(fromTrack), index: index - start };
+function windowOf(tracks: Track[], index: number): { tracks: ConnectTrack[]; index: number; positions: number[] } {
+  const window = queueWindow(tracks.map((track) => track.videoId), index);
+  return { ...window, tracks: window.positions.map((i) => fromTrack(tracks[i]!)) };
 }
 
 // ---- A phone sending its music here ------------------------------------------------------------
@@ -282,7 +281,7 @@ function onControl(message: Control) {
       player.previous();
       break;
     case 'jump': {
-      const wanted = message.index !== undefined ? windowStart + message.index : -1;
+      const wanted = message.index !== undefined ? (windowPositions[message.index] ?? -1) : -1;
       const at =
         player.queue[wanted]?.track.videoId === message.id ? wanted : player.queue.findIndex((e) => e.track.videoId === message.id);
       if (at >= 0) void connectPlayer.startAt(at);
@@ -385,10 +384,11 @@ function publish(force = false) {
     queue.map((e) => e.track),
     index,
   );
+  if (window.index < 0) return;
   const key = window.tracks.map((t) => t.id).join(',') + `@${window.index}`;
+  windowPositions = window.positions;
   if (key !== lastQueueKey || force) {
     lastQueueKey = key;
-    windowStart = Math.max(0, index - QUEUE_BEHIND);
     for (const peer of peers) void send(peer.id, { t: 'queue', tracks: window.tracks, index: window.index });
   }
 }
@@ -421,12 +421,19 @@ export const hasAddon = (url: string) => !!duplicateOf(url);
 
 function onEvent(event: ConnectEvent) {
   if (event.kind === 'snapshot') {
+    const previous = useConnect.getState().snapshot;
+    const joined = event.snapshot.devices.some(
+      (device) => device.connected && !previous?.devices.some((old) => old.id === device.id && old.connected),
+    );
     const remote = useConnect.getState().remote;
     // The phone this computer was the remote of left the network: the music
     // stays where it was, and this computer stops pretending to drive it.
     const stillThere = !remote || event.snapshot.devices.some((d) => d.id === remote && d.connected);
     if (!stillThere) leaveRemote(false);
     useConnect.setState({ snapshot: event.snapshot });
+    // A newly connected phone needs the current state and queue immediately,
+    // even if playback has not changed since the last peer connected.
+    if (joined) publish(true);
     if (servingFor && !event.snapshot.devices.some((d) => d.id === servingFor && d.connected)) servingFor = null;
     return;
   }
@@ -560,6 +567,10 @@ export function startConnect(): () => void {
       const remote = useConnect.getState().remote;
       if (!remote) return false;
       const { tracks: sent, index } = windowOf(tracks, startIndex);
+      if (index < 0) {
+        toast('This track can’t play on the phone');
+        return true;
+      }
       void send(remote, { t: 'load', tracks: sent, index, positionMs: 0, playing: true, repeat: usePlayer.getState().repeat });
       return true;
     },

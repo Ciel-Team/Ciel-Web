@@ -43,7 +43,16 @@ export async function browse(waitMs = 1500): Promise<Found[]> {
     (address) =>
       new Promise<void>((resolve) => {
         const socket = dgram.createSocket({ type: 'udp4', reuseAddr: true });
+        const records = new DiscoveryRecords();
+        const asked = new Set<string>();
+        let finished = false;
         const done = () => {
+          if (finished) return;
+          finished = true;
+          for (const entry of records.devices()) {
+            const key = entry.id ?? (entry.host + ':' + entry.port);
+            found.set(key, entry);
+          }
           try {
             socket.close();
           } catch {
@@ -53,9 +62,12 @@ export async function browse(waitMs = 1500): Promise<Found[]> {
         };
         socket.on('error', done);
         socket.on('message', (packet, rinfo) => {
-          for (const entry of parseResponse(packet, rinfo.address)) {
-            const key = entry.id ?? `${entry.host}:${entry.port}`;
-            if (!found.has(key)) found.set(key, entry);
+          records.ingest(packet, rinfo.address);
+          for (const query of records.queries()) {
+            const key = query.name.toLowerCase() + ':' + query.type;
+            if (asked.has(key)) continue;
+            asked.add(key);
+            try { socket.send(encodeQuery(query.name, query.type), MDNS_PORT, MDNS_GROUP); } catch { /* socket closed */ }
           }
         });
         socket.bind(0, address, () => {
@@ -64,7 +76,9 @@ export async function browse(waitMs = 1500): Promise<Found[]> {
             socket.setMulticastTTL(255);
             socket.send(query, MDNS_PORT, MDNS_GROUP);
             // Twice: the first packet on a link that just came up is often lost.
-            setTimeout(() => socket.send(query, MDNS_PORT, MDNS_GROUP), 300);
+            setTimeout(() => {
+              if (!finished) socket.send(query, MDNS_PORT, MDNS_GROUP);
+            }, 300);
           } catch {
             return done();
           }
@@ -146,11 +160,11 @@ function encodeName(name: string): Buffer {
   return Buffer.concat([...parts.map((p) => Buffer.concat([Buffer.from([Buffer.byteLength(p)]), Buffer.from(p)])), Buffer.from([0])]);
 }
 
-export function encodeQuery(name: string): Buffer {
+export function encodeQuery(name: string, type = TYPE_PTR): Buffer {
   const header = Buffer.alloc(12);
   header.writeUInt16BE(1, 4); // one question
   const tail = Buffer.alloc(4);
-  tail.writeUInt16BE(TYPE_PTR, 0);
+  tail.writeUInt16BE(type, 0);
   tail.writeUInt16BE(UNICAST_RESPONSE | 1, 2);
   return Buffer.concat([header, encodeName(name), tail]);
 }
@@ -174,63 +188,93 @@ function readName(packet: Buffer, offset: number, depth = 0): [string, number] {
       at = -1;
       break;
     }
+    if (len > 63 || at + 1 + len > packet.length) throw new Error('bad name');
     labels.push(packet.toString('utf8', at + 1, at + 1 + len));
     at += 1 + len;
   }
   return [labels.join('.'), end >= 0 ? end : at];
 }
 
-interface DnsRecord {
-  name: string;
-  type: number;
-  data: Buffer;
-  dataAt: number;
+interface ServiceRecord {
+  port: number;
+  target: string;
+  from: string;
 }
 
-/** Every PTR/SRV/TXT/A record in a response, then the services they add up to. */
-export function parseResponse(packet: Buffer, from: string): Found[] {
-  try {
-    if (packet.length < 12 || (packet.readUInt16BE(2) & 0x8000) === 0) return [];
-    const counts = [4, 6, 8, 10].map((o) => packet.readUInt16BE(o));
-    let at = 12;
-    for (let q = 0; q < counts[0]!; q++) at = readName(packet, at)[1] + 4;
-    const records: DnsRecord[] = [];
-    const total = counts[1]! + counts[2]! + counts[3]!;
-    for (let r = 0; r < total && at < packet.length; r++) {
-      const [name, next] = readName(packet, at);
-      const type = packet.readUInt16BE(next);
-      const len = packet.readUInt16BE(next + 8);
-      const dataAt = next + 10;
-      records.push({ name: name.toLowerCase(), type, data: packet.subarray(dataAt, dataAt + len), dataAt });
-      at = dataAt + len;
-    }
+/** mDNS responders may split PTR, SRV, TXT and address records across packets. */
+export class DiscoveryRecords {
+  private instances = new Map<string, string>();
+  private services = new Map<string, ServiceRecord>();
+  private texts = new Map<string, Record<string, string>>();
+  private addresses = new Map<string, string>();
 
-    const instances = records
-      .filter((r) => r.type === TYPE_PTR && r.name === SERVICE.toLowerCase())
-      .map((r) => readName(packet, r.dataAt)[0]);
-    return instances.flatMap((instance) => {
-      const key = instance.toLowerCase();
-      const srv = records.find((r) => r.type === TYPE_SRV && r.name === key);
-      if (!srv) return [];
-      const port = srv.data.readUInt16BE(4);
-      const target = readName(packet, srv.dataAt + 6)[0].toLowerCase();
-      const a = records.find((r) => r.type === TYPE_A && r.name === target && r.data.length === 4);
-      const host = a ? [...a.data].join('.') : from;
-      const txt = records.find((r) => r.type === TYPE_TXT && r.name === key);
-      const attrs = txt ? parseTxt(txt.data) : {};
-      return [
-        {
-          id: attrs.id ?? null,
-          name: instance.slice(0, instance.length - SERVICE.length - 1),
-          host,
-          port,
-          via: 'mdns' as const,
-        },
-      ];
-    });
-  } catch {
-    return [];
+  ingest(packet: Buffer, from: string): void {
+    try {
+      if (packet.length < 12 || (packet.readUInt16BE(2) & 0x8000) === 0) return;
+      const counts = [4, 6, 8, 10].map((offset) => packet.readUInt16BE(offset));
+      let at = 12;
+      for (let q = 0; q < counts[0]!; q++) at = readName(packet, at)[1] + 4;
+      const total = counts[1]! + counts[2]! + counts[3]!;
+      for (let r = 0; r < total && at < packet.length; r++) {
+        const [name, next] = readName(packet, at);
+        if (next + 10 > packet.length) return;
+        const type = packet.readUInt16BE(next);
+        const klass = packet.readUInt16BE(next + 2) & 0x7fff;
+        const ttl = packet.readUInt32BE(next + 4);
+        const len = packet.readUInt16BE(next + 8);
+        const dataAt = next + 10;
+        if (dataAt + len > packet.length) return;
+        at = dataAt + len;
+        if (klass !== 1 || ttl === 0) continue;
+        const key = name.toLowerCase();
+        if (type === TYPE_PTR && key === SERVICE.toLowerCase()) {
+          const instance = readName(packet, dataAt)[0];
+          if (instance.toLowerCase().endsWith('.' + SERVICE.toLowerCase())) this.instances.set(instance.toLowerCase(), instance);
+        } else if (type === TYPE_SRV && len >= 7) {
+          const port = packet.readUInt16BE(dataAt + 4);
+          const target = readName(packet, dataAt + 6)[0].toLowerCase();
+          if (port && target) this.services.set(key, { port, target, from });
+        } else if (type === TYPE_TXT) {
+          this.texts.set(key, parseTxt(packet.subarray(dataAt, at)));
+        } else if (type === TYPE_A && len === 4) {
+          this.addresses.set(key, [...packet.subarray(dataAt, at)].join('.'));
+        }
+      }
+    } catch {
+      // Malformed packets do not prevent subsequent responses from being used.
+    }
   }
+
+  devices(): Found[] {
+    return [...this.instances].flatMap(([key, instance]) => {
+      const srv = this.services.get(key);
+      if (!srv) return [];
+      return [{
+        id: this.texts.get(key)?.id ?? null,
+        name: instance.slice(0, instance.length - SERVICE.length - 1),
+        host: this.addresses.get(srv.target) ?? srv.from,
+        port: srv.port,
+        via: 'mdns' as const,
+      }];
+    });
+  }
+
+  queries(): { name: string; type: number }[] {
+    const queries: { name: string; type: number }[] = [];
+    for (const [key, instance] of this.instances) {
+      const srv = this.services.get(key);
+      if (!srv) queries.push({ name: instance, type: TYPE_SRV });
+      if (!this.texts.has(key)) queries.push({ name: instance, type: TYPE_TXT });
+      if (srv && !this.addresses.has(srv.target)) queries.push({ name: srv.target, type: TYPE_A });
+    }
+    return queries;
+  }
+}
+
+export function parseResponse(packet: Buffer, from: string): Found[] {
+  const records = new DiscoveryRecords();
+  records.ingest(packet, from);
+  return records.devices();
 }
 
 function parseTxt(data: Buffer): Record<string, string> {

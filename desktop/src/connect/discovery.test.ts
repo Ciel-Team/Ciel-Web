@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { encodeQuery, parseResponse } from './discovery';
+import { DiscoveryRecords, encodeQuery, parseResponse } from './discovery';
 
 /** Builds the answer an Android phone's mDNS responder gives to our one-shot query. */
 function name(n: string): Buffer {
@@ -48,5 +48,27 @@ describe('mDNS', () => {
   it('ignores queries and junk', () => {
     expect(parseResponse(encodeQuery('_ciel._tcp.local'), '1.2.3.4')).toEqual([]);
     expect(parseResponse(Buffer.from([1, 2, 3]), '1.2.3.4')).toEqual([]);
+  });
+});
+
+describe('split mDNS responses', () => {
+  it('assembles records arriving in separate packets, in any order', () => {
+    const cache = new DiscoveryRecords();
+    const instance = 'Pixel._ciel._tcp.local';
+    const target = 'phone.local';
+    function packet(...records: Buffer[]) {
+      const header = Buffer.alloc(12);
+      header.writeUInt16BE(0x8400, 2);
+      header.writeUInt16BE(records.length, 6);
+      return Buffer.concat([header, ...records]);
+    }
+    cache.ingest(packet(record(target, 1, Buffer.from([192, 168, 1, 8]))), '192.168.1.8');
+    cache.ingest(packet(record(instance, 16, Buffer.from([6, ...Buffer.from('id=abc')]))), '192.168.1.8');
+    cache.ingest(packet(record('_ciel._tcp.local', 12, name(instance))), '192.168.1.8');
+    expect(cache.devices()).toEqual([]);
+    expect(cache.queries()).toContainEqual({ name: instance, type: 33 });
+    cache.ingest(packet(record(instance, 33, Buffer.concat([Buffer.from([0, 0, 0, 0, 0xb8, 0x9f]), name(target)]))), '192.168.1.8');
+    expect(cache.devices()).toEqual([{ id: 'abc', name: 'Pixel', host: '192.168.1.8', port: 0xb89f, via: 'mdns' }]);
+    expect(cache.queries()).toEqual([]);
   });
 });

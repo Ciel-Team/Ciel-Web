@@ -6,8 +6,8 @@ import { fileURLToPath } from 'node:url';
 const desktop = fileURLToPath(new URL('..', import.meta.url));
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const pkg = JSON.parse(readFileSync(join(desktop, 'package.json'), 'utf8'));
-if (pkg.version !== '2.0.0' || pkg.versionCode !== 1) {
-  throw new Error('This release requires version 2.0.0 and version code 1');
+if (!/^\d+\.\d+\.\d+$/.test(pkg.version) || !Number.isSafeInteger(pkg.versionCode) || pkg.versionCode < 1) {
+  throw new Error('A stable version and positive version code are required');
 }
 
 export function assetNames(version) {

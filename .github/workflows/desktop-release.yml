@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: Replace the existing v2.0.0 release and tag
+        description: Publish the release and tag for the built version
         type: boolean
         default: false
       artifact_run_id:
@@ -150,31 +150,35 @@ jobs:
           path: release-assets
           run-id: ${{ steps.source.outputs.run }}
           github-token: ${{ github.token }}
+      - name: Check out the built source
+        env:
+          RELEASE_SHA: ${{ steps.source.outputs.sha }}
+        run: git checkout --detach "$RELEASE_SHA"
       - name: Verify all installers and write checksums
         run: node desktop/scripts/release-assets.mjs checksums
-      - name: Replace release and tag
+      - name: Publish release and tag
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_SHA: ${{ steps.source.outputs.sha }}
         shell: bash
         run: |
           set -euo pipefail
-          old_tag="$(git ls-remote --refs origin refs/tags/v2.0.0 | cut -f1)"
-          peeled_tag="$(git ls-remote origin 'refs/tags/v2.0.0^{}' | cut -f1)"
-          tag_commit="${peeled_tag:-$old_tag}"
-          if [ "$tag_commit" != "$RELEASE_SHA" ]; then
+          version="$(node -p "require('./desktop/package.json').version")"
+          code="$(node -p "require('./desktop/package.json').versionCode")"
+          tag="v$version"
+          existing="$(git ls-remote --refs origin "refs/tags/$tag" | cut -f1)"
+          peeled="$(git ls-remote origin "refs/tags/$tag^{}" | cut -f1)"
+          if [ -n "$existing" ]; then
+            test "${peeled:-$existing}" = "$RELEASE_SHA"
+          else
             git config user.name 'github-actions[bot]'
             git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-            git tag -f -a v2.0.0 -m 'Ciel Desktop v2.0.0 (build 1)' "$RELEASE_SHA"
-            if [ -n "$old_tag" ]; then
-              git push origin refs/tags/v2.0.0 "--force-with-lease=refs/tags/v2.0.0:$old_tag"
-            else
-              git push origin refs/tags/v2.0.0
-            fi
+            git tag -a "$tag" -m "Ciel Desktop $tag (build $code)" "$RELEASE_SHA"
+            git push origin "refs/tags/$tag"
           fi
-          if gh release view v2.0.0 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload v2.0.0 release-assets/* --clobber --repo "$GITHUB_REPOSITORY"
-            gh release edit v2.0.0 --title 'Ciel Desktop v2.0.0' --notes-file RELEASE-NOTES.md --repo "$GITHUB_REPOSITORY"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$tag" release-assets/* --clobber --repo "$GITHUB_REPOSITORY"
+            gh release edit "$tag" --title "Ciel Desktop $tag" --notes-file RELEASE-NOTES.md --repo "$GITHUB_REPOSITORY"
           else
-            gh release create v2.0.0 release-assets/* --verify-tag --title 'Ciel Desktop v2.0.0' --notes-file RELEASE-NOTES.md --repo "$GITHUB_REPOSITORY"
+            gh release create "$tag" release-assets/* --verify-tag --title "Ciel Desktop $tag" --notes-file RELEASE-NOTES.md --repo "$GITHUB_REPOSITORY"
           fi

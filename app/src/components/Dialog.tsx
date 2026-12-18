@@ -1,4 +1,4 @@
-import { useEffect, useId, type ButtonHTMLAttributes, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ButtonHTMLAttributes, type FormEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
 /**
@@ -26,14 +26,45 @@ export interface DialogProps {
 
 export function Dialog({ title, description, children, actions, onClose, onSubmit, role = 'dialog' }: DialogProps) {
   const id = useId();
+  const cardRef = useRef<HTMLElement | null>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const card = cardRef.current;
+    card?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (!card || [...document.querySelectorAll('[data-ciel-dialog]')].at(-1) !== card) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closeRef.current();
+      } else if (e.key === 'Tab') {
+        const controls = [...card.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        )].filter((el) => !el.hidden && el.getAttribute('aria-hidden') !== 'true');
+        const first = controls[0];
+        const last = controls.at(-1);
+        if (!first || !last) {
+          e.preventDefault();
+          card.focus();
+        } else if (e.shiftKey && (document.activeElement === first || document.activeElement === card)) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      if (previous?.isConnected) previous.focus();
+    };
+  }, []);
 
-  const card = 'flex w-[min(420px,calc(100vw-32px))] animate-zoom flex-col gap-3 rounded-[14px] bg-page p-5 shadow-glass';
+  const card = 'ciel-dialog flex w-[min(420px,calc(100vw-32px))] animate-zoom flex-col gap-4 rounded-[20px] bg-page p-6 shadow-glass';
   const body = (
     <>
       <h2 id={`${id}-title`} className="type-title-2-emphasized">
@@ -50,6 +81,9 @@ export function Dialog({ title, description, children, actions, onClose, onSubmi
   );
   const labelling = {
     role,
+    'data-ciel-dialog': '',
+    tabIndex: -1,
+    ref: (el: HTMLElement | null) => { cardRef.current = el; },
     'aria-modal': true,
     'aria-labelledby': `${id}-title`,
     'aria-describedby': description ? `${id}-body` : undefined,
