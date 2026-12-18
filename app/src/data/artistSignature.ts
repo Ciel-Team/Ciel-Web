@@ -7,6 +7,7 @@ import { lyricsGet } from '@/lyrics/http';
 import { normalized } from './apple/artistPage';
 
 export const MAX_SIGNATURE_API_URL_LENGTH = 500;
+export const DEFAULT_SIGNATURE_API_URL = 'https://signature.ciel.party';
 const USER_AGENT = 'Ciel/1.0 (Desktop)';
 const PAPER_LUMINANCE = 0.92;
 const SCAN_WHITE_FRACTION = 0.55;
@@ -19,6 +20,10 @@ export interface ArtistSignature {
 
 export function normalizeSignatureApiUrl(raw: string): string {
   return raw.trim().replace(/\/+$/, '').slice(0, MAX_SIGNATURE_API_URL_LENGTH);
+}
+
+export function signatureApiUrlOrDefault(raw: string): string {
+  return normalizeSignatureApiUrl(raw) || DEFAULT_SIGNATURE_API_URL;
 }
 
 export function isValidSignatureApiUrl(baseUrl: string): boolean {
@@ -42,16 +47,25 @@ export const useArtistSignatureSettings = create<{
   persist(
     (set) => ({
       enabled: true,
-      apiUrl: 'https://signature.ciel.party',
+      apiUrl: DEFAULT_SIGNATURE_API_URL,
       setEnabled: (enabled) => set({ enabled }),
-      setApiUrl: (raw) => set({ apiUrl: normalizeSignatureApiUrl(raw) }),
+      setApiUrl: (raw) => set({ apiUrl: signatureApiUrlOrDefault(raw) }),
       hydrate: (patch) =>
         set((s) => ({
           enabled: typeof patch.enabled === 'boolean' ? patch.enabled : s.enabled,
-          apiUrl: typeof patch.apiUrl === 'string' ? normalizeSignatureApiUrl(patch.apiUrl) : s.apiUrl,
+          apiUrl: typeof patch.apiUrl === 'string' ? signatureApiUrlOrDefault(patch.apiUrl) : s.apiUrl,
         })),
     }),
-    { name: 'ciel:signature', version: 1 },
+    {
+      name: 'ciel:signature', version: 1,
+      merge: (saved, current) => {
+        const settings = saved as Partial<{ enabled: boolean; apiUrl: string }> | undefined;
+        return { ...current,
+          enabled: typeof settings?.enabled === 'boolean' ? settings.enabled : current.enabled,
+          apiUrl: typeof settings?.apiUrl === 'string' ? signatureApiUrlOrDefault(settings.apiUrl) : current.apiUrl,
+        };
+      },
+    },
   ),
 );
 
@@ -164,21 +178,19 @@ export function parseArtistSignature(body: string): ArtistSignature | null {
 }
 
 async function signatureGet(url: string): Promise<string | null> {
-  if (new URL(url).origin !== 'https://signature.ciel.party') return lyricsGet(url,{patient:true});
-  const bridge=getBridge();
-  if (!bridge) return null;
-  try {
-    const response=await bridge.call('addon.fetch',{url,auth:true},{timeoutMs:15000});
-    return response.status >= 200 && response.status < 300 ? response.body : null;
-  } catch { return null; }
+  if (new URL(url).origin !== DEFAULT_SIGNATURE_API_URL) return lyricsGet(url, { patient: true });
+  const bridge = getBridge();
+  if (!bridge) throw new Error('Artist signatures require the paired Ciel desktop app. Pair it in Settings → Addons.');
+  const response = await bridge.call('addon.fetch', { url, auth: true }, { timeoutMs: 60_000 });
+  return response.status >= 200 && response.status < 300 ? response.body : null;
 }
 
 /** `true` when `GET base/v1/health` responds 2xx. Never throws. */
 export async function checkSignatureHealth(rawUrl: string): Promise<boolean> {
   const base = normalizeSignatureApiUrl(rawUrl);
   if (!isValidSignatureApiUrl(base)) return false;
-  const body = await signatureGet(`${base}/v1/health`);
-  return body !== null;
+  try { return (await signatureGet(`${base}/v1/health`)) !== null; }
+  catch { return false; }
 }
 
 export async function fetchArtistSignature(artistName: string, baseUrl: string): Promise<ArtistSignature | null> {
