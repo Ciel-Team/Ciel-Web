@@ -301,7 +301,7 @@ export class AddonClient {
     const bridge = getBridge();
     if (!bridge) throw new AddonUnavailable('Addons need the Ciel desktop app');
     try {
-      await bridge.call('addon.checkAuth', { url: this.baseUrl }, { timeoutMs: 30_000 });
+      await bridge.call('addon.checkAuth', { url: this.baseUrl }, { timeoutMs: 60_000 });
     } catch (error) {
       if (error instanceof BridgeCallError && error.code === 'unauthenticated') throw new AddonRejected(error.message);
       throw new AddonUnavailable(error instanceof Error ? error.message : String(error));

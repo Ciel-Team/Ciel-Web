@@ -1,5 +1,6 @@
 import { app, net, protocol, safeStorage, type CustomScheme } from 'electron';
 import crypto, { type KeyObject } from 'node:crypto';
+import { requestPhoneAddon } from './connect/addonRelay';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import {
@@ -249,10 +250,10 @@ async function attest(): Promise<Session> {
   const paired = !!(saved?.sealed && pem && !pendingPairCode);
   if (!paired) {
     if (!safeStorage.isEncryptionAvailable() || (process.platform === 'linux' && safeStorage.getSelectedStorageBackend() === 'basic_text')) {
-      throw new AttestRefused('Enable the OS keychain before pairing this computer');
+      throw new AttestRefused('Connect an authorized Ciel phone to use protected addons');
     }
     const code = (pendingPairCode || process.env.CIEL_ADDON_PAIR_CODE || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-    if (code.length !== 25) throw new AttestRefused('Enter your pairing code in Settings → Addons');
+    if (code.length !== 25) throw new AttestRefused('Connect an authorized Ciel phone to use protected addons');
     pem = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey.export({type:'pkcs8',format:'pem'}) as string;
   }
   const key = crypto.createPrivateKey(pem!);
@@ -272,7 +273,7 @@ async function attest(): Promise<Session> {
   } catch (error) {
     if (paired && error instanceof AttestRefused) {
       writeStore({pairedKey:undefined});
-      throw new AttestRefused('This device must be paired again with a new code');
+      throw new AttestRefused('This device’s addon authorization is no longer valid');
     }
     throw error;
   }
@@ -358,7 +359,14 @@ async function addonFetch(params: AddonFetchParams, signal: AbortSignal): Promis
     let sentToken: string | null = null;
     signal.throwIfAborted();
     if (auth) {
-      Object.assign(headers, await authHeaders(url, rejected));
+      try { Object.assign(headers, await authHeaders(url, rejected)); }
+      catch (error) {
+        if (!(error instanceof AddonError) || error.code !== 'unauthenticated') throw error;
+        const remote = await requestPhoneAddon(url.toString());
+        if (!remote) throw error;
+        return { status: remote.status, headers: remote.contentType ? { 'content-type': remote.contentType } : {},
+          body: remote.body, bodyEncoding: 'text', url: url.toString(), authed: true };
+      }
       sentToken = headers[TOKEN_HEADER] ?? null;
     }
     let response: Response;
@@ -429,7 +437,22 @@ export async function handleAddonRequest(request: BridgeRequest): Promise<Bridge
         return okResponse<'addon.pair'>(request.id, authState());
       }
       case 'addon.checkAuth':
-        await authHeaders(new URL((request as BridgeRequest<'addon.checkAuth'>).params.url), null);
+        {
+          const url = new URL((request as BridgeRequest<'addon.checkAuth'>).params.url);
+          let remoteVerified = false;
+          try { await authHeaders(url, null); }
+          catch (error) {
+            if (!(error instanceof AddonError) || error.code !== 'unauthenticated') throw error;
+            url.pathname = `${url.pathname.replace(/\/+$/, '')}/manifest.json`;
+            const remote = await requestPhoneAddon(url.toString());
+            if (!remote) throw error;
+            if (remote.status < 200 || remote.status >= 300) {
+              throw new AddonError('The connected phone couldn’t authorize this addon', remote.status >= 500 ? 'network' : 'unauthenticated');
+            }
+            remoteVerified = true;
+          }
+          if (remoteVerified) return okResponse<'addon.checkAuth'>(request.id, { verified: true, expiresAt: null, problem: null });
+        }
         return okResponse<'addon.checkAuth'>(request.id, authState());
       case 'addon.loadSources': {
         const text = unseal(readStore().sources);

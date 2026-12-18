@@ -195,7 +195,7 @@ function ArtistSignatureSettings() {
             <button type="button" disabled={busy || !draft.trim() || !testArtist.trim()}
               onClick={() => void testLookup()} className={settingsUi.secondaryButton}>Test artist</button>
           </div>
-          <p className="pl-8 type-callout text-secondary">The default service requires a paired desktop app. Some artists have no signature. Apple Music logos take priority in the page header.</p>          {status && (
+          <p className="pl-8 type-callout text-secondary">The default service uses Ciel addon authorization. Some artists have no signature. Apple Music logos take priority in the page header.</p>          {status && (
             <p role="status" className={`pl-8 type-callout ${status.ok ? 'text-green' : 'text-destructive'}`}>
               {status.text}
             </p>
