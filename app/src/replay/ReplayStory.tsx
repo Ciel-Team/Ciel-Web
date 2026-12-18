@@ -4,7 +4,8 @@ import { Pause, Play, Share2, Volume2, VolumeX, X } from '@/components/icons/UiI
 import { containTabFocus } from '@/components/focus';
 import { useParty } from '@/party/listenTogether';
 import { usePlayer } from '@/state/player';
-import { storyPages, storyTrack, type StoryPage } from './cards';
+import type { YouTubeEngine } from '@/playback/youtube/engine';
+import { storyClipStart, storyPages, storyTrack, type StoryPage } from './cards';
 import { replayPeriodLabel, type ReplaySummary } from './model';
 import { ReplayBackdrop } from './ReplayBackdrop';
 import { ReplayStoryContent, STORY_HUES, storyArtwork } from './ReplayStoryContent';
@@ -34,10 +35,12 @@ export function ReplayStory({ summary, start, onClose }: {
   const pointer = useRef<{ x: number; y: number; at: number } | null>(null);
   const [sound, setSound] = useState(soundPreference);
   const [soundError, setSoundError] = useState(false);
+  const [soundPending, setSoundPending] = useState(false);
   const [retry, setRetry] = useState(0);
   const inParty = useParty((s) => !!s.code);
   const dialog = useRef<HTMLDivElement>(null);
   const audio = useRef<HTMLAudioElement | null>(null);
+  const preview = useRef<YouTubeEngine | null>(null);
   const ready = useRef(false);
   const pausedRef = useRef(paused);
   pausedRef.current = paused || held || sharing;
@@ -59,14 +62,14 @@ export function ReplayStory({ summary, start, onClose }: {
     setIndex((i) => Math.max(0, Math.min(pages.length - 1, i + delta)));
     setProgress(0);
   }, [pages.length]);
-  const playPreview = useCallback(async (element: HTMLAudioElement) => {
+  const playPreview = useCallback(async (engine: YouTubeEngine) => {
     const player = usePlayer.getState();
     if (useParty.getState().code) return false;
     if (player.status === 'playing' || player.status === 'buffering') {
       original.current ??= player.nowPlaying?.videoId ?? null;
       player.togglePlay();
     }
-    try { await element.play(); return true; }
+    try { await engine.playControl(); return true; }
     catch { setSoundError(true); restore(); return false; }
   }, [restore]);
 
@@ -90,7 +93,7 @@ export function ReplayStory({ summary, start, onClose }: {
   }, [restore, step]);
 
   useEffect(() => {
-    if (paused || held || sharing) return;
+    if (paused || held || sharing || soundPending) return;
     let last = performance.now();
     const timer = setInterval(() => {
       const now = performance.now(), delta = now - last;
@@ -98,37 +101,60 @@ export function ReplayStory({ summary, start, onClose }: {
       setProgress((p) => Math.min(1, p + delta / PAGE_MS));
     }, 100);
     return () => clearInterval(timer);
-  }, [paused, held, sharing, index]);
+  }, [paused, held, sharing, soundPending, index]);
   useEffect(() => {
     if (progress < 1) return;
     if (index < pages.length - 1) step(1); else closeRef.current();
   }, [progress, index, pages.length, step]);
 
   useEffect(() => {
-    if (!sound || inParty || !track) { restore(); return; }
+    if (!sound || inParty || !track) { setSoundPending(false); restore(); return; }
     let active = true;
-    let engine: import('@/playback/youtube/engine').YouTubeEngine | null = null;
+    let engine: YouTubeEngine | null = null;
     let fade: ReturnType<typeof setInterval> | undefined;
+    let timeout: ReturnType<typeof setTimeout> | undefined;
     const element = new Audio();
     element.crossOrigin = 'anonymous';
+    element.preload = 'auto';
+    element.volume = 0;
     audio.current = element;
     setSoundError(false);
+    setSoundPending(true);
     const start = async () => {
       try {
         const { YouTubeEngine } = await import('@/playback/youtube/engine');
         if (!active) return;
         engine = new YouTubeEngine(element);
-        const startSec = Math.max(0, Math.min(track.durationSec * 0.3, track.durationSec - 15));
-        await engine.load(track.videoId, { startSec, autoplay: false,
-          meta: { title: track.title, artist: track.artist, album: track.album,
-            durationSec: track.durationSec || null, artworkUrl: track.artwork } });
+        preview.current = engine;
+        engine.onFatal = () => {
+          if (!active) return;
+          ready.current = false;
+          element.pause();
+          clearInterval(fade);
+          setSoundPending(false);
+          setSoundError(true);
+          void engine?.dispose().catch(() => {});
+          restore();
+        };
+        const startSec = storyClipStart(track.durationSec, page);
+        await Promise.race([
+          engine.load(track.videoId, { startSec, autoplay: false, prefetch: true,
+            meta: { title: track.title, artist: track.artist, album: track.album,
+              durationSec: track.durationSec || null, artworkUrl: track.artwork } }),
+          new Promise<never>((_, reject) => {
+            timeout = setTimeout(() => reject(new Error('Replay audio timed out')), 25_000);
+          }),
+        ]);
+        clearTimeout(timeout);
         if (!active) return;
         ready.current = true;
         const player = usePlayer.getState();
-        element.volume = 0;
-        if (pausedRef.current) return;
-        if (!await playPreview(element)) return;
+        if (pausedRef.current) { setSoundPending(false); return; }
+        const playing = await playPreview(engine);
         if (!active) { element.pause(); return; }
+        setSoundPending(false);
+        if (!playing) return;
+        if (pausedRef.current) { element.pause(); return; }
         const target = player.muted ? 0 : Math.min(1, player.volume * 0.75);
         let level = 0;
         fade = setInterval(() => {
@@ -137,7 +163,13 @@ export function ReplayStory({ summary, start, onClose }: {
           if (level >= target) clearInterval(fade);
         }, 40);
       } catch {
-        if (active) { setSoundError(true); restore(); }
+        clearTimeout(timeout);
+        if (active) {
+          setSoundPending(false);
+          setSoundError(true);
+          void engine?.dispose().catch(() => {});
+          restore();
+        }
       }
     };
     void start();
@@ -145,19 +177,21 @@ export function ReplayStory({ summary, start, onClose }: {
       active = false;
       ready.current = false;
       clearInterval(fade);
+      clearTimeout(timeout);
       element.pause();
       if (audio.current === element) audio.current = null;
-      void engine?.stop().catch(() => {});
+      if (preview.current === engine) preview.current = null;
+      void engine?.dispose().catch(() => {});
     };
-  }, [track?.videoId, track?.durationSec, sound, inParty, retry, restore, playPreview]);
+  }, [track?.videoId, track?.durationSec, page, sound, inParty, retry, restore, playPreview]);
 
   useEffect(() => {
     const element = audio.current;
     if (paused || held || sharing) element?.pause();
-    else if (element && ready.current && sound && !inParty && element.paused) {
+    else if (element && preview.current && ready.current && sound && !inParty && element.paused) {
       const player = usePlayer.getState();
       element.volume = player.muted ? 0 : Math.min(1, player.volume * 0.75);
-      void playPreview(element);
+      void playPreview(preview.current);
     }
   }, [paused, held, sharing, sound, inParty, playPreview]);
 
@@ -169,11 +203,11 @@ export function ReplayStory({ summary, start, onClose }: {
   };
   const resumePreview = () => {
     const element = audio.current;
-    if (!ready.current || !element) { setRetry((n) => n + 1); return; }
+    if (!ready.current || !element || !preview.current) { setRetry((n) => n + 1); return; }
     const player = usePlayer.getState();
     element.volume = player.muted ? 0 : Math.min(1, player.volume * 0.75);
     setSoundError(false);
-    void playPreview(element);
+    void playPreview(preview.current);
   };
   const button = 'grid size-[30px] place-items-center rounded-full bg-white/15 text-white hover:bg-white/25';
   const move = (forward: boolean) => {
@@ -226,7 +260,8 @@ export function ReplayStory({ summary, start, onClose }: {
         <ReplayStoryContent summary={displaySummary} page={page} />
       </div>
       <div className="relative flex items-center justify-end gap-2">
-        {soundError && sound && !inParty && <button className="text-xs text-white/70" onClick={resumePreview}>Retry sound</button>}
+        {soundPending && <span role="status" className="text-xs text-white/80">Loading music…</span>}
+        {soundError && sound && !inParty && <button className="rounded-full bg-black/35 px-3 py-2 text-xs text-white" onClick={resumePreview}>Retry sound</button>}
         <button className="grid size-11 place-items-center rounded-full bg-white/20 hover:bg-white/30" aria-label="Share Replay"
           onClick={() => setSharing(true)}><Share2 size={20} /></button>
       </div>

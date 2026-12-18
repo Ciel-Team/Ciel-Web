@@ -35,7 +35,31 @@ export function storyPages(summary: ReplaySummary): StoryPage[] {
 }
 
 export function storyTrack(summary: ReplaySummary, page: StoryPage): ReplaySession | null {
-  if (page === 'artists') return summary.artists[0]?.track ?? null;
-  if (page === 'albums') return summary.albums[0]?.track ?? null;
-  return summary.songs[0]?.track ?? null;
+  const songs = summary.songs.map((row) => row.track);
+  const top = songs[0] ?? null;
+  const used = new Set<string>(top ? [top.videoId] : []);
+  const claim = (song: ReplaySession | null) => {
+    if (song) used.add(song.videoId);
+    return song;
+  };
+  const byArtist = (name: string | undefined) => {
+    const matches = songs.filter((song) => name && song.artist.trim().toLocaleLowerCase() === name.trim().toLocaleLowerCase());
+    return claim(matches.find((song) => !used.has(song.videoId)) ?? matches[0] ?? null);
+  };
+  const artist = byArtist(summary.artists[0]?.title);
+  const album = claim(songs.find((song) => song.album && song.album === summary.albums[0]?.title &&
+    !used.has(song.videoId)) ?? summary.albums[0]?.track ?? null);
+  const free = () => claim(songs.find((song) => !used.has(song.videoId)) ?? top);
+  const clips: Record<StoryPage, ReplaySession | null> = {
+    intro: top, songs: top, artists: artist, albums: album,
+    minutes: free(), habits: free(), summary: top,
+  };
+  return clips[page];
+}
+
+/** Start just before the story reveal, following Android's fallback clip timing. */
+export function storyClipStart(durationSec: number, page: StoryPage): number {
+  const best = durationSec <= 0 ? 45 : durationSec < 60 ? 0 : Math.min(Math.max(20, durationSec * .3), durationSec - 30);
+  const reveal = page === 'intro' ? 1.2 : page === 'artists' || page === 'songs' ? 3 : 1.6;
+  return Math.max(0, best + .25 - reveal);
 }

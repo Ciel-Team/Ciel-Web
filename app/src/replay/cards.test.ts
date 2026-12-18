@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { replayCards, storyPages, storyTrack } from './cards';
+import { replayCards, storyClipStart, storyPages, storyTrack } from './cards';
 import { summarizeReplay, type ReplaySession } from './model';
 
 const now = Date.now();
@@ -26,5 +26,19 @@ describe('Replay cards and stories', () => {
     const empty = summarizeReplay([], 'all', now);
     expect(replayCards(empty)).toEqual([]);
     expect(storyTrack(empty, 'songs')).toBeNull();
+  });
+
+  it('uses distinct clips where possible and aligns their starts with story reveals', () => {
+    const summary = summarizeReplay([
+      track,
+      { ...track, id: 'two', videoId: 'two', artist: 'Other', album: 'Other album', albumId: 'other', listenedMs: 90_000 },
+      { ...track, id: 'three', videoId: 'three', artist: 'Third', album: 'Third album', albumId: 'third', listenedMs: 60_000 },
+    ], 'all', now);
+    expect(storyTrack(summary, 'songs')?.videoId).toBe('video');
+    expect(storyTrack(summary, 'minutes')?.videoId).toBe('two');
+    expect(storyTrack(summary, 'habits')?.videoId).toBe('three');
+    expect(storyClipStart(180, 'songs')).toBeCloseTo(51.25);
+    expect(storyClipStart(45, 'songs')).toBe(0);
+    expect(storyClipStart(0, 'intro')).toBeCloseTo(44.05);
   });
 });

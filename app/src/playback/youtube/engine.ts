@@ -203,6 +203,7 @@ export class YouTubeEngine {
   /** Cancels any in-flight addon segment download for exclusive mode when superseded or stopped. */
   private exclusiveFetchAbort: AbortController | null = null;
   private preparing = false;
+  private disposing: Promise<void> | null = null;
 
   private acceptExclusive(state: ExclusiveAudioState, startSec: number, autoplay: boolean, duration: number) {
     this.exclusiveSession = {
@@ -398,6 +399,7 @@ export class YouTubeEngine {
         },
       },
     });
+    this.player = player;
     await player.attach(this.audio);
     // Addon media goes through the desktop app (addons/media.ts); YouTube's never does.
     player.getNetworkingEngine()?.registerRequestFilter((type, request) => {
@@ -408,7 +410,6 @@ export class YouTubeEngine {
       }
     });
     player.addEventListener('error', (event) => this.onShakaError((event as unknown as { detail: shaka.util.Error }).detail));
-    this.player = player;
     return player;
   }
 
@@ -1629,6 +1630,19 @@ export class YouTubeEngine {
     this.adapter?.dispose();
     this.adapter = null;
     collectGarbage();
+  }
+
+  /** Releases the media pipeline for a deck that will not be reused. */
+  dispose(): Promise<void> {
+    this.disposing ??= (async () => {
+      try { await this.stop(); }
+      finally {
+        const player = this.player;
+        this.player = null;
+        await player?.destroy();
+      }
+    })();
+    return this.disposing;
   }
 }
 
