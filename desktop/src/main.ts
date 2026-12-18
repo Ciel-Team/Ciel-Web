@@ -34,7 +34,7 @@ import { attachTrayWindow, closeToTray, refreshTrayIcon, flushDesktopSettings, o
 import { setUpThumbar, type ThumbarController } from './thumbar';
 import { ensureAppFolders, usingFallbackAppFolder } from './appPaths';
 import { setWindowFullscreen } from './windowTransitions';
-import { loadWithRecovery } from './rendererLoad';
+import { loadWithRecovery, waitForReplacementNavigation } from './rendererLoad';
 import { runShutdownTasks } from './shutdown';
 import { deleteDownload, downloadExists, findAnimatedArt, handleLocalAudioRequest, handleLocalThumbRequest, listDownloads, readDownloadCover, readLyrics, revealDownload, saveAnimatedArt, saveDownload, saveLyrics } from './downloads';
 import { configFlush, configGet, configSet } from './configStore';
@@ -388,6 +388,7 @@ function createMainWindow(): void {
       return result.response === 0;
     },
     () => window.isDestroyed(),
+    () => waitForReplacementNavigation(window.webContents, (url) => originOf(url) === PAGE_ORIGIN),
   ).then((loaded) => { if (!loaded && !window.isDestroyed()) app.quit(); })
     .catch((error: unknown) => { console.error('Ciel: renderer recovery failed', error); app.quit(); });
   if (DEV) mainWindow.webContents.openDevTools({ mode: 'detach' });
