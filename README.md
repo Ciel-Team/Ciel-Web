@@ -17,6 +17,7 @@
   <p>
     <a href="https://github.com/diimhaze/Ciel-Desktop/releases">Releases</a> ·
     <a href="https://ciel.party">Website</a> ·
+    <a href="https://github.com/diimhaze/ciel-addon">Add-on catalog</a> ·
     <a href="#build-from-source">Build from source</a>
   </p>
 </div>

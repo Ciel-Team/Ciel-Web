@@ -148,8 +148,8 @@ export function ensureAddonsLoaded(): Promise<void> {
       const bridge = await waitForBridge();
       if (!bridge) throw new Error('Ciel desktop bridge is unavailable');
       const answer = await bridge.call('addon.loadSources', {});
-      const presets: AddonConfig[] = ['flachires','monochrome','hires','flaclo','trueloss','selfflac','loless'].map(name => ({
-        id:'ciel-'+name, label:'Ciel '+name, baseUrl:'https://'+name+'.ciel.party', enabled:false,
+      const presets: AddonConfig[] = ['flachires','monochrome','hires','flaclo','trueloss','selfflac','loless','flawwless'].map(name => ({
+        id:'ciel-'+name, label:'Ciel '+name, baseUrl:'https://'+name+'.ciel.party', enabled:true,
         qualityOptions:[], pickedQuality:null, cielAuth:true,
       }));
       let sources: AddonConfig[] = (answer.sources ?? []).flatMap((raw) => {
@@ -169,9 +169,10 @@ export function ensureAddonsLoaded(): Promise<void> {
             ]
           : [];
       });
-      if (!answer.presetsMigrated) {
-        sources = [...sources, ...presets.filter((preset) => !sources.some((source) => normalizeBase(source.baseUrl) === preset.baseUrl))];
-        await bridge.call('addon.saveSources', { sources, presetsMigrated: true });
+      if (!answer.presetsMigratedV2) {
+        const additions = answer.presetsMigrated ? presets.filter(p => p.id === 'ciel-flawwless') : presets;
+        sources = [...sources, ...additions.filter((preset) => !sources.some((source) => normalizeBase(source.baseUrl) === preset.baseUrl))];
+        await bridge.call('addon.saveSources', { sources, presetsMigrated: true, presetsMigratedV2: true });
       }
       useAddons.setState({ sources, loaded: true });
     } catch (error) {
