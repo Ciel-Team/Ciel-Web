@@ -1,6 +1,7 @@
 import type { SpotifyAuthState, SpotifyPage, SpotifyPlaylist, SpotifyTrack } from '@ciel/shared/bridge';
 import { installSpotifyFetchRule } from './rules';
 import { networkDeadline } from './network';
+import { canvasRequest, canvasResponse } from './spotifyCanvas';
 
 /**
  * Spotify (prompt §7.1), with the user's own open.spotify.com session: the
@@ -555,7 +556,29 @@ export async function searchTracks(query: string): Promise<SpotifyTrack[]> {
 
 /** A track's canvas by Spotify id. Signed in only: anonymous tokens are shown none. */
 export async function canvas(trackId: string): Promise<string | null> {
-  return parseCanvas(await gql('canvas', { trackUri: `spotify:track:${trackId}` }));
+  if (!/^[A-Za-z0-9]+$/.test(trackId)) throw new Error('Invalid Spotify track ID');
+  const uri = `spotify:track:${trackId}`;
+  let failure: unknown;
+  try {
+    const url = parseCanvas(await gql('canvas', { trackUri: uri }));
+    if (url) return url;
+  } catch (error) { failure = error; }
+  // The web player can return no clip while canvaz-cache still has one.
+  const bearer = await accessToken();
+  const clientTok = await clientToken();
+  const response = await fetch('https://spclient.wg.spotify.com/canvaz-cache/v0/canvases', {
+    method: 'POST', signal: networkDeadline(),
+    headers: {
+      Authorization: `Bearer ${bearer.token}`, Accept: 'application/protobuf',
+      'Content-Type': 'application/protobuf', ...(clientTok && { 'Client-Token': clientTok }),
+    },
+    body: canvasRequest(uri),
+  });
+  if (!response.ok) {
+    if (failure) throw failure;
+    throw new Error(`Spotify Canvas failed (${response.status})`);
+  }
+  return canvasResponse(new Uint8Array(await response.arrayBuffer()), uri);
 }
 
 // ---- Sign-in state ---------------------------------------------------------------
@@ -598,14 +621,17 @@ export async function authState(): Promise<SpotifyAuthState> {
   const base: SpotifyAuthState = { browserSignedIn, connected, signedIn: false, user: null, problem: null };
   if (!browserSignedIn || !connected) return base;
   try {
-    if (!profileCache) {
+    await accessToken();
+    // A profile request can fail independently of Canvas and the library.
+    // A valid access token is sufficient to use those features.
+    if (!profileCache) try {
       const profile = obj(path(await gql('profileAttributes', {}), 'data', 'me', 'profile'));
       profileCache = {
         name: str(profile?.name) ?? str(profile?.username) ?? 'Spotify',
         avatarUrl: sized(path(profile, 'avatar', 'sources'), 64),
       };
-    }
-    return { ...base, signedIn: true, user: profileCache };
+    } catch { /* Keep the authenticated session usable without profile details. */ }
+    return { ...base, signedIn: true, user: profileCache ?? { name: 'Spotify', avatarUrl: null } };
   } catch (error) {
     return { ...base, problem: error instanceof Error ? error.message : String(error) };
   }

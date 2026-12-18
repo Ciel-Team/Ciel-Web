@@ -33,13 +33,13 @@ export async function findCielCanvas(targets: CanvasTarget[], fetcher: typeof fe
   return null;
 }
 
-export function useCielCanvas(): string | null {
+export function useCielCanvas(enabled = true): string | null {
   const videoId = usePlayer((s) => s.nowPlaying?.videoId);
   const albumId = usePlayer((s) => s.queue[s.index]?.track.videoId === s.nowPlaying?.videoId ? s.queue[s.index]?.track.album?.id : null);
   const artistId = usePlayer((s) => s.queue[s.index]?.track.videoId === s.nowPlaying?.videoId ? s.queue[s.index]?.track.artists[0]?.id : null);
   const still = useReducedMotion();
   const targets = canvasTargets(videoId, albumId, artistId);
-  const allowed = !still && !metered() && targets.length > 0;
+  const allowed = enabled && !still && !metered() && targets.length > 0;
   const query = useQuery({
     queryKey: ['ciel', 'canvas', videoId, albumId, artistId],
     queryFn: ({ signal }) => findCielCanvas(targets, fetch, signal),

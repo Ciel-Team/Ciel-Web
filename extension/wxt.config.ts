@@ -48,6 +48,7 @@ export default defineConfig({
       'https://accounts.spotify.com/*',
       'https://api-partner.spotify.com/*',
       'https://clienttoken.spotify.com/*',
+      'https://spclient.wg.spotify.com/*',
       'https://open.spotifycdn.com/*',
       ...matchPatternsFor(SITE_ORIGINS),
     ],

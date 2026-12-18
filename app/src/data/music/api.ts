@@ -187,6 +187,15 @@ export async function fetchBrowse({ browseId, params }: BrowseLink): Promise<Bro
 }
 
 async function browseWithClient(yt: Innertube, { browseId, params }: BrowseLink): Promise<BrowsePage> {
+  return (await browsePageWithClient(yt, { browseId, params })).data;
+}
+
+/** Browse a release shelf, including its continuation pages. */
+export async function fetchBrowsePages(link: BrowseLink): Promise<Paged<BrowsePage>> {
+  return browsePageWithClient(await getMusicClient(), link);
+}
+
+async function browsePageWithClient(yt: Innertube, { browseId, params }: BrowseLink): Promise<Paged<BrowsePage>> {
   const { YTNodes } = await import('youtubei.js/web');
   const response = await yt.actions.execute('/browse', {
     browseId,
@@ -202,7 +211,11 @@ async function browseWithClient(yt: Innertube, { browseId, params }: BrowseLink)
     ...(memo?.getType(YTNodes.MusicPlaylistShelf) ?? []),
   ];
   const header = memo?.getType(YTNodes.MusicHeader)?.[0] ?? (response.header as unknown);
-  return mapBrowse({ header, sections }, '');
+  const page = mapBrowse({ header, sections }, '');
+  const grids = memo?.getType(YTNodes.Grid) ?? [];
+  const lists = [...(memo?.getType(YTNodes.MusicShelf) ?? []), ...(memo?.getType(YTNodes.MusicPlaylistShelf) ?? [])];
+  const token = grids[0]?.continuation ?? (lists.length === 1 ? lists[0]?.continuation : null);
+  return { data: page, next: token ? () => orEnd(() => libraryContinuation(token, page.title, yt), emptyPage(page.title)) : null };
 }
 
 // ---- Signed in (prompt §5.3) ------------------------------------------------------
@@ -244,8 +257,8 @@ export async function fetchLibrary(section: LibrarySection): Promise<Paged<Brows
 
 const emptyPage = (title: string): BrowsePage => ({ title, shelves: [], grid: [], tracks: [] });
 
-async function libraryContinuation(token: string, title: string): Promise<Paged<BrowsePage>> {
-  const yt = await getSignedInnertube();
+async function libraryContinuation(token: string, title: string, client?: Innertube): Promise<Paged<BrowsePage>> {
+  const yt = client ?? await getSignedInnertube();
   const response = await yt.actions.execute('/browse', { continuation: token, client: 'YTMUSIC', parse: true });
   const contents = response.continuation_contents as unknown as
     | { type: string; items?: unknown[]; contents?: unknown[]; continuation?: string | null }
@@ -257,7 +270,7 @@ async function libraryContinuation(token: string, title: string): Promise<Paged<
   const next = contents?.continuation || null;
   return {
     data: mapBrowse({ sections: [section] }, title),
-    next: next ? () => orEnd(() => libraryContinuation(next, title), emptyPage(title)) : null,
+    next: next ? () => orEnd(() => libraryContinuation(next, title, yt), emptyPage(title)) : null,
   };
 }
 

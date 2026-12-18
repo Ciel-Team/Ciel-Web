@@ -3,8 +3,7 @@ import '@uimaxbai/am-lyrics/am-lyrics.js';
 import { Check, ChevronDown, Languages, Minus, Settings2, Speech } from '@/components/icons/UiIcons';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { PillLoader } from '@/components/PillLoader';
-import { useCanvas as useSpotifyCanvas } from '@/data/spotify/canvas';
-import { useCielCanvas } from '@/data/ciel/canvas';
+import { useCanvasArtwork } from '@/data/useCanvasArtwork';
 import { desktop } from '@/desktop';
 import { getBridge } from '@/extension/bridge';
 import { Menu, MenuHeader, MenuItem, MenuSeparator } from '@/components/Menu';
@@ -637,7 +636,7 @@ function PermissionNotice({ origins }: { origins: string[] }) {
  * what keeps a blurred, playing video cheap. The 5% overscan on each side
  * keeps the soft edges out of view.
  */
-function CanvasBackdrop({ url }: { url: string }) {
+function CanvasBackdrop({ url, onError }: { url: string; onError: () => void }) {
   const video = useRef<HTMLVideoElement>(null);
   const [ready, setReady] = useState(false);
   const playing = usePlayer((s) => s.status === 'playing' || s.status === 'buffering');
@@ -661,7 +660,7 @@ function CanvasBackdrop({ url }: { url: string }) {
       preload="auto"
       aria-hidden="true"
       onCanPlay={() => setReady(true)}
-      onError={() => setReady(false)}
+      onError={onError}
     />
   );
 }
@@ -704,9 +703,7 @@ export function LyricsPanel({
   // empty state: the lyrics didn't go missing, this one provider hasn't got them.
   const picked = useLyricsUi((s) => s.picked[videoId]);
   const ungranted = useUngranted();
-  const cielCanvas = useCielCanvas();
-  const spotifyCanvas = useSpotifyCanvas();
-  const canvas = cielCanvas ?? spotifyCanvas;
+  const { url: canvas, onError: canvasError } = useCanvasArtwork();
   const fontReady = useLyricFont();
   const [mountReady, setMountReady] = useState(deferMs === 0);
   useEffect(() => {
@@ -774,7 +771,7 @@ export function LyricsPanel({
       style={full ? { contain: 'layout style' } : undefined}
       data-light-lyrics={isLightPanel ? '' : undefined}
     >
-      {canvas && variant === 'panel' && !darkSurface && <CanvasBackdrop url={canvas} />}
+      {canvas && variant === 'panel' && !darkSurface && <CanvasBackdrop key={canvas} url={canvas} onError={canvasError} />}
       <ProviderPicker
         current={displayResult?.source ?? null}
         full={full}

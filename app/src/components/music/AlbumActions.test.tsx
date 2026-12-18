@@ -535,11 +535,16 @@ describe('ArtistPage Back & Share buttons', () => {
     expect(iconColor).not.toBe('#ff5533');
     expect(useArtistIconColor).toHaveBeenCalledWith('#ff5533');
 
-    const shareBtn = host.querySelector('button[aria-label="Share artist"]') as HTMLButtonElement;
-    expect(shareBtn).not.toBeNull();
-    expect(shareBtn.className).toContain(overlayGlassButtonClass);
-    expect(shareBtn.className).toContain('right-(--body-gutter)');
-    expect(shareBtn.className).toContain('top-[52px]');
+    const moreBtn = host.querySelector('button[aria-label="Artist options"]') as HTMLButtonElement;
+    expect(moreBtn).not.toBeNull();
+    expect(moreBtn.className).toContain(overlayGlassButtonClass);
+    expect(moreBtn.className).toContain('right-(--body-gutter)');
+    expect(moreBtn.className).toContain('top-[52px]');
+    act(() => moreBtn.click());
+    const shareBtn = [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
+      .find((button) => button.textContent === 'Share')!;
+    expect(shareBtn).toBeTruthy();
+    expect(document.body.textContent).toContain('Download');
     act(() => shareBtn.click());
     expect(mockCopyText).toHaveBeenCalledWith('https://ciel.party/channel/UC_ARTIST_99', 'Link copied');
   });

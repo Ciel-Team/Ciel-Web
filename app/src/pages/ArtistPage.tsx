@@ -1,10 +1,9 @@
-import { shareArtist } from '@ciel/shared/ciel-links';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useMemo, useState, type CSSProperties } from 'react';
 import { useParams } from 'react-router';
 import { PrefetchLink } from '@/components/PrefetchLink';
-import { BackButton, overlayGlassButtonClass } from '@/components/BackButton';
-import { ShareIcon } from '@/components/icons/MenuIcons';
+import { BackButton } from '@/components/BackButton';
+import { ArtistActions } from '@/components/music/ArtistActions';
 import { PlayIcon } from '@/components/icons/Transport';
 import { desktop } from '@/desktop';
 import { Artwork } from '@/components/music/Artwork';
@@ -35,7 +34,6 @@ import { useArtworkColor, type ArtworkColor } from '@/lib/artworkColor';
 import { useArtistIconColor, useIsDarkTheme, usePageTint } from '@/lib/usePageTint';
 import { queryClient } from '@/lib/queryClient';
 import { ArtistSkeleton } from '@/skeletons/PageSkeletons';
-import { copyText } from '@/state/toast';
 import { useUi } from '@/state/ui';
 
 function upgradeSquareYoutubeHero(url: string | null | undefined): string | null {
@@ -520,7 +518,6 @@ export default function ArtistPage() {
   );
 
   const hasWindowControls = Boolean(desktop?.windowControls && desktop.platform !== 'darwin');
-  const shareUrl = shareArtist(data.id);
 
   const heroGlassStyle = {
     aspectRatio: String(heroAspect),
@@ -535,16 +532,8 @@ export default function ArtistPage() {
         style={heroGlassStyle}
       >
         <BackButton variant="overlay" className="absolute top-4 left-(--body-gutter) z-2" />
-        <button
-          type="button"
-          className={`${overlayGlassButtonClass} absolute ${hasWindowControls ? 'top-[52px]' : 'top-4'} right-(--body-gutter) z-2`}
-          style={{ WebkitAppRegion: 'no-drag' } as CSSProperties}
-          aria-label="Share artist"
-          title="Share"
-          disabled={!shareUrl} onClick={() => { if (shareUrl) void copyText(shareUrl, 'Link copied'); }}
-        >
-          <ShareIcon size={17} />
-        </button>
+        <ArtistActions key={data.id} artist={data}
+          className={`absolute ${hasWindowControls ? 'top-[52px]' : 'top-4'} right-(--body-gutter) z-2`} />
         <div className="relative size-full">
           {ytHeroSrc && (
             <img
