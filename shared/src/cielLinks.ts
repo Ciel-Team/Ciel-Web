@@ -28,11 +28,13 @@ function publicArtwork(raw: string): string | null {
   if (url.protocol !== 'https:' || url.port || url.username || url.password) return null;
   if (!imageHosts.has(url.hostname) && !/^is\d+-ssl\.mzstatic\.com$/.test(url.hostname)) return null;
   if (!/^\/[\w~.%!=,/+()-]+$/.test(url.pathname) || /\.(mp4|m3u8|webm|mov|m4v)$/i.test(url.pathname)) return null;
+  // Custom playlist covers only load with YouTube's signature, which is dropped here.
+  if (url.hostname === 'i.ytimg.com' && url.pathname.startsWith('/pl_c/')) return null;
   const art = url.origin + url.pathname;
   return art.length <= 512 ? art : null;
 }
 
-function withPreview(link: string, kind: 'song' | 'album' | 'artist', preview?: SharePreview): string {
+function withPreview(link: string, kind: 'song' | 'album' | 'artist' | 'playlist', preview?: SharePreview): string {
   if (!preview) return link;
   const url = new URL(link);
   const params = url.searchParams;
@@ -62,9 +64,10 @@ export function shareAlbum(id: string, preview?: SharePreview): string | null {
 export function shareArtist(id: string, preview?: SharePreview): string | null {
   return validId(id) ? withPreview(`${CIEL_SITE}/${id.startsWith('UC') ? 'channel' : 'browse'}/${id}`, 'artist', preview) : null;
 }
-export function sharePlaylist(id: string): string | null {
+/** Private playlists cannot be looked up by the website, so the link describes them. */
+export function sharePlaylist(id: string, preview?: SharePreview): string | null {
   const list = id.replace(/^VL/, '');
-  return validId(list) ? `${CIEL_SITE}/playlist?list=${list}` : null;
+  return validId(list) ? withPreview(`${CIEL_SITE}/playlist?list=${list}`, 'playlist', preview) : null;
 }
 
 /** Converts trusted public links and Ciel's desktop handoff to internal routes. */

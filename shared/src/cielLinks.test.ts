@@ -31,6 +31,14 @@ describe('Ciel links', () => {
     expect(new URL(shareAlbum('MPREb_12', { title: 'Album' })!).searchParams.has('kind')).toBe(false);
     expect(new URL(shareArtist('UC_artist', { title: 'Artist' })!).searchParams.has('kind')).toBe(false);
   });
+  it('describes playlists, which may be private, without a signed cover that would not load', () => {
+    const art = 'https://yt3.googleusercontent.com/mix=s576';
+    const link = sharePlaylist('VLPL123', { title: 'Late night', by: 'haze', art })!;
+    expect(Object.fromEntries(new URL(link).searchParams)).toEqual({ list: 'PL123', title: 'Late night', by: 'haze', art });
+    expect(resolveCielLink(link)).toBe('/playlist/PL123');
+    expect(sharePlaylist('PL123', { art: 'https://i.ytimg.com/pl_c/PL123/studio_square_thumbnail.jpg?sqp=a&rs=b' }))
+      .toBe('https://ciel.party/playlist?list=PL123');
+  });
   it('allows only short, public Spotify Canvas MP4s as clip hints on song links', () => {
     const clip = 'https://canvaz.scdn.co/upload/ab_CD-123.cnvs.mp4';
     expect(new URL(shareSong('abcdefghijk', { clip })!).searchParams.get('clip')).toBe(clip);

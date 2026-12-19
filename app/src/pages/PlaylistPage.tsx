@@ -31,13 +31,22 @@ export default function PlaylistPage() {
   if (!playlist.data || !header) return <PlaylistSkeleton />;
 
   const tracks = playlist.data.pages.flatMap((page) => page.tracks);
+  const share = () => {
+    const cover = header.thumbnail;
+    const url = sharePlaylist(id, {
+      title: header.title,
+      by: header.artists.map((artist) => artist.name).filter(Boolean).join(', '),
+      art: cover && !cover.includes('/pl_c/') ? cover : tracks[0]?.thumbnail,
+    });
+    if (url) void copyText(url, 'Link copied');
+  };
   const context = { source: { title: header.title, type: 'playlist' as const, id } };
   return (
     <>
       <DetailHeader
         info={header}
         extra={<button type="button" className="grid size-9 place-items-center rounded-full bg-quaternary text-primary"
-          aria-label="Share playlist" title="Share" onClick={() => { const url = sharePlaylist(id); if (url) void copyText(url, 'Link copied'); }}>
+          aria-label="Share playlist" title="Share" onClick={share}>
           <Share2 size={17} />
         </button>}
         source={context.source}
