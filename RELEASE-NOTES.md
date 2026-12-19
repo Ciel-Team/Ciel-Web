@@ -1,11 +1,10 @@
-## Ciel Desktop 2.0.4
+## Ciel Desktop 2.0.5
 
 ### What's new
 
-- Discord now leads with the song and defaults to Listening to Ciel.
-- Listen on Ciel opens the shared song link, with an installation fallback.
-- Visit Ciel opens ciel.party.
-- Added Donate, Discord Server and Website links to Settings and an occasional support popup.
+- Shared song, album, artist and playlist links now preview as a Ciel card with the cover, name and credit.
+- Private playlists now share with their name, creator and cover. People still need access to open them.
+- Song links can include a matching Canvas clip, which Discord shows as a moving card.
 
 ### Downloads
 
@@ -17,6 +16,6 @@ Windows installers are unsigned. macOS builds use ad hoc signing and are not not
 
 Verify downloads with `SHA256SUMS`.
 
-Version code 5
+Version code 6
 
-<!-- ciel-release {"code":5,"channel":"stable","version":"2.0.4","run":0} -->
+<!-- ciel-release {"code":6,"channel":"stable","version":"2.0.5","run":0} -->
