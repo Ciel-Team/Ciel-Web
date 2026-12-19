@@ -12,4 +12,10 @@ Discord's Listen on Ciel link adds `ciel_install=1`. If the app handoff fails, t
 
 Publish the web player with SPA routing enabled for the player paths before deploying the website worker. The website repository contains the worker and its deployment configuration.
 
-Run the local checks with `node --test integrations/ciel-website/worker/discord-links.test.mjs` from the Ciel Desktop source root.
+## Artwork previews
+
+Song, album and artist Share actions add optional `title`, `by` and public `art` parameters. Songs can also carry an `album` ID and a public `clip` already matched by the player. A `kind` hint disambiguates some browse IDs. These fields are removed before the app handoff. Private media, signed parameters and local files stay out of the link.
+
+`worker/share-preview.js` and its test mirror the website's metadata code. The deployed website owns the Media binding and `/_ciel/canvas.gif` conversion endpoint. This standalone copy runs without that binding and serves stills. Deploy the corresponding Ciel-Website worker to enable rich previews on the public domain.
+
+Run the local checks from the Desktop source root with `node --test integrations/ciel-website/ciel-links.test.mjs "integrations/ciel-website/worker/*.test.mjs"`.

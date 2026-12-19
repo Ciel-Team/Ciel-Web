@@ -50,7 +50,7 @@ export function sortAlbumTracks(tracks: Track[], sort: AlbumSortOrder): Track[] 
     .map((entry) => entry.track);
 }
 
-export const albumShareUrl = (albumId: string) => shareAlbum(albumId);
+export const albumShareUrl = shareAlbum;
 
 /** Apple-style batch download row inside Album ⋯ menu: live progress + tap-to-cancel, or Downloaded + Remove. */
 function AlbumDownloadMenuRow({
@@ -230,7 +230,12 @@ function AlbumMenuItems({
         icon={<ShareIcon size={17} />}
         onSelect={() => {
           onClose();
-          const url = albumShareUrl(albumId); if (url) void copyText(url, 'Link copied');
+          const url = albumShareUrl(albumId, {
+            title: albumTitle,
+            by: context.fallbackArtists?.map((a) => a.name).filter(Boolean).join(', '),
+            art: context.fallbackArtwork,
+          });
+          if (url) void copyText(url, 'Link copied');
         }}
       >
         Share

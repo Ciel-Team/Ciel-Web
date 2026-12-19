@@ -1,4 +1,5 @@
-import { linkLanding, playerAvailability } from './ciel-links.js';
+import { linkLanding, playerAvailability, webRoute } from './ciel-links.js';
+import { resolvePreview } from './share-preview.js';
 // ciel.party: the site, and the landing for every link Ciel shares.
 //
 // A shared link (party invite, song, album, playlist, artist) uses YouTube
@@ -17,14 +18,14 @@ function assetLinks(env) {
   return new Response(JSON.stringify(body), { headers: { "content-type": "application/json", "cache-control": "max-age=3600" } });
 }
 
-function handOff(url) {
+function handOff(url, preview) {
   if (url.searchParams.get('ciel_install') === '1' && url.searchParams.get('ciel_fallback') === 'web') {
     return Response.redirect(new URL('/releases/', url), 302);
   }
   const fallback = new URL(url);
   fallback.searchParams.set('ciel_fallback', 'web');
   const intent = `intent://${url.host}${url.pathname}${url.search}#Intent;scheme=https;package=${PACKAGE};S.browser_fallback_url=${encodeURIComponent(fallback.href)};end`;
-  return linkLanding(url, intent);
+  return linkLanding(url, intent, preview);
 }
 
 // Search art (YouTube Music) and singles' own playlists, for the suggestions and /play.
@@ -193,7 +194,10 @@ export default {
     if (path === "/api/top-songs") return topSongs(request, ctx);
     if (path === "/api/suggest") return suggest(request, url, ctx);
     if (path === "/play") return play(url, ctx);
-    if (LINK.test(path)) return handOff(url);
+    if (LINK.test(path)) {
+      const preview = await resolvePreview(request, url, webRoute(url), env.MEDIA, ctx);
+      return handOff(url, preview);
+    }
     let destination = null;
     if (path === "/download") destination = /Android/i.test(request.headers.get('user-agent') || '')
       ? "https://github.com/diimhaze/Ciel/releases/latest"

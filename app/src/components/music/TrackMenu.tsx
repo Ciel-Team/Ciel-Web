@@ -50,6 +50,7 @@ import {
   useSignedIn,
 } from '@/data/music/queries';
 import type { Track } from '@/data/music/types';
+import { cachedSpotifyCanvas } from '@/data/spotify/canvas';
 import { ensureAddonsLoaded, useAddons } from '@/addons/store';
 import { useUpgrades } from '@/addons/upgrade';
 import { config } from '@/config';
@@ -362,7 +363,17 @@ function QuickActionsGroup({ track, signedIn, nowPlaying }: { track: Track; sign
         icon={<ShareIcon size={20} />}
         label="Share"
         disabled={!ownSong || !shareSong(track.videoId)}
-        onSelect={() => { const url = shareSong(track.videoId); if (url) void copyText(url, 'Link copied'); }}
+        onSelect={() => {
+          const playing = usePlayer.getState().nowPlaying;
+          const url = shareSong(track.videoId, {
+            title: track.title,
+            by: track.artists.map((a) => a.name).filter(Boolean).join(', '),
+            art: track.thumbnail || (playing?.videoId === track.videoId ? playing.artworkUrl : null),
+            album: track.album?.id,
+            clip: cachedSpotifyCanvas(track.videoId),
+          });
+          if (url) void copyText(url, 'Link copied');
+        }}
       />
     </MenuQuickActions>
   );

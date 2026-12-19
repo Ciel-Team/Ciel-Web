@@ -533,6 +533,7 @@ export default function ArtistPage() {
       >
         <BackButton variant="overlay" className="absolute top-4 left-(--body-gutter) z-2" />
         <ArtistActions key={data.id} artist={data}
+          artwork={useAppleVisual && apple ? apple.heroUrl : ytHeroSrc}
           className={`absolute ${hasWindowControls ? 'top-[52px]' : 'top-4'} right-(--body-gutter) z-2`} />
         <div className="relative size-full">
           {ytHeroSrc && (

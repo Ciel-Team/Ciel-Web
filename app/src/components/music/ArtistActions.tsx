@@ -11,7 +11,11 @@ import { cancelAlbumDownload, downloadAlbum, useDownloads } from '@/playback/dow
 import { usePlayer } from '@/state/player';
 import { copyText, toast } from '@/state/toast';
 
-export function ArtistActions({ artist, className }: { artist: ArtistPage; className: string }) {
+export function ArtistActions({ artist, artwork, className }: {
+  artist: ArtistPage;
+  artwork: string | null;
+  className: string;
+}) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const [loading, setLoading] = useState(false);
   const [confirmation, setConfirmation] = useState<Track[] | null>(null);
@@ -66,7 +70,9 @@ export function ArtistActions({ artist, className }: { artist: ArtistPage; class
       </MenuItem>
       <MenuSeparator />
       <MenuItem icon={<ShareIcon />} onSelect={() => {
-        close(); const url = shareArtist(artist.id); if (url) void copyText(url, 'Link copied');
+        close();
+        const url = shareArtist(artist.id, { title: artist.name, art: artwork });
+        if (url) void copyText(url, 'Link copied');
       }}>Share</MenuItem>
     </Menu>}
     {confirmation && <Dialog title="Download artist catalogue?"

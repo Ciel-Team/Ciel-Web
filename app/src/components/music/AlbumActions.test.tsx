@@ -43,6 +43,7 @@ const mockRemoveAlbumDownloads = vi.fn().mockResolvedValue(undefined);
 const mockVerifyDownloadedTrack = vi.fn().mockResolvedValue(undefined);
 const mockDownloadsStore = {
   active: {} as Record<string, number>,
+  failed: {},
   downloaded: {} as Record<string, string>,
   collections: {} as Record<
     string,
@@ -51,6 +52,7 @@ const mockDownloadsStore = {
 };
 
 vi.mock('@/playback/download', () => ({
+  clearDownloadFailure: vi.fn(),
   downloadTrack: (...args: unknown[]) => mockDownloadTrack(...args),
   downloadAlbum: (...args: unknown[]) => mockDownloadAlbum(...args),
   cancelAlbumDownload: (...args: unknown[]) => mockCancelAlbumDownload(...args),
@@ -117,6 +119,7 @@ vi.mock('@/data/artistSignature', () => ({
 }));
 
 vi.mock('@/data/spotify/canvas', () => ({
+  cachedSpotifyCanvas: (videoId: string) => videoId === 'abcdefghijk' ? 'https://video.scdn.co/clip.cnvs.mp4' : null,
   metered: () => false,
   useReducedMotion: () => true,
 }));
@@ -132,6 +135,7 @@ vi.mock('@/lib/usePageTint', () => ({
 }));
 
 import { AlbumActions, sortAlbumTracks } from './AlbumActions';
+import { TrackMenu } from './TrackMenu';
 import { overlayGlassButtonClass } from '@/components/BackButton';
 import { useArtistIconColor } from '@/lib/usePageTint';
 import ArtistPage from '@/pages/ArtistPage';
@@ -166,7 +170,7 @@ const tracks: Track[] = [
 
 const context = {
   source: { title: 'Test Album', type: 'album' as const, id: 'MPREb_123' },
-  fallbackArtwork: 'https://example.com/art.jpg',
+  fallbackArtwork: 'https://lh3.googleusercontent.com/art.jpg',
   fallbackArtists: [{ id: 'UC_MAIN', name: 'Main Artist' }],
 };
 
@@ -205,6 +209,24 @@ describe('sortAlbumTracks', () => {
     expect(sortAlbumTracks(tracks, 'reverse').map((t) => t.videoId)).toEqual(['v2', 'v1']);
     expect(sortAlbumTracks(tracks, 'title-asc').map((t) => t.videoId)).toEqual(['v2', 'v1']);
     expect(sortAlbumTracks(tracks, 'title-desc').map((t) => t.videoId)).toEqual(['v1', 'v2']);
+  });
+});
+
+it('copies a song link with its cover, credits, album and cached canvas', () => {
+  const track = {
+    ...tracks[0]!, videoId: 'abcdefghijk', artists: context.fallbackArtists,
+    album: { id: context.source.id, name: context.source.title }, thumbnail: 'https://lh3.googleusercontent.com/song.jpg',
+  };
+  act(() => root.render(<MemoryRouter><TrackMenu track={track} /></MemoryRouter>));
+  act(() => host.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!.click());
+  const share = [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
+    .find((button) => button.textContent === 'Share')!;
+  act(() => share.click());
+  const song = new URL(mockCopyText.mock.calls[0]![0]);
+  expect(song.pathname).toBe('/watch');
+  expect(Object.fromEntries(song.searchParams)).toEqual({
+    v: track.videoId, title: track.title, by: 'Main Artist', art: track.thumbnail, album: track.album.id,
+    clip: 'https://video.scdn.co/clip.cnvs.mp4',
   });
 });
 
@@ -358,7 +380,7 @@ describe('AlbumActions', () => {
     expect(mockPlayNext).toHaveBeenCalledTimes(1);
     expect(mockPlayNext.mock.calls[0]![0][0]).toMatchObject({
       videoId: 'v1',
-      thumbnail: 'https://example.com/art.jpg',
+      thumbnail: context.fallbackArtwork,
       artists: [{ id: 'UC_MAIN', name: 'Main Artist' }],
     });
     expect(mockToast).toHaveBeenCalledWith('Playing next');
@@ -391,7 +413,7 @@ describe('AlbumActions', () => {
         expect.objectContaining({
           videoId: 'v1',
           album: { id: 'MPREb_123', name: 'Test Album' },
-          thumbnail: 'https://example.com/art.jpg',
+          thumbnail: context.fallbackArtwork,
         }),
         expect.objectContaining({ videoId: 'v2' }),
       ]),
@@ -403,7 +425,11 @@ describe('AlbumActions', () => {
 
     openMenu();
     act(() => (document.body.querySelectorAll('[role="menuitem"]')[4] as HTMLButtonElement).click());
-    expect(mockCopyText).toHaveBeenCalledWith('https://ciel.party/browse/MPREb_123', 'Link copied');
+    const url = new URL(mockCopyText.mock.calls[0]![0]);
+    expect(url.pathname).toBe('/browse/MPREb_123');
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      title: 'Test Album', by: 'Main Artist', art: context.fallbackArtwork,
+    });
   });
 
   it('shows Apple-style header progress stop button and menu cancel row while album downloads, and Remove when complete', async () => {
@@ -514,10 +540,8 @@ describe('ArtistPage Back & Share buttons', () => {
     shelves: [],
   };
 
-  it('lifts dark artist accents into a luminous legible tint inside the smoked glass pill', () => {
+  function renderArtist() {
     mockArtistData = artistFixture;
-    mockHeroColor = { background: 'rgb(20, 40, 80)', dark: true, accent: '#ff5533' };
-
     act(() => {
       root.render(
         <MemoryRouter initialEntries={['/artist/UC_ARTIST_99']}>
@@ -527,7 +551,24 @@ describe('ArtistPage Back & Share buttons', () => {
         </MemoryRouter>,
       );
     });
+  }
 
+  it('shares the Apple artist banner when selected for the page', () => {
+    mockAppleArt = {
+      heroUrl: 'https://is1-ssl.mzstatic.com/image/thumb/a/3840x2160bb.jpg', heroAspect: 16 / 9,
+      motion: null, logoUrl: null, logoAspect: 1, background: '#111111', accent: '#777777', keyColor: null,
+    };
+    renderArtist();
+    act(() => host.querySelector<HTMLButtonElement>('button[aria-label="Artist options"]')!.click());
+    const share = [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
+      .find((button) => button.textContent === 'Share')!;
+    act(() => share.click());
+    expect(new URL(mockCopyText.mock.calls[0]![0]).searchParams.get('art')).toBe(mockAppleArt.heroUrl);
+  });
+
+  it('lifts dark artist accents into a luminous legible tint inside the smoked glass pill', () => {
+    mockHeroColor = { background: 'rgb(20, 40, 80)', dark: true, accent: '#ff5533' };
+    renderArtist();
     const header = host.querySelector('header') as HTMLElement;
     const iconColor = header.style.getPropertyValue('--hero-artist-icon');
     // Rich dark red/orange is lifted toward luminous coral while sidebar gets the raw artist accent
@@ -546,22 +587,14 @@ describe('ArtistPage Back & Share buttons', () => {
     expect(shareBtn).toBeTruthy();
     expect(document.body.textContent).toContain('Download');
     act(() => shareBtn.click());
-    expect(mockCopyText).toHaveBeenCalledWith('https://ciel.party/channel/UC_ARTIST_99', 'Link copied');
+    const url = new URL(mockCopyText.mock.calls[0]![0]);
+    expect(url.pathname).toBe('/channel/UC_ARTIST_99');
+    expect(Object.fromEntries(url.searchParams)).toEqual({ title: artistFixture.name, art: artistFixture.heroImage });
   });
 
   it('keeps crisp luminous overlay icons even when page background is static white', () => {
-    mockArtistData = artistFixture;
     mockHeroColor = { background: 'rgb(255, 255, 255)', dark: false, accent: '#331100' };
-
-    act(() => {
-      root.render(
-        <MemoryRouter initialEntries={['/artist/UC_ARTIST_99']}>
-          <Routes>
-            <Route path="/artist/:id" element={<ArtistPage />} />
-          </Routes>
-        </MemoryRouter>,
-      );
-    });
+    renderArtist();
 
     const header = host.querySelector('header') as HTMLElement;
     const iconColor = header.style.getPropertyValue('--hero-artist-icon');

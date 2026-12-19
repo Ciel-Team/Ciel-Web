@@ -5,14 +5,62 @@ const videoPattern = /^[A-Za-z0-9_-]{11}$/;
 const codePattern = /^[A-Za-z0-9]{6}$/;
 const validId = (id: string | null): id is string => Boolean(id && idPattern.test(id));
 
-export function shareSong(id: string): string | null {
-  return videoPattern.test(id) ? `${CIEL_SITE}/watch?v=${id}` : null;
+interface SharePreview {
+  title?: string;
+  by?: string;
+  art?: string | null;
+  album?: string | null;
+  clip?: string | null;
 }
-export function shareAlbum(id: string): string | null {
-  return validId(id) ? `${CIEL_SITE}/browse/${id}` : null;
+
+const imageHosts = new Set([
+  'lh3.googleusercontent.com', 'yt3.googleusercontent.com', 'yt3.ggpht.com',
+  'i.ytimg.com', 'img.youtube.com', 'i.scdn.co', 'resources.tidal.com',
+]);
+const spotifyClip = /^https:\/\/(?:canvaz|video)\.scdn\.co\/[a-zA-Z0-9_/-][a-zA-Z0-9_./-]*\.cnvs\.mp4$/;
+const previewLabel = (value?: string) =>
+  value?.replace(/[\s\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, 120).replace(/[\ud800-\udbff]$/, '');
+
+/** Keep local covers, add-on URLs and credentials out of public links. */
+function publicArtwork(raw: string): string | null {
+  let url: URL;
+  try { url = new URL(raw); } catch { return null; }
+  if (url.protocol !== 'https:' || url.port || url.username || url.password) return null;
+  if (!imageHosts.has(url.hostname) && !/^is\d+-ssl\.mzstatic\.com$/.test(url.hostname)) return null;
+  if (!/^\/[\w~.%!=,/+()-]+$/.test(url.pathname) || /\.(mp4|m3u8|webm|mov|m4v)$/i.test(url.pathname)) return null;
+  const art = url.origin + url.pathname;
+  return art.length <= 512 ? art : null;
 }
-export function shareArtist(id: string): string | null {
-  return validId(id) ? `${CIEL_SITE}/${id.startsWith('UC') ? 'channel' : 'browse'}/${id}` : null;
+
+function withPreview(link: string, kind: 'song' | 'album' | 'artist', preview?: SharePreview): string {
+  if (!preview) return link;
+  const url = new URL(link);
+  const params = url.searchParams;
+  const art = preview.art && publicArtwork(preview.art);
+  const title = previewLabel(preview.title);
+  const by = previewLabel(preview.by);
+  if (title) params.set('title', title);
+  if (by && kind !== 'artist') params.set('by', by);
+  if (art) params.set('art', art);
+  if (kind === 'song') {
+    const { album, clip } = preview;
+    if (album && /^MPREb_[\w-]{1,122}$/.test(album)) params.set('album', album);
+    if (clip && clip.length <= 256 && spotifyClip.test(clip) && !/\/\.{1,2}\//.test(clip)) params.set('clip', clip);
+  } else if (/^\/browse\/(?!UC|MPREb_|VL)/.test(url.pathname)
+    || (kind === 'album' && url.pathname.startsWith('/browse/VLOLAK'))) {
+    params.set('kind', kind);
+  }
+  return url.href;
+}
+
+export function shareSong(id: string, preview?: SharePreview): string | null {
+  return videoPattern.test(id) ? withPreview(`${CIEL_SITE}/watch?v=${id}`, 'song', preview) : null;
+}
+export function shareAlbum(id: string, preview?: SharePreview): string | null {
+  return validId(id) ? withPreview(`${CIEL_SITE}/browse/${id}`, 'album', preview) : null;
+}
+export function shareArtist(id: string, preview?: SharePreview): string | null {
+  return validId(id) ? withPreview(`${CIEL_SITE}/${id.startsWith('UC') ? 'channel' : 'browse'}/${id}`, 'artist', preview) : null;
 }
 export function sharePlaylist(id: string): string | null {
   const list = id.replace(/^VL/, '');
