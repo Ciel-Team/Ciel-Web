@@ -64,7 +64,10 @@ describe('SettingsPage footer', () => {
 
     const footer = host.querySelector('footer');
     expect(footer).not.toBeNull();
-    expect(footer!.textContent).toContain('Ciel · by haze');
+    expect(footer!.textContent).toContain('Ciel made by haze & 0synix');
+    expect(footer!.querySelector('a[href="https://ko-fi.com/diimhaze"]')?.textContent).toBe('Donate');
+    expect(footer!.querySelector('a[href="https://discord.gg/SErc8vKExE"]')?.textContent).toBe('Discord Server');
+    expect(footer!.querySelector('a[href="https://ciel.party"]')?.textContent).toBe('Website');
     expect(footer!.textContent).toContain(` · ${desktopPackage.version} · GPLv3`);
     expect(footer!.querySelector('a[href="https://github.com/diimhaze/Ciel-Desktop/blob/main/LICENSE"]')?.textContent).toBe('GPLv3');
     expect(footer!.querySelector('a[href="https://github.com/diimhaze/Ciel-Desktop"]')?.textContent).toBe('Ciel');

@@ -62,6 +62,8 @@ export async function playerAvailability(url, fetchPlayer = fetch) {
 
 export function linkLanding(url, androidIntent) {
   const route = webRoute(url);
+  const installFallback = url.searchParams.get('ciel_install') === '1';
+  const installUrl = HOME + 'releases/';
   if (!route) {
     // Android-only links such as pairing can still be handled by the mobile app.
     const html = `<!doctype html><meta charset="utf-8"><title>Open Ciel</title>
@@ -81,14 +83,16 @@ if (/Android/i.test(navigator.userAgent) && ${js(url.searchParams.get('ciel_fall
   const skipApp = url.searchParams.get('ciel_fallback') === 'web';
   const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Open Ciel</title>
 <style>body{background:#10131b;color:#fff;font:16px system-ui;display:grid;place-items:center;min-height:100vh;margin:0}main{text-align:center;padding:2rem}a{display:inline-block;margin:.4rem;padding:.8rem 1.2rem;border:1px solid #8794af;border-radius:2rem;color:inherit;text-decoration:none}a:first-of-type{background:#fff;color:#111}</style></head>
-<body><main><h1>Open in Ciel</h1><p>Opening your link…</p><a href="${escape(appUrl)}">Open desktop app</a><a id="browser" href="${escape(browserUrl)}">Continue in browser</a><a href="${HOME}">Ciel home</a></main>
+<body><main><h1>Open in Ciel</h1><p>Opening your link…</p><a href="${escape(appUrl)}">Open desktop app</a><a id="browser" href="${escape(browserUrl)}">Continue in browser</a>${installFallback ? `<a href="${installUrl}">Install Ciel</a>` : ''}<a href="${HOME}">Ciel home</a></main>
 <script>
 (() => {
   const appUrl = ${js(appUrl)}, webUrl = ${js(webUrl)}, checkUrl = ${js(checkUrl)}, home = ${js(HOME)};
+  const installUrl = ${js(installFallback ? installUrl : null)};
   let timer, left = false, blurredAt = 0;
   const stop = () => { left = true; clearTimeout(timer); };
   const fallback = async () => {
     if (left || document.hidden) return;
+    if (installUrl) { location.replace(installUrl); return; }
     try {
       const response = await fetch(checkUrl, { signal: AbortSignal.timeout(4500), cache: 'no-store' });
       const result = response.ok && await response.json();
@@ -105,6 +109,7 @@ if (/Android/i.test(navigator.userAgent) && ${js(url.searchParams.get('ciel_fall
     timer = setTimeout(fallback, 1500);
   });
   document.getElementById('browser').addEventListener('click', (event) => {
+    if (installUrl) { stop(); return; }
     event.preventDefault();
     clearTimeout(timer);
     void fallback();

@@ -79,7 +79,7 @@ export function useDiscordEnabled() {
 export const DEFAULT_DISCORD_OPTIONS: DiscordPresenceOptions = {
   activityType: 'listening',
   status: 'online',
-  useDetails: false,
+  useDetails: true,
   activityName: '',
   button1Text: '',
   button1Visible: true,

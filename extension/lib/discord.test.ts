@@ -71,9 +71,17 @@ it('replays only the newest presence when a session becomes ready', async () => 
 it('links the Ciel button to its project when enabled', async () => {
   const presence = await buildPresence('', track, options);
   expect(presence.activities[0]).toMatchObject({
-    buttons: ['Listen on YouTube Music', 'Visit Ciel'],
-    metadata: { button_urls: ['https://music.youtube.com/watch?v=abcdefghijk', 'https://github.com/diimhaze/Ciel'] },
+    name: 'Ciel', type: 2, status_display_type: 2, details: 'Song', state: 'Artist',
+    buttons: ['Listen on Ciel', 'Visit Ciel'],
+    metadata: { button_urls: ['https://ciel.party/watch?v=abcdefghijk&ciel_install=1', 'https://ciel.party'] },
   });
   const hidden = await buildPresence('', track, { ...options, button1Visible: false, button2Visible: false });
   expect(hidden.activities[0]).not.toHaveProperty('buttons');
+});
+
+it('uses a Ciel search link for tracks without a public song ID', async () => {
+  const presence = await buildPresence('', { ...track, videoId: 'local:1', title: 'Night & Day' }, options);
+  expect(presence.activities[0]).toMatchObject({
+    metadata: { button_urls: ['https://ciel.party/search?q=Night%20%26%20Day%20Artist&ciel_install=1', 'https://ciel.party'] },
+  });
 });

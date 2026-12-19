@@ -8,6 +8,8 @@ Browsers do not expose a reliable installed-app check. Some require a click to o
 
 Android retains its app intent. Its fallback returns to the landing page with `ciel_fallback=web` to skip another app launch.
 
+Discord's Listen on Ciel link adds `ciel_install=1`. If the app handoff fails, the landing opens `/releases/` for installation. Keep this behavior in sync with the Ciel-Website repository.
+
 Publish the web player with SPA routing enabled for the player paths before deploying the website worker. The website repository contains the worker and its deployment configuration.
 
-Run the local checks with `node --test integrations/ciel-website/ciel-links.test.mjs` from the Ciel source root.
+Run the local checks with `node --test integrations/ciel-website/worker/discord-links.test.mjs` from the Ciel Desktop source root.

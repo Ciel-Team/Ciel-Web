@@ -1,4 +1,5 @@
 import { discordButtonLabel, type DiscordNowPlaying, type DiscordPresenceOptions, type DiscordState } from '@ciel/shared/bridge';
+import { CIEL_SITE, shareSong } from '@ciel/shared/ciel-links';
 import { installDiscordFetchRule } from './rules';
 import { networkDeadline } from './network';
 
@@ -31,8 +32,8 @@ declare const __DISCORD_PRESENCE__: boolean;
 export const APPLICATION_ID = '1582195030787887228';
 const GATEWAY = 'wss://gateway.discord.gg/?v=9&encoding=json';
 const API = 'https://discord.com/api/v9';
-const PROJECT_URL = 'https://github.com/diimhaze/Ciel';
-const DEFAULT_BUTTON_1 = 'Listen on YouTube Music';
+const PROJECT_URL = CIEL_SITE;
+const DEFAULT_BUTTON_1 = 'Listen on Ciel';
 const DEFAULT_BUTTON_2 = 'Visit Ciel';
 const APP_NAME = 'Ciel';
 
@@ -406,9 +407,10 @@ const ACTIVITY_TYPES = { playing: 0, listening: 2, watching: 3, competing: 5 } a
 export async function buildPresence(token: string, track: DiscordNowPlaying, options: DiscordPresenceOptions): Promise<Presence> {
   const now = Date.now();
   const rate = track.playbackRate > 0 ? track.playbackRate : 1;
-  const watchUrl = `https://music.youtube.com/watch?v=${track.videoId}`;
+  const watchUrl = shareSong(track.videoId) ?? `${CIEL_SITE}/search?q=${encodeURIComponent([track.title, track.artist].filter(Boolean).join(' '))}`;
+  const listenUrl = `${watchUrl}&ciel_install=1`;
   const buttons: [string, string][] = [];
-  if (options.button1Visible) buttons.push([discordButtonLabel(options.button1Text, DEFAULT_BUTTON_1, track), watchUrl]);
+  if (options.button1Visible) buttons.push([discordButtonLabel(options.button1Text, DEFAULT_BUTTON_1, track), listenUrl]);
   if (options.button2Visible && PROJECT_URL) buttons.push([discordButtonLabel(options.button2Text, DEFAULT_BUTTON_2, track), PROJECT_URL]);
   const art = track.artworkUrl?.startsWith('http') ? track.artworkUrl : null;
   // An unreachable mirror keeps the raw URL, as RpcImage.ExternalImage does.

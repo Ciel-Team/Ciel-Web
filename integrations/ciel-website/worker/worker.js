@@ -7,7 +7,7 @@ import { linkLanding, playerAvailability } from './ciel-links.js';
 // The landing page tries the desktop handler or Android intent, then checks
 // the web player and falls back to the homepage when it is unavailable.
 const PACKAGE = "app.ciel.haze";
-const LINK = /^\/(invite\/[A-Za-z0-9]{6}|watch|playlist|browse\/[^/]+|channel\/[^/]+|open(\/.*)?|pair)$/;
+const LINK = /^\/(invite\/[A-Za-z0-9]{6}|watch|playlist|search|browse\/[^/]+|channel\/[^/]+|open(\/.*)?|pair)$/;
 
 function assetLinks(env) {
   const prints = (env.ANDROID_CERT_SHA256 || "").split(",").map((s) => s.trim()).filter(Boolean);
@@ -18,6 +18,9 @@ function assetLinks(env) {
 }
 
 function handOff(url) {
+  if (url.searchParams.get('ciel_install') === '1' && url.searchParams.get('ciel_fallback') === 'web') {
+    return Response.redirect(new URL('/releases/', url), 302);
+  }
   const fallback = new URL(url);
   fallback.searchParams.set('ciel_fallback', 'web');
   const intent = `intent://${url.host}${url.pathname}${url.search}#Intent;scheme=https;package=${PACKAGE};S.browser_fallback_url=${encodeURIComponent(fallback.href)};end`;
@@ -192,7 +195,9 @@ export default {
     if (path === "/play") return play(url, ctx);
     if (LINK.test(path)) return handOff(url);
     let destination = null;
-    if (path === "/download") destination = "https://github.com/diimhaze/ciel/releases/latest";
+    if (path === "/download") destination = /Android/i.test(request.headers.get('user-agent') || '')
+      ? "https://github.com/diimhaze/Ciel/releases/latest"
+      : "https://github.com/diimhaze/Ciel-Desktop/releases/latest";
     else if (path === "/web-player") destination = "https://web.ciel.party/";
     else if (path === "/extension") destination = new URL("/app.html", url).toString();
     else if (path.startsWith("/downloads/")) destination = "https://web.ciel.party/extension";

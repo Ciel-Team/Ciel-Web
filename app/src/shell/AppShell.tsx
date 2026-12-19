@@ -31,8 +31,11 @@ import { useCielAppearance } from '@/state/cielAppearance';
 import { useBrandIcon } from '@/state/brandIcon';
 import { CielBackdrop } from './CielBackdrop';
 import { CielWelcome } from './CielWelcome';
+import { CielSupportDialog } from './CielSupportDialog';
 
 const mobile = isMobileBrowser();
+// One independent roll per desktop renderer launch, including React StrictMode.
+const supportPromptOnLaunch = config.desktop && Math.random() < 0.05;
 
 /**
  * The app frame (report §1): glass sidebar, the scrolling page, the floating
@@ -49,6 +52,7 @@ function FullScreenHost() {
   );
 }
 export function AppShell() {
+  const [showSupportPrompt, setShowSupportPrompt] = useState(supportPromptOnLaunch);
   const sidebarCollapsed = useUi((state) => state.sidebarCollapsed);
   const navigate = useNavigate();
   useKeyboardShortcuts();
@@ -197,6 +201,7 @@ export function AppShell() {
       <AutomixOverviewDialog />
       <SongInfoDialog />
       {config.desktop && <SoftwareUpdateHost />}
+      {showSupportPrompt && <CielSupportDialog onClose={() => setShowSupportPrompt(false)} />}
       <Toaster />
     </div>
   );

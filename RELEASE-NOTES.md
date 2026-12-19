@@ -1,12 +1,11 @@
-## Ciel 2.0.3
+## Ciel Desktop 2.0.4
 
 ### What's new
 
-- Added a transparent Windows taskbar player with playback controls.
-- Added JioSaavn support and improved addon search and phone-assisted authorization.
-- Refined Live Picks, time-based moods, radio browsing, and search.
-- Added a dynamic equalizer control and unified audio sliders.
-- Improved system theme icons and playback recovery.
+- Discord now leads with the song and defaults to Listening to Ciel.
+- Listen on Ciel opens the shared song link, with an installation fallback.
+- Visit Ciel opens ciel.party.
+- Added Donate, Discord Server and Website links to Settings and an occasional support popup.
 
 ### Downloads
 
@@ -18,6 +17,6 @@ Windows installers are unsigned. macOS builds use ad hoc signing and are not not
 
 Verify downloads with `SHA256SUMS`.
 
-Version code 4
+Version code 5
 
-<!-- ciel-release {"code":4,"channel":"stable","version":"2.0.3","run":0} -->
+<!-- ciel-release {"code":5,"channel":"stable","version":"2.0.4","run":0} -->
