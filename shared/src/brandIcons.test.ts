@@ -7,19 +7,18 @@ it('selects a contrasting transparent mark for the resolved theme', () => {
 });
 
 describe('Ciel brand icons', () => {
-  it('offers only the four supplied variants and defaults to rounded black on white', () => {
+  it('offers the same icons as Ciel-PC and defaults to the black Christmas one', () => {
     expect(BRAND_ICONS.map((icon) => icon.id)).toEqual([
-      'black-on-white-rounded', 'white-on-black-rounded', 'black-transparent', 'white-transparent',
+      'snow', 'ciel', 'festive', 'black-on-white-rounded', 'white-on-black-rounded', 'black-transparent', 'white-transparent',
     ]);
-    expect(DEFAULT_BRAND_ICON).toBe('black-on-white-rounded');
+    expect(DEFAULT_BRAND_ICON).toBe('snow');
   });
 
-  it('rejects unknown values and produces a path for each supplied SVG', () => {
+  it('rejects unknown values and produces a path for each supplied picture', () => {
     expect(parseBrandIcon('old-logo')).toBe(DEFAULT_BRAND_ICON);
     expect(parseBrandIcon(null)).toBe(DEFAULT_BRAND_ICON);
-    for (const { id } of BRAND_ICONS) {
-      expect(parseBrandIcon(id)).toBe(id);
-      expect(brandIconUrl(id)).toBe('/brand/waves-' + id + '.svg');
-    }
+    for (const { id } of BRAND_ICONS) expect(parseBrandIcon(id)).toBe(id);
+    expect(brandIconUrl('snow')).toBe('/brand/snow.png');
+    expect(brandIconUrl('black-transparent')).toBe('/brand/waves-black-transparent.svg');
   });
 });

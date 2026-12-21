@@ -19,7 +19,8 @@ import { settingsUi } from './settingsStyles';
 import { BrandIconPicker } from './BrandIconPicker';
 import { useUi, type FullScreenTheme, type ThemePreference } from '@/state/ui';
 import { useCielAppearance } from '@/state/cielAppearance';
-import { accents, palettes, useCielPalette } from '@/state/cielPalette';
+import { palettes, useCielPalette } from '@/state/cielPalette';
+import { AccentPicker } from './AccentPicker';
 
 const LyricsSettings = lazy(() => import('@/shell/LyricsSettings').then((m) => ({ default: m.LyricsSettings })));
 
@@ -210,8 +211,6 @@ function ArtistSignatureSettings() {
 export default function AppearanceSettingsPage() {
   const palette = useCielPalette((s) => s.palette);
   const setPalette = useCielPalette((s) => s.setPalette);
-  const accent = useCielPalette((s) => s.accent);
-  const setAccent = useCielPalette((s) => s.setAccent);
   const liveBackground = useCielAppearance((s) => s.liveBackground);
   const setLiveBackground = useCielAppearance((s) => s.setLiveBackground);
   const extension = useExtension();
@@ -266,24 +265,7 @@ export default function AppearanceSettingsPage() {
               </button>
             ))}
           </div>
-          <h2 className="mt-5 type-title-3-emphasized text-primary">Accent buttons</h2>
-          <p className="mt-1 type-callout text-secondary">Set the color of buttons, highlights and focus indicators.</p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {accents.map((option) => (
-              <button
-                key={option.id}
-                type="button"
-                aria-pressed={accent === option.id}
-                onClick={() => setAccent(option.id)}
-                className={`inline-flex items-center gap-2 rounded-pill px-3 py-2 type-callout-emphasized text-primary outline-none focus-visible:ring-2 focus-visible:ring-key ${accent === option.id ? 'ring-2 ring-key' : 'bg-quaternary hover:bg-quinary'}`}
-              >
-                <span className="grid size-4 place-items-center rounded-full border border-black/15" style={{ backgroundColor: option.color }}>
-                  {accent === option.id && <Check size={12} color="#111" aria-hidden="true" />}
-                </span>
-                {option.label}
-              </button>
-            ))}
-          </div>
+          <AccentPicker />
         </section>
 
         <section className={`${settingsUi.group} mt-3`}>

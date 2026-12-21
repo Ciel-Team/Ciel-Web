@@ -67,45 +67,30 @@
   --keyColor-rollover: #ffffff;
   --keyColor-pressed: #c7c7cc;
 }
-:root[data-ciel-accent='blue'] {
-  --keyColor: #0066cc;
-  --keyColor-rgb: 0, 102, 204;
-  --keyColor-rollover: #0055ad;
-  --keyColor-pressed: #00488f;
-  --keyColorBG: #0066cc;
-  --selectionColor: #0066cc;
+/* A colour picked from the twelve or typed as a code; the same in light and dark. */
+:root[data-ciel-accent='custom'] {
+  --keyColor: var(--ciel-key);
+  --keyColor-rgb: var(--ciel-key-rgb);
+  --keyColor-rollover: color-mix(in srgb, var(--ciel-key) 85%, #000);
+  --keyColor-pressed: color-mix(in srgb, var(--ciel-key) 72%, #000);
+  --keyColorBG: var(--ciel-key);
+  --selectionColor: var(--ciel-key);
+  --ciel-switch: var(--ciel-key);
 }
-:root[data-theme='dark'][data-ciel-accent='blue'] {
-  --keyColor: #64aaff;
-  --keyColor-rgb: 100, 170, 255;
-  --keyColor-rollover: #8dc1ff;
-  --keyColor-pressed: #4098ff;
+
+/* Gradient, mesh and multi fill the accent buttons and switches, drifting slowly as on Android.
+   Switches keep their green under Ciel's own grey, unless the colours are your own Multi ones. */
+:root:not([data-ciel-accent-style='single']) :is(.bg-key-bg, .bg-key),
+:root[data-ciel-accent='custom']:not([data-ciel-accent-style='single']) .ciel-switch-on,
+:root[data-ciel-accent-style='multi'] .ciel-switch-on {
+  background-image: var(--ciel-key-fill);
+  background-size: 200% 200%;
+  animation: ciel-key-drift 9s ease-in-out infinite alternate;
 }
-:root[data-ciel-accent='purple'] {
-  --keyColor: #8232b5;
-  --keyColor-rgb: 130, 50, 181;
-  --keyColor-rollover: #6d269e;
-  --keyColor-pressed: #592080;
-  --keyColorBG: #8232b5;
-  --selectionColor: #8232b5;
+@keyframes ciel-key-drift {
+  from { background-position: 0% 30%; }
+  to { background-position: 100% 70%; }
 }
-:root[data-theme='dark'][data-ciel-accent='purple'] {
-  --keyColor: #bf5af2;
-  --keyColor-rgb: 191, 90, 242;
-  --keyColor-rollover: #cf85f6;
-  --keyColor-pressed: #ac43df;
-}
-:root[data-ciel-accent='pink'] {
-  --keyColor: #b72e55;
-  --keyColor-rgb: 183, 46, 85;
-  --keyColor-rollover: #9b2446;
-  --keyColor-pressed: #821c3a;
-  --keyColorBG: #b72e55;
-  --selectionColor: #b72e55;
-}
-:root[data-theme='dark'][data-ciel-accent='pink'] {
-  --keyColor: #ff7894;
-  --keyColor-rgb: 255, 120, 148;
-  --keyColor-rollover: #ff9db0;
-  --keyColor-pressed: #ff567b;
+@media (prefers-reduced-motion: reduce) {
+  :root :is(.bg-key-bg, .bg-key, .ciel-switch-on) { animation: none; }
 }

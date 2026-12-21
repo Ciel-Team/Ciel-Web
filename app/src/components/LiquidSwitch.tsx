@@ -128,9 +128,9 @@ export function LiquidSwitch({ checked, onChange, disabled = false }: LiquidSwit
       />
       <span
         aria-hidden="true"
-        className="absolute inset-0 rounded-pill transition-[background-color,box-shadow] duration-250 ease-in-out"
+        className={'absolute inset-0 rounded-pill transition-[background-color,box-shadow] duration-250 ease-in-out' + (visualOn ? ' ciel-switch-on' : '')}
         style={{
-          backgroundColor: visualOn ? 'var(--systemGreen)' : 'var(--systemQuaternary)',
+          backgroundColor: visualOn ? 'var(--ciel-switch, var(--systemGreen))' : 'var(--systemQuaternary)',
           boxShadow: visualOn
             ? 'inset 0 1px 2px rgba(0, 0, 0, 0.14)'
             : 'inset 0 1px 2px rgba(0, 0, 0, 0.18)',
