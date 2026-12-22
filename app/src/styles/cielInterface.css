@@ -150,9 +150,11 @@
 
 
 /* Actions revealed by hover must remain discoverable on touch-only devices. */
-@media (hover: none) {
+@media (any-pointer: coarse) {
   .ciel-search-top-menu,
   .ciel-search-suggestion-menu {
+    min-inline-size: 44px;
+    min-block-size: 44px;
     opacity: 1;
   }
 }
