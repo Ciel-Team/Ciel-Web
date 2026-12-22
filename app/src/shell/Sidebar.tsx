@@ -124,6 +124,15 @@ export function Sidebar() {
   };
 
   useEffect(() => {
+    const desktopLayout = window.matchMedia('(min-width: 484px)');
+    const closeOnDesktop = () => {
+      if (desktopLayout.matches) setDrawerOpen(false);
+    };
+    desktopLayout.addEventListener('change', closeOnDesktop);
+    return () => desktopLayout.removeEventListener('change', closeOnDesktop);
+  }, [setDrawerOpen]);
+
+  useEffect(() => {
     if (!drawerOpen) return;
     const nav = navRef.current;
     nav?.querySelector<HTMLElement>('a[href], button:not(:disabled)')?.focus({ preventScroll: true });
