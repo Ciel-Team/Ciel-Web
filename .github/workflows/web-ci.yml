@@ -31,3 +31,5 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm --filter @ciel/app build
+      - name: Build Electron main process and preloads
+        run: pnpm --filter @ciel/desktop build
