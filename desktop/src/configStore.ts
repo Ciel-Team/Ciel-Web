@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { appRoot } from './appPaths';
 
-let cache: Record<string, unknown> = {};
+let cache: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
 let loaded = false;
 let writing: ReturnType<typeof setTimeout> | undefined;
 let retryDelay = 1000;
@@ -16,9 +16,11 @@ function load(): void {
   loaded = true;
   try {
     const parsed: unknown = JSON.parse(readFileSync(configFile(), 'utf8'));
-    cache = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed as Record<string, unknown> : {};
+    cache = parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? Object.assign(Object.create(null) as Record<string, unknown>, parsed)
+      : Object.create(null) as Record<string, unknown>;
   } catch {
-    cache = {};
+    cache = Object.create(null) as Record<string, unknown>;
   }
 }
 
