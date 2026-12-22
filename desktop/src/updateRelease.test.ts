@@ -76,6 +76,12 @@ describe('updateRelease', () => {
     expect(pickAsset(armOnly, 'dmg', 'x64')).toBeNull();
   });
 
+  it('rejects installer asset names that could escape the updates directory', () => {
+    for (const name of ['../../../outside-win-x64.exe', '..\\\\outside-win-x64.exe', 'nested/Ciel-1.12.0-win-x64.exe']) {
+      expect(pickAsset([asset(name)], 'nsis', 'x64')).toBeNull();
+    }
+  });
+
   it('keeps the published digest and size, and skips assets still uploading', () => {
     expect(pickAsset(ASSETS, 'nsis', 'x64')).toMatchObject({ size: 100, sha256: 'a'.repeat(64) });
     expect(pickAsset([asset('Ciel-1.12.0-win-x64.exe', { digest: 'nonsense' })], 'nsis', 'x64')?.sha256).toBeNull();
