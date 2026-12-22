@@ -147,3 +147,12 @@
 @media (prefers-contrast: more) {
   .ciel-settings-group, .ciel-dialog { border-color: var(--systemSecondary); }
 }
+
+
+/* Actions revealed by hover must remain discoverable on touch-only devices. */
+@media (hover: none) {
+  .ciel-search-top-menu,
+  .ciel-search-suggestion-menu {
+    opacity: 1;
+  }
+}
