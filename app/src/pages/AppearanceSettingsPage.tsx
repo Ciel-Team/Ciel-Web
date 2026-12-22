@@ -146,7 +146,7 @@ function ArtistSignatureSettings() {
       />
       {enabled && (
         <div className="relative flex flex-col items-stretch gap-2 px-4 py-[11px] hairline-[16px]">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 max-sm:gap-2">
             <span className={settingsUi.rowIcon} aria-hidden="true"><Link2 size={18} /></span>
             <input
               type="url"
@@ -160,9 +160,9 @@ function ArtistSignatureSettings() {
               }}
               placeholder="https://signatures.example.com"
               aria-label="Signature API URL"
-              className={settingsUi.inputWide}
+              className={`${settingsUi.inputWide} max-sm:basis-full`}
             />
-            <div className="flex flex-none items-center gap-2">
+            <div className="flex flex-none items-center gap-2 max-sm:ml-8 max-sm:flex-wrap">
               <button
                 type="button"
                 disabled={busy || !draft.trim()}
@@ -191,9 +191,9 @@ function ArtistSignatureSettings() {
               )}
             </div>
           </div>
-          <div className="flex items-center gap-2 pl-8">
+          <div className="flex items-center gap-2 pl-8 max-sm:flex-wrap">
             <input type="text" value={testArtist} onChange={(e) => setTestArtist(e.currentTarget.value)}
-              placeholder="Artist name to test" aria-label="Artist name to test" className={settingsUi.inputWide} />
+              placeholder="Artist name to test" aria-label="Artist name to test" className={`${settingsUi.inputWide} max-sm:basis-full`} />
             <button type="button" disabled={busy || !draft.trim() || !testArtist.trim()}
               onClick={() => void testLookup()} className={settingsUi.secondaryButton}>Test artist</button>
           </div>
