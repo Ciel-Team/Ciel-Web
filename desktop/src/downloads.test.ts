@@ -296,6 +296,9 @@ describe('desktop downloads storage', () => {
 
     expect(await handleLocalAudioRequest(new Request('ciel-local://track/linked.mp3')).then((res) => res.status)).toBe(404);
     expect(await readDownloadCover('linked.mp3')).toBeNull();
+    expect(downloadExists(join(root, 'songs', 'linked.mp3'))).toBe(false);
+    expect(revealDownload(join(root, 'songs', 'linked.mp3'))).toBe(false);
+    expect(await deleteDownload(join(root, 'songs', 'linked.mp3'))).toBe(false);
 
     const songPath = await saveDownload('Linked Lyrics', 'mp3', new Uint8Array([1, 2, 3]));
     const outsideLyrics = join(musicRoot, 'outside.lrc');
