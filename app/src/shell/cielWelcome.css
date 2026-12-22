@@ -143,12 +143,23 @@
   initial-value: 260px;
 }
 @media (max-width: 483px) {
-  .ciel-sidebar { transition: transform 260ms cubic-bezier(.4, 0, .2, 1); }
+  .ciel-sidebar {
+    visibility: hidden;
+    transition:
+      transform 260ms cubic-bezier(.4, 0, .2, 1),
+      visibility 0s linear 260ms;
+  }
   .ciel-sidebar[data-open="true"] {
-    transition-duration: 380ms;
-    transition-timing-function: cubic-bezier(.22, 1, .36, 1);
+    visibility: visible;
+    transition:
+      transform 380ms cubic-bezier(.22, 1, .36, 1),
+      visibility 0s;
   }
 }
+@media (prefers-reduced-motion: reduce) {
+  .ciel-sidebar { transition: none !important; }
+}
+html[data-reduce-motion] .ciel-sidebar { transition: none !important; }
 @media (min-width: 484px) {
   .ciel-shell {
     --ciel-sidebar-width: var(--web-navigation-expanded-width);
