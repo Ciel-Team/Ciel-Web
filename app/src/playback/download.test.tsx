@@ -118,6 +118,7 @@ vi.mock('@/data/music/queries', () => ({
 
 import {
   cancelAlbumDownload,
+  cancelDownload,
   collectionDownloadProgress,
   downloadAlbum,
   downloadTrack,
@@ -387,6 +388,34 @@ describe('downloadTrack', () => {
       'lrc',
       '[00:01.00]Never gonna give you up',
     );
+  });
+
+  it('aborts DASH segment requests when a download is cancelled', async () => {
+    mockAddonStreamFor.mockResolvedValue({
+      url: 'https://cdn.example.com/manifest.mpd',
+      transport: 'dash',
+      format: { codec: 'flac', kbps: 1411, sampleRateHz: 44100, bitDepth: 16 },
+      durationSec: 213,
+      configId: 'addon-1',
+      sourceName: 'HiRes Addon',
+      trackId: 't-1',
+      belowRequest: false,
+    } satisfies ResolvedAddonStream);
+
+    let requestSignal: AbortSignal | undefined;
+    vi.stubGlobal('fetch', vi.fn((_url: string, init?: RequestInit) => {
+      requestSignal = init?.signal as AbortSignal | undefined;
+      return new Promise<Response>((_resolve, reject) => {
+        requestSignal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true });
+      });
+    }));
+
+    const pending = downloadTrack(track);
+    await vi.waitFor(() => expect(requestSignal).toBeInstanceOf(AbortSignal));
+    cancelDownload(track.videoId);
+    await expect(pending).resolves.toBe(false);
+    expect(requestSignal?.aborted).toBe(true);
+    expect(mockDesktopSave).not.toHaveBeenCalled();
   });
 
   it('refuses src: addon tracks cleanly when addon forbids downloads', async () => {
