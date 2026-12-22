@@ -127,48 +127,56 @@ export function SearchField({ initial, onSearch, scope = 'music' }: { initial: s
             const item = option.kind === 'item' ? option.item : null;
             const playable = item !== null && (item.kind === 'song' || item.kind === 'video');
             return (
-            <li
-              key={option.kind === 'query' ? `q-${option.text}` : `i-${option.item.id}`}
-              id={`${listId}-${i}`}
-              role="option"
-              aria-selected={i === active}
-              className={option.kind === 'query' ? hint : `${lockup} ${playable ? lockupMenuCols : lockupCols}`}
-              data-active={i === active || undefined}
-              onMouseDown={(e) => e.preventDefault()}
-              onMouseEnter={() => setActive(i)}
-              onClick={() => pick(option)}
-            >
-              {option.kind === 'query' ? (
-                <>
-                  <Search size={13} strokeWidth={2.4} aria-hidden="true" />
-                  <span className="truncate">
-                    <span className="text-primary group-data-active/option:text-white">{option.typed}</span>
-                    <span>{option.rest}</span>
-                  </span>
-                </>
-              ) : (
-                <>
-                  <div className="w-[46px]">
-                    <Artwork
-                      src={option.item.thumbnail}
-                      displayWidth={46}
-                      radius={option.item.kind === 'artist' ? '50%' : 'var(--radius-artwork-small)'}
-                    />
-                  </div>
-                  <div className="flex min-w-0 flex-col">
-                    <span className="truncate type-body">{option.item.title}</span>
-                    <span className="mt-px truncate type-callout text-secondary group-data-active/option:text-white">{option.item.subtitle || kindLabel(option.item.kind)}</span>
-                  </div>
-                  {playable && item && (
-                    <TrackMenu
-                      track={toTrack(item)}
-                      onOpenChange={onMenuOpenChange}
-                      className="grid size-7 place-items-center rounded-full text-secondary opacity-0 transition-opacity duration-100 ease-in-out group-hover/option:opacity-100 group-data-active/option:text-white focus-visible:opacity-100 hover:bg-quinary group-data-active/option:hover:bg-white/20 data-open:opacity-100"
-                    />
+              <li
+                key={option.kind === 'query' ? `q-${option.text}` : `i-${option.item.id}`}
+                className={option.kind === 'query'
+                  ? hint
+                  : `${optionRow} mt-1.5 grid items-center gap-x-2.5 p-1.5 ${playable ? 'grid-cols-[46px_minmax(0,1fr)_auto]' : 'grid-cols-[46px_minmax(0,1fr)]'}`}
+                data-active={i === active || undefined}
+                onMouseEnter={() => setActive(i)}
+              >
+                <div
+                  id={`${listId}-${i}`}
+                  role="option"
+                  aria-selected={i === active}
+                  className={option.kind === 'query'
+                    ? 'col-span-full grid min-w-0 grid-cols-[16px_minmax(0,1fr)] items-center gap-1 p-1'
+                    : 'col-span-2 grid min-w-0 grid-cols-[46px_minmax(0,1fr)] items-center gap-x-2.5'}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => pick(option)}
+                >
+                  {option.kind === 'query' ? (
+                    <>
+                      <Search size={13} strokeWidth={2.4} aria-hidden="true" />
+                      <span className="truncate">
+                        <span className="text-primary group-data-active/option:text-white">{option.typed}</span>
+                        <span>{option.rest}</span>
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <div className="w-[46px]">
+                        <Artwork
+                          src={option.item.thumbnail}
+                          displayWidth={46}
+                          radius={option.item.kind === 'artist' ? '50%' : 'var(--radius-artwork-small)'}
+                        />
+                      </div>
+                      <div className="flex min-w-0 flex-col">
+                        <span className="truncate type-body">{option.item.title}</span>
+                        <span className="mt-px truncate type-callout text-secondary group-data-active/option:text-white">{option.item.subtitle || kindLabel(option.item.kind)}</span>
+                      </div>
+                    </>
                   )}
-                </>
-              )}
-            </li>
+                </div>
+                {playable && item && (
+                  <TrackMenu
+                    track={toTrack(item)}
+                    onOpenChange={onMenuOpenChange}
+                    className="grid size-7 place-items-center rounded-full text-secondary opacity-0 transition-opacity duration-100 ease-in-out group-hover/option:opacity-100 group-data-active/option:text-white focus-visible:opacity-100 hover:bg-quinary group-data-active/option:hover:bg-white/20 data-open:opacity-100"
+                  />
+                )}
+              </li>
             );
           })}
         </ul>
