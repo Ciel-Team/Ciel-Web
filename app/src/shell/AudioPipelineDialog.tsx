@@ -1,3 +1,4 @@
+import { motionPreference } from '@/lib/motion';
 import { AudioLines, Cpu, FileText, SlidersHorizontal, Volume2 } from '@/components/icons/UiIcons';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -299,7 +300,7 @@ function AudioPipelineModal() {
     const canvas = canvasRef.current;
     if (!host || !canvas) return;
 
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reducedMotion = motionPreference.matches;
 
     let centersY: number[] = [];
     let hostW = 0;

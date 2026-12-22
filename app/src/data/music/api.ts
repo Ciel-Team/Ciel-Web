@@ -352,6 +352,15 @@ export async function setListSaved(playlistId: string, saved: boolean): Promise<
   await yt.actions.execute(saved ? '/like/like' : '/like/removelike', { target: { playlistId }, client: 'YTMUSIC' });
 }
 
+/** Follows an artist (subscribes to its channel) or stops following. */
+export async function setArtistFollowed(channelId: string, followed: boolean): Promise<void> {
+  const yt = await getSignedInnertube();
+  await yt.actions.execute(followed ? '/subscription/subscribe' : '/subscription/unsubscribe', {
+    channelIds: [channelId],
+    client: 'YTMUSIC',
+  });
+}
+
 export interface PlaylistOption {
   playlistId: string;
   title: string;

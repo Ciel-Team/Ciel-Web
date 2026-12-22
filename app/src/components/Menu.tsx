@@ -1,3 +1,4 @@
+import { motionPreference } from '@/lib/motion';
 import { Check } from '@/components/icons/UiIcons';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
@@ -38,7 +39,7 @@ function cancelAnimation(animation: Animation | null) {
 }
 
 function animateSelectedMenuAway(el: HTMLDivElement, placement: MenuPlacement) {
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || typeof el.animate !== 'function') return;
+  if (motionPreference.matches || typeof el.animate !== 'function') return;
   // Keep the visual dismissal alive when an action immediately unmounts the menu.
   const current = getComputedStyle(el);
   const ghost = el.cloneNode(true) as HTMLDivElement;
@@ -112,7 +113,7 @@ export function Menu({
       setClosing(true);
 
       const el = panel.current;
-      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const reducedMotion = motionPreference.matches;
       if (!el || reducedMotion || typeof el.animate !== 'function') {
         onClose();
         if (refocus) anchor.focus();
@@ -138,7 +139,7 @@ export function Menu({
   useLayoutEffect(() => {
     const el = panel.current;
     if (!el) return;
-    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches && typeof el.animate === 'function') {
+    if (!motionPreference.matches && typeof el.animate === 'function') {
       animation.current = el.animate(
         [{ transform: menuRestTransform(placement), opacity: 0 }, { transform: 'translateY(0) scale(1)', opacity: 1 }],
         { duration: 270, easing: 'cubic-bezier(.22, 1, .36, 1)' },

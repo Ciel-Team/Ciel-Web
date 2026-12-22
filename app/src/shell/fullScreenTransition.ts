@@ -1,3 +1,4 @@
+import { motionPreference } from '@/lib/motion';
 /**
  * Miniplayer <-> full-screen player transition.
  *
@@ -112,7 +113,7 @@ export function startFullScreenTransition({
   previous,
   onFinish,
 }: TransitionParams): TransitionHandle {
-  const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduced = typeof matchMedia === 'function' && motionPreference.matches;
   const miniArtEl = document.querySelector<HTMLElement>('[data-mini-art]');
   const miniInfoEl = document.querySelector<HTMLElement>('[data-mini-info]');
   const miniTransportEl = document.querySelector<HTMLElement>('[data-mini-transport]');

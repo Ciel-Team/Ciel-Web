@@ -21,6 +21,7 @@ import { useUi, type FullScreenTheme, type ThemePreference } from '@/state/ui';
 import { useCielAppearance } from '@/state/cielAppearance';
 import { palettes, useCielPalette } from '@/state/cielPalette';
 import { AccentPicker } from './AccentPicker';
+import { chooseReduceMotion, useReduceMotionChoice } from '@/lib/motion';
 
 const LyricsSettings = lazy(() => import('@/shell/LyricsSettings').then((m) => ({ default: m.LyricsSettings })));
 
@@ -211,8 +212,9 @@ function ArtistSignatureSettings() {
 export default function AppearanceSettingsPage() {
   const palette = useCielPalette((s) => s.palette);
   const setPalette = useCielPalette((s) => s.setPalette);
-  const liveBackground = useCielAppearance((s) => s.liveBackground);
-  const setLiveBackground = useCielAppearance((s) => s.setLiveBackground);
+  const reduceMotion = useReduceMotionChoice();
+  const reduceBlur = useCielAppearance((s) => s.reduceBlur);
+  const setReduceBlur = useCielAppearance((s) => s.setReduceBlur);
   const extension = useExtension();
   const present = extension.state === 'present';
   const [lyrics, setLyrics] = useState(false);
@@ -230,18 +232,25 @@ export default function AppearanceSettingsPage() {
       <PageHeader title="Appearance" back fallback="/settings" />
       <div className={settingsUi.body}>
         <section className={settingsUi.group}>
-          <Toggle
-            label="Live background"
-            detail="Animate the Ciel background throughout the app."
-            icon={<Layers size={18} />}
-            checked={liveBackground}
-            onChange={setLiveBackground}
-          />
           <div className={`${settingsUi.row} gap-4`}>
             <span className={settingsUi.rowIcon} aria-hidden="true"><Palette size={18} /></span>
             <span className={settingsUi.rowLabel}>Theme</span>
             <SegmentedPills label="Theme" value={theme} options={THEME_OPTIONS} onChange={setTheme} />
           </div>
+          <Toggle
+            label="Reduce motion"
+            detail="Still the whole app, icons and backgrounds included, as the system setting does."
+            icon={<Gauge size={18} />}
+            checked={reduceMotion}
+            onChange={chooseReduceMotion}
+          />
+          <Toggle
+            label="Reduce blur"
+            detail="Plain panels instead of frosted glass. Faster on older computers."
+            icon={<Layers size={18} />}
+            checked={reduceBlur}
+            onChange={setReduceBlur}
+          />
         </section>
 
         <BrandIconPicker />

@@ -159,8 +159,11 @@ export interface LivePick {
   seeds?: Track[];
 }
 
-export function pickArtists(history: readonly Track[], shelves: readonly Shelf[]): ArtistRef[] {
-  const refs = [...history.flatMap((track) => track.artists),
+/** Up to three artists: the ones you play take turns with the ones you picked on the welcome, then Home's. */
+export function pickArtists(history: readonly Track[], shelves: readonly Shelf[], picks: readonly ArtistRef[] = []): ArtistRef[] {
+  const played = history.flatMap((track) => track.artists);
+  const refs = [...Array.from({ length: Math.max(played.length, picks.length) }, (_, i) => [played[i], picks[i]]).flat()
+    .filter((ref): ref is ArtistRef => !!ref),
     ...shelves.flatMap((shelf) => shelf.items.flatMap((item) => item.kind === 'artist' ? [{ name: item.title, id: item.id }] : item.artists))];
   const seen = new Set<string>();
   return refs.filter((ref) => !!ref.id?.startsWith('UC') && !seen.has(ref.id) && !!seen.add(ref.id)).slice(0, 3);
