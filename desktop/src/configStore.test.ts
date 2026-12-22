@@ -39,3 +39,17 @@ it('retries settings after a failed write', async () => {
     rmSync(state.root, { recursive: true, force: true });
   }
 });
+
+it('treats prototype-named settings keys as ordinary data', async () => {
+  vi.resetModules();
+  state.root = mkdtempSync(join(tmpdir(), 'ciel-config-prototype-'));
+  try {
+    const { configGet, configSet, configFlush } = await import('./configStore');
+    configSet(JSON.parse('{"__proto__":{"polluted":true},"constructor":"value"}'));
+    expect(Object.hasOwn(configGet(), '__proto__')).toBe(true);
+    expect(({} as { polluted?: boolean }).polluted).toBeUndefined();
+    configFlush();
+    expect(JSON.parse(readFileSync(join(state.root, 'Ciel', 'config', 'settings.json'), 'utf8')))
+      .toEqual({ __proto__: { polluted: true }, constructor: 'value' });
+  } finally { rmSync(state.root, { recursive: true, force: true }); }
+});
