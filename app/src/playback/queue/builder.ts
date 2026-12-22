@@ -95,13 +95,8 @@ export function extendStation(
     if (out.length >= limit) break;
     if (taken.some((t) => isSameRecording(t, candidate))) continue;
     const artists = [...artistSet(artistLine(candidate))];
-    const key = artists.sort()[0];
-    if (key !== undefined) {
-      const cap = artists.some((a) => seedArtists.has(a)) ? SEED_ARTIST_LIMIT : PER_ARTIST_LIMIT;
-      const played = perArtist.get(key) ?? 0;
-      if (played >= cap) continue;
-      perArtist.set(key, played + 1);
-    }
+    if (artists.some((artist) => (perArtist.get(artist) ?? 0) >= (seedArtists.has(artist) ? SEED_ARTIST_LIMIT : PER_ARTIST_LIMIT))) continue;
+    for (const artist of artists) perArtist.set(artist, (perArtist.get(artist) ?? 0) + 1);
     taken.push(candidate);
     out.push(candidate);
   }
