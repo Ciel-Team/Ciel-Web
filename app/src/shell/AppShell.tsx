@@ -55,6 +55,7 @@ function FullScreenHost() {
 export function AppShell() {
   const [showSupportPrompt, setShowSupportPrompt] = useState(supportPromptOnLaunch);
   const sidebarCollapsed = useUi((state) => state.sidebarCollapsed);
+  const drawerOpen = useUi((state) => state.drawerOpen);
   const navigate = useNavigate();
   useKeyboardShortcuts();
   useDiscordPresence();
@@ -172,6 +173,7 @@ export function AppShell() {
           <MobileTopBar />
           <main
             ref={scrollRef}
+            inert={drawerOpen}
             id="scrollable-page"
             data-desktop={config.desktop}
             tabIndex={-1}

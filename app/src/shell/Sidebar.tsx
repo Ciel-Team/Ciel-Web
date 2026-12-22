@@ -1,5 +1,6 @@
 import { CircleArrowDown, PanelLeftClose, PanelLeftOpen } from '@/components/icons/UiIcons';
-import type { CSSProperties, MouseEvent } from 'react';
+import { useEffect, useRef, type CSSProperties, type MouseEvent } from 'react';
+import { containTabFocus } from '@/components/focus';
 import { Puzzle as MdOutlineExtension } from '@/components/icons/UiIcons';
 import { useLocation } from 'react-router';
 import { PrefetchLink, PrefetchNavLink } from '@/components/PrefetchLink';
@@ -116,16 +117,48 @@ export function Sidebar() {
   const setDrawerOpen = useUi((s) => s.setDrawerOpen);
   const update = useExtensionUpdate();
   const softwareUpdate = useSoftwareUpdate();
-  const close = () => setDrawerOpen(false);
+  const navRef = useRef<HTMLElement>(null);
+  const close = () => {
+    setDrawerOpen(false);
+    document.getElementById('ciel-mobile-menu')?.focus({ preventScroll: true });
+  };
+
+  useEffect(() => {
+    const desktopLayout = window.matchMedia('(min-width: 484px)');
+    const closeOnDesktop = () => {
+      if (desktopLayout.matches) setDrawerOpen(false);
+    };
+    desktopLayout.addEventListener('change', closeOnDesktop);
+    return () => desktopLayout.removeEventListener('change', closeOnDesktop);
+  }, [setDrawerOpen]);
+
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const nav = navRef.current;
+    nav?.querySelector<HTMLElement>('a[href], button:not(:disabled)')?.focus({ preventScroll: true });
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        close();
+      } else if (nav) {
+        containTabFocus(nav, event);
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [drawerOpen]);
 
   return (
     <>
       {/* Below 484px the sidebar is a drawer opened from the top bar's menu button. */}
       <nav
+        ref={navRef}
+        id="ciel-sidebar"
+        tabIndex={-1}
         className="glass-pill ciel-glass-sidebar ciel-sidebar absolute inset-y-0 left-0 z-(--z-web-chrome) flex w-(--web-navigation-width) flex-col overflow-hidden rounded-none shadow-none! [contain:layout_style] after:shadow-[inset_-1px_0_0_var(--glassMaterialInnerStroke)]! max-sm:w-[min(280px,100vw)] max-sm:-translate-x-full max-sm:transition-transform max-sm:duration-(--duration-panel) max-sm:ease-panel max-sm:will-change-transform max-sm:data-[open=true]:translate-none"
         data-open={drawerOpen}
         data-collapsed={collapsed}
-        aria-label="Main"
+        aria-label="Main navigation"
       >
         {MAC_TRAFFIC_LIGHTS && (
           <div className="relative z-1 h-10 flex-none" style={{ WebkitAppRegion: 'drag' } as CSSProperties} aria-hidden="true" />
