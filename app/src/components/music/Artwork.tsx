@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { sizedArtwork } from '@/lib/artwork';
 
 interface ArtworkProps {
@@ -36,6 +36,18 @@ export function Artwork({ src, displayWidth, aspect = 1, radius, className, imgC
   // googleusercontent answers bursts with 429 (lib/artwork.ts). A failed load
   // is retried once after a pause, then falls back to YouTube's own URL.
   const [attempt, setAttempt] = useState(0);
+  const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // A recycled artwork frame must start a fresh retry sequence for its new URL.
+  // Also cancel a pending retry when the frame changes source or unmounts.
+  useEffect(() => {
+    setAttempt(0);
+    return () => {
+      if (retryTimer.current !== null) clearTimeout(retryTimer.current);
+      retryTimer.current = null;
+    };
+  }, [src]);
+
   const sized = src ? sizedArtwork(src, displayWidth, aspect) : null;
   const url = attempt >= 2 || sized === src ? src : sized;
   const alreadyLoaded = Boolean(url && loadedArtworkUrls.has(url));
@@ -70,8 +82,13 @@ export function Artwork({ src, displayWidth, aspect = 1, radius, className, imgC
             markArtworkLoaded(url);
           }}
           onError={() => {
-            if (attempt === 0) setTimeout(() => setAttempt(1), 1500);
-            else if (attempt === 1 && url !== src) setAttempt(2);
+            if (attempt === 0) {
+              if (retryTimer.current !== null) clearTimeout(retryTimer.current);
+              retryTimer.current = setTimeout(() => {
+                retryTimer.current = null;
+                setAttempt(1);
+              }, 1500);
+            } else if (attempt === 1 && url !== src) setAttempt(2);
           }}
         />
       )}
