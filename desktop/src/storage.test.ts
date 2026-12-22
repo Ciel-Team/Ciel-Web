@@ -47,6 +47,6 @@ it('treats prototype-named storage keys as ordinary data', async () => {
     expect(Object.hasOwn(await storage.get(), '__proto__')).toBe(true);
     expect(({} as { polluted?: boolean }).polluted).toBeUndefined();
     storage.flush();
-    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ __proto__: { polluted: true }, constructor: 'value' });
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual(JSON.parse('{"__proto__":{"polluted":true},"constructor":"value"}'));
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
