@@ -129,10 +129,8 @@ export function SearchField({ initial, onSearch, scope = 'music' }: { initial: s
             return (
               <li
                 role="presentation"
-                key={option.kind} === 'query' ? `q-${option.text}` : `i-${option.item.id}`}
-                className={option.kind === 'query'
-                  ? hint
-                  : `${optionRow} mt-1.5 grid items-center gap-x-2.5 p-1.5 ${playable ? 'grid-cols-[46px_minmax(0,1fr)_auto]' : 'grid-cols-[46px_minmax(0,1fr)]'}`}
+                key={option.kind === 'query' ? `q-${option.text}` : `i-${option.item.id}`}
+                className={option.kind === 'query' ? optionRow : `${lockup} ${playable ? lockupMenuCols : lockupCols}`}
                 data-active={i === active || undefined}
                 onMouseEnter={() => setActive(i)}
               >
@@ -140,9 +138,7 @@ export function SearchField({ initial, onSearch, scope = 'music' }: { initial: s
                   id={`${listId}-${i}`}
                   role="option"
                   aria-selected={i === active}
-                  className={option.kind === 'query'
-                    ? 'col-span-full grid min-w-0 grid-cols-[16px_minmax(0,1fr)] items-center gap-1 p-1'
-                    : 'col-span-2 grid min-w-0 grid-cols-[46px_minmax(0,1fr)] items-center gap-x-2.5'}
+                  className={option.kind === 'query' ? hint : 'col-span-2 grid min-w-0 grid-cols-[46px_minmax(0,1fr)] items-center gap-x-2.5'}
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => pick(option)}
                 >
@@ -174,7 +170,7 @@ export function SearchField({ initial, onSearch, scope = 'music' }: { initial: s
                   <TrackMenu
                     track={toTrack(item)}
                     onOpenChange={onMenuOpenChange}
-                    className="grid size-7 place-items-center rounded-full text-secondary opacity-0 transition-opacity duration-100 ease-in-out group-hover/option:opacity-100 group-data-active/option:text-white focus-visible:opacity-100 hover:bg-quinary group-data-active/option:hover:bg-white/20 data-open:opacity-100"
+                    className="ciel-search-suggestion-menu grid size-7 place-items-center rounded-full text-secondary opacity-0 transition-opacity duration-100 ease-in-out group-hover/option:opacity-100 group-data-active/option:text-white focus-visible:opacity-100 hover:bg-quinary group-data-active/option:hover:bg-white/20 data-open:opacity-100"
                   />
                 )}
               </li>
@@ -188,7 +184,7 @@ export function SearchField({ initial, onSearch, scope = 'music' }: { initial: s
 
 // A suggestion row; hover or keyboard selection paints it in the key colour, white text.
 const optionRow = 'group/option mx-1.5 cursor-default rounded-[3px] data-active:bg-key-bg data-active:text-white';
-const hint = `${optionRow} grid grid-cols-[16px_minmax(0,1fr)] items-center p-1 type-body text-secondary`;
+const hint = 'grid grid-cols-[16px_minmax(0,1fr)] items-center p-1 type-body text-secondary group-data-active/option:text-white';
 const lockup = `${optionRow} mt-1.5 grid items-center gap-x-2.5 p-1.5`;
 const lockupCols = 'grid-cols-[46px_minmax(0,1fr)]';
 const lockupMenuCols = 'grid-cols-[46px_minmax(0,1fr)_auto]';

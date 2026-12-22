@@ -22,7 +22,7 @@ export class FileStorage {
         this.data = Object.assign(Object.create(null) as Record<string, unknown>, parsed);
       }
     } catch {
-      this.data = {};
+      this.data = Object.create(null) as Record<string, unknown>;
     }
   }
 

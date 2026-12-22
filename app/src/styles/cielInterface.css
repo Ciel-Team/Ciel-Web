@@ -149,9 +149,15 @@
 }
 
 
+/* Touch screens: full-size targets, and actions that otherwise wait for hover stay shown. */
 @media (any-pointer: coarse) {
+  .ciel-glass-search,
   .ciel-menu-item,
-  .ciel-menu-quick-action {
+  .ciel-menu-quick-action { min-block-size: 44px; }
+  .ciel-search-top-menu,
+  .ciel-search-suggestion-menu {
+    min-inline-size: 44px;
     min-block-size: 44px;
+    opacity: 1;
   }
 }
