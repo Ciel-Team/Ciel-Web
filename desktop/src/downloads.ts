@@ -1,6 +1,6 @@
 import { shell } from 'electron';
-import { existsSync, readdirSync } from 'node:fs';
-import { readdir, readFile, stat, unlink, writeFile } from 'node:fs/promises';
+import { existsSync, lstatSync, readdirSync } from 'node:fs';
+import { lstat, readdir, readFile, stat, unlink, writeFile } from 'node:fs/promises';
 import { basename, extname, isAbsolute, join, normalize, relative, sep } from 'node:path';
 import { fileRangeStream } from './fileRangeStream';
 import { ensureAppFolders } from './appPaths';
@@ -113,7 +113,7 @@ function isInside(parent: string, target: string, allowed: Set<string>): boolean
       !rel.startsWith('..') &&
       !rel.includes(`..${sep}`) &&
       allowed.has(extname(target).toLowerCase()) &&
-      existsSync(target),
+      (() => { try { return lstatSync(target).isFile(); } catch { return false; } })(),
   );
 }
 
@@ -201,7 +201,8 @@ async function resolveLocalDirFile(
   if (typeof fileName !== 'string' || !fileName || basename(fileName) !== fileName) return null;
   const target = normalize(join(dir, fileName));
   if (!isInside(dir, target, allowedExtensions)) return null;
-  const info = await stat(target).catch(() => null);
+  // Do not follow user-created symlinks out of the managed media folder.
+  const info = await lstat(target).catch(() => null);
   if (!info?.isFile()) return null;
   const ext = extname(fileName).toLowerCase();
   return {
@@ -465,6 +466,8 @@ export async function readDownloadCover(fileName: unknown): Promise<EmbeddedCove
   const songs = songsDir();
   const target = normalize(join(songs, fileName));
   if (!isInside(songs, target, AUDIO_EXTENSIONS)) return null;
+  const info = await lstat(target).catch(() => null);
+  if (!info?.isFile()) return null;
   return readEmbeddedCover(target);
 }
 
@@ -519,7 +522,8 @@ export async function readLyrics(songPath: unknown): Promise<{ ext: 'ttml' | 'lr
   const lyrics = lyricsDir();
   for (const ext of ['ttml', 'lrc'] as const) {
     const sidecar = join(lyrics, `${stem}.${ext}`);
-    if (!existsSync(sidecar)) continue;
+    const info = await lstat(sidecar).catch(() => null);
+    if (!info?.isFile()) continue;
     const content = await readFile(sidecar, 'utf8').catch(() => '');
     if (content.trim()) return { ext, content };
   }

@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, extname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -286,6 +286,25 @@ describe('desktop downloads storage', () => {
 
     const traversal = await handleLocalAudioRequest(new Request('ciel-local://track/..%2Foutside.flac'));
     expect(traversal.status).toBe(404);
+  });
+
+  it.skipIf(process.platform === 'win32')('does not follow symlinks outside the managed media folders', async () => {
+    const root = ensureAppFolders();
+    const outsideAudio = join(musicRoot, 'outside.mp3');
+    writeFileSync(outsideAudio, new Uint8Array([1, 2, 3]));
+    symlinkSync(outsideAudio, join(root, 'songs', 'linked.mp3'));
+
+    expect(await handleLocalAudioRequest(new Request('ciel-local://track/linked.mp3')).then((res) => res.status)).toBe(404);
+    expect(await readDownloadCover('linked.mp3')).toBeNull();
+    expect(downloadExists(join(root, 'songs', 'linked.mp3'))).toBe(false);
+    expect(revealDownload(join(root, 'songs', 'linked.mp3'))).toBe(false);
+    expect(await deleteDownload(join(root, 'songs', 'linked.mp3'))).toBe(false);
+
+    const songPath = await saveDownload('Linked Lyrics', 'mp3', new Uint8Array([1, 2, 3]));
+    const outsideLyrics = join(musicRoot, 'outside.lrc');
+    writeFileSync(outsideLyrics, '[00:01]outside');
+    symlinkSync(outsideLyrics, join(root, 'lyrics', 'Linked Lyrics.lrc'));
+    expect(await readLyrics(songPath)).toBeNull();
   });
 
   it('reads saved sidecar lyrics (preferring .ttml then .lrc) safely from Music/Ciel/lyrics', async () => {
