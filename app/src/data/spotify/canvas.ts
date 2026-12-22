@@ -1,3 +1,4 @@
+import { motionPreference } from '@/lib/motion';
 import type { SpotifyAuthState } from '@ciel/shared/bridge';
 import { useQuery } from '@tanstack/react-query';
 import { useSyncExternalStore } from 'react';
@@ -13,7 +14,7 @@ export const useSpotifySettings = create<{ canvas: boolean; setCanvas: (on: bool
   persist((set) => ({ canvas: true, setCanvas: (canvas) => set({ canvas }) }), { name: 'ciel:spotify', version: 1 }),
 );
 
-const reducedMotion = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+const reducedMotion = typeof matchMedia === 'function' ? motionPreference : null;
 export function useReducedMotion(): boolean {
   return useSyncExternalStore(
     (onChange) => {

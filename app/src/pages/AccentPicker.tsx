@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Check, Plus, Trash2 } from '@/components/icons/UiIcons';
 import { accentStyles, accentSwatches, colorCode, MAX_MULTI, MIN_MULTI, useCielPalette } from '@/state/cielPalette';
 
-const pill = (on: boolean) =>
+export const pill = (on: boolean) =>
   `rounded-pill px-3 py-1.5 type-callout-emphasized outline-none focus-visible:ring-2 focus-visible:ring-key ${on ? 'bg-key-bg text-white' : 'bg-quaternary text-primary hover:bg-quinary'}`;
 
 /** Appearance → Accent: Ciel's grey or one of twelve colours or a colour code, filled as one colour, a gradient, a mesh or your own Multi colours. */

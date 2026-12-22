@@ -742,3 +742,23 @@ button[aria-label='Account menu']:active .ciel-account-icon > * {
     }
   }
 }
+
+/* Settings > Appearance > Reduce motion stills the app as the system setting does (events still fire). */
+html[data-reduce-motion] *,
+html[data-reduce-motion] *::before,
+html[data-reduce-motion] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+/* Settings > Appearance > Reduce blur: plain panels instead of frosted glass. */
+html[data-reduce-blur] * {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+html[data-reduce-blur] .ciel-glass-sidebar,
+html[data-reduce-blur] .ciel-glass-search,
+html[data-reduce-blur] .ciel-glass-dropdown {
+  background: var(--pageBG);
+}

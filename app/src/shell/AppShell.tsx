@@ -29,8 +29,9 @@ import { FullScreenPlayer } from './fullScreenLoader';
 import { useRouteMemoryAndScroll } from './navigationMemory';
 import { useCielAppearance } from '@/state/cielAppearance';
 import { useBrandIcon } from '@/state/brandIcon';
-import { CielBackdrop } from './CielBackdrop';
 import { CielWelcome } from './CielWelcome';
+// The welcome's, sidebar's and floating search's styles.
+import './cielWelcome.css';
 import { CielSupportDialog } from './CielSupportDialog';
 
 const mobile = isMobileBrowser();
@@ -82,8 +83,6 @@ export function AppShell() {
   const bannerDismissed = useUi((s) => s.installBannerDismissed);
   const dismissBanner = useUi((s) => s.dismissInstallBanner);
   const fullScreen = useUi((s) => s.fullScreen);
-  const fullScreenPhase = useUi((s) => s.fullScreenPhase);
-  const liveBackground = useCielAppearance((s) => s.liveBackground);
   const welcomeComplete = useCielAppearance((s) => s.welcomeComplete);
   const [fullScreenMounted, setFullScreenMounted] = useState(fullScreen);
   if (fullScreen && !fullScreenMounted) setFullScreenMounted(true);
@@ -159,14 +158,10 @@ export function AppShell() {
       )}
       <WindowControls />
       <div ref={canvasRef} className="relative min-h-0 overflow-hidden">
-        {liveBackground && fullScreenPhase === 'closed' && (
-          <div className="ciel-app-atmosphere"><CielBackdrop /></div>
-        )}
         <div
           ref={depthRef}
           className="absolute inset-0 origin-center overflow-hidden bg-page [contain:strict]"
           style={{
-            backgroundColor: liveBackground && fullScreenPhase === 'closed' ? 'transparent' : undefined,
             transform: 'translate3d(0, 0, 0) scale(1)',
             opacity: 1,
             borderRadius: '0px',
@@ -187,10 +182,10 @@ export function AppShell() {
             </div>
           </main>
           {/* Fade page tint out into the app background as it approaches and passes under the sidebar. */}
-          {!liveBackground && <div
+          <div
             className="pointer-events-none absolute inset-y-0 left-0 z-(--z-default) w-(--web-navigation-width) bg-[linear-gradient(90deg_in_oklab,var(--pageBG)_0%,var(--pageBG)_12%,color-mix(in_oklab,var(--pageBG)_99.0%,transparent)_17.5%,color-mix(in_oklab,var(--pageBG)_96.2%,transparent)_23.0%,color-mix(in_oklab,var(--pageBG)_91.6%,transparent)_28.5%,color-mix(in_oklab,var(--pageBG)_85.4%,transparent)_34.0%,color-mix(in_oklab,var(--pageBG)_77.8%,transparent)_39.5%,color-mix(in_oklab,var(--pageBG)_69.1%,transparent)_45.0%,color-mix(in_oklab,var(--pageBG)_59.8%,transparent)_50.5%,color-mix(in_oklab,var(--pageBG)_50.0%,transparent)_56.0%,color-mix(in_oklab,var(--pageBG)_40.2%,transparent)_61.5%,color-mix(in_oklab,var(--pageBG)_30.9%,transparent)_67.0%,color-mix(in_oklab,var(--pageBG)_22.2%,transparent)_72.5%,color-mix(in_oklab,var(--pageBG)_14.6%,transparent)_78.0%,color-mix(in_oklab,var(--pageBG)_8.4%,transparent)_83.5%,color-mix(in_oklab,var(--pageBG)_3.8%,transparent)_89.0%,color-mix(in_oklab,var(--pageBG)_1.0%,transparent)_94.5%,transparent_100%)] max-sm:hidden"
             aria-hidden="true"
-          />}
+          />
           <SidePanel />
         </div>
         <PlayerBar />

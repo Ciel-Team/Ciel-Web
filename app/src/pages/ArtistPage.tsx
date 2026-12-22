@@ -34,6 +34,7 @@ import { useArtworkColor, type ArtworkColor } from '@/lib/artworkColor';
 import { useArtistIconColor, useIsDarkTheme, usePageTint } from '@/lib/usePageTint';
 import { queryClient } from '@/lib/queryClient';
 import { ArtistSkeleton } from '@/skeletons/PageSkeletons';
+import { artistItem, FollowButton } from '@/components/music/FollowButton';
 import { useUi } from '@/state/ui';
 
 function upgradeSquareYoutubeHero(url: string | null | undefined): string | null {
@@ -625,9 +626,10 @@ export default function ArtistPage() {
         <div className="absolute inset-x-0 bottom-6 z-2 flex flex-col items-center gap-1.5 px-(--body-gutter) text-center">
           <ArtistName name={data.name} apple={apple} signature={signature} darkSurface={darkSurface} />
           {data.audience && <p className="type-callout-emphasized text-secondary">{data.audience}</p>}
+          <div className="mt-2.5 flex items-center gap-3">
           <button
             // The 56px key-colour play button.
-            className="mt-2.5 grid size-14 place-items-center rounded-full bg-(--play-fill,var(--keyColorBG)) text-(--play-glyph,#fff) shadow-[0_2px_6px_-4px_#0006,inset_0_0_2px_#ffffff1a] disabled:opacity-40 enabled:hover:scale-[1.04]"
+            className="grid size-14 place-items-center rounded-full bg-(--play-fill,var(--keyColorBG)) text-(--play-glyph,#fff) shadow-[0_2px_6px_-4px_#0006,inset_0_0_2px_#ffffff1a] disabled:opacity-40 enabled:hover:scale-[1.04]"
             // Apple's fill for the Play circle, with the triangle in the page's colour,
             // as the phone cuts it out of the circle; white without a key colour.
             style={
@@ -644,6 +646,8 @@ export default function ArtistPage() {
           >
             <PlayIcon size={26} />
           </button>
+          <FollowButton artist={artistItem(data.id, data.name, data.heroImage)} subscribed={data.subscribed === true} />
+          </div>
           {!apple && appleUngranted.length > 0 && (
             // The lyrics panel's permission notice, as a pill over the photograph.
             <div className="mt-3 flex items-center gap-2.5 rounded-pill bg-[#0000004d] py-1.5 pr-2 pl-3.5 type-callout text-[#ffffffcc] [backdrop-filter:blur(20px)_saturate(1.6)]">

@@ -77,4 +77,11 @@ describe('live moods', () => {
     expect(picks.map((p) => p.kind)).toEqual(['personal', 'mood', 'discovery']);
     expect(picks.find((p) => p.kind === 'mood')?.mood?.params).toBeTruthy();
   });
+  it('takes turns between played artists and the welcome picks', () => {
+    const played = [{ name: 'Played', id: 'UC1' }, { name: 'Also played', id: 'UC2' }];
+    const picked = [{ name: 'Picked', id: 'UC3' }, { name: 'Played', id: 'UC1' }];
+    const history = played.map((artist, i) => ({ ...track(String(i)), artists: [artist] }));
+    expect(pickArtists(history, [], picked).map((a) => a.id)).toEqual(['UC1', 'UC3', 'UC2']);
+    expect(pickArtists([], [], picked).map((a) => a.id)).toEqual(['UC3', 'UC1']);
+  });
 });

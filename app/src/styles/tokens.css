@@ -161,7 +161,7 @@
   }
 }
 
-:root[data-theme='dark'] {
+:root[data-theme='dark'], .ciel-welcome {
   color-scheme: dark;
 
     --pageBG: #1f1f1f;

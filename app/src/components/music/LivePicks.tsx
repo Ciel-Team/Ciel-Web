@@ -1,3 +1,5 @@
+import { motionPreference } from '@/lib/motion';
+import { useOwnLibrary } from '@/state/ownLibrary';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
@@ -52,7 +54,7 @@ function useLiveArtwork() {
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const preference = motionPreference;
     const update = () => setMotion(!preference.matches && !document.hidden);
     update();
     preference.addEventListener('change', update);
@@ -191,7 +193,8 @@ function PickCard({ pick, active, scrolling }: { pick: LivePick; active: boolean
 export function PickedForYou({ shelves, history }: { shelves: Shelf[]; history: Track[] }) {
   const now = useHour();
   const context = useMoodContext();
-  const refs = useMemo(() => pickArtists(history, shelves), [history, shelves]);
+  const welcomePicks = useOwnLibrary((s) => s.picks);
+  const refs = useMemo(() => pickArtists(history, shelves, welcomePicks), [history, shelves, welcomePicks]);
   const ids = refs.map((ref) => ref.id!);
   const artists = useQuery({ queryKey: ['ciel', 'pick-artists', ids], queryFn: () => loadPickArtists(ids),
     enabled: ids.length > 0, staleTime: 10 * 60000 });

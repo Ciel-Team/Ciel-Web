@@ -1,6 +1,7 @@
 import { BUILD_CODE } from './buildInfo';
-import { desktopBrandIcon, saveDesktopBrandIcon, windowBrandImage } from './brandIcon';
+import { desktopBrandIcon, saveDesktopBrandIcon, showOnShortcuts, windowBrandImage } from './brandIcon';
 import { resolveCielLink } from '@ciel/shared/ciel-links';
+import { DEFAULT_BRAND_ICON } from '@ciel/shared/brand-icons';
 
 // Electron may report a cancelled network response as an uncaught AbortError
 // after its consumer has already gone away. Preserve reporting for other errors.
@@ -483,6 +484,8 @@ function serveDownloadedCovers(): void {
 app.whenReady().then(async () => {
   console.info('Ciel', app.getVersion(), 'build', BUILD_CODE);
   if (process.platform === 'darwin') app.dock?.setIcon(windowBrandImage(desktopBrandIcon()));
+  // An update's installer puts the usual icon back on the shortcuts.
+  if (desktopBrandIcon() !== DEFAULT_BRAND_ICON) showOnShortcuts();
   try {
     const root = ensureAppFolders();
     if (usingFallbackAppFolder()) dialog.showMessageBoxSync({
