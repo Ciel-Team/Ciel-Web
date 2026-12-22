@@ -17,6 +17,7 @@ export function MobileTopBar() {
       </button>
       <PrefetchLink
         to="/home"
+        inert={drawerOpen}
         state={{ restoreScroll: true }}
         className="inline-flex items-center gap-1.5 justify-self-center type-[700_16px/20px]"
         aria-label="Ciel, Home"
