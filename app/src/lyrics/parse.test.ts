@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
-import { withBackgroundVocals } from './model';
+import { endMs, withBackgroundVocals } from './model';
 import { decodeEntities, parseEnhancedLrc, parseKaraoke, parseLrc, parseProvider, parseTtml } from './parse';
 import { writeTtml } from './ttml';
 
@@ -36,6 +36,15 @@ describe('TTML (TtmlLyrics)', () => {
 });
 
 describe('LRC', () => {
+  it('shifts word timings to each repeated stamp', () => {
+    const lines = parseLrc('[00:10.00][00:30.00]<00:10.00>Hello').filter((l) => l.text);
+    expect(lines.map((l) => l.words[0]!.startMs)).toEqual([10000, 30000]);
+  });
+  it('ends a line with its latest word, not its last one', () => {
+    const l = parseLrc('[00:01.00]<00:01.00>Hello <00:02.00>there').find((x) => x.text)!;
+    l.words[0] = { ...l.words[0]!, endMs: 5000 };
+    expect(endMs(l)).toBe(5000);
+  });
   it('reads enhanced (A2) LRC word stamps', () => {
     const lines = parseEnhancedLrc('[00:27.39]<00:27.39>I <00:27.54>been <00:27.74>tryna\n[00:30.00]<00:30.00>call');
     expect(lines.map((l) => l.text)).toEqual(['', 'I been tryna', 'call']);
