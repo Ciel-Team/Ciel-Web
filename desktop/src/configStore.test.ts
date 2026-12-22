@@ -50,6 +50,6 @@ it('treats prototype-named settings keys as ordinary data', async () => {
     expect(({} as { polluted?: boolean }).polluted).toBeUndefined();
     configFlush();
     expect(JSON.parse(readFileSync(join(state.root, 'Ciel', 'config', 'settings.json'), 'utf8')))
-      .toEqual({ __proto__: { polluted: true }, constructor: 'value' });
+      .toEqual(JSON.parse('{"__proto__":{"polluted":true},"constructor":"value"}'));
   } finally { rmSync(state.root, { recursive: true, force: true }); }
 });
