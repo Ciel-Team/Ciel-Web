@@ -257,9 +257,11 @@ export function parseLrc(lrc: string): LyricLine[] {
       };
     });
     for (const at of stamps) {
+      const timeMs = stamp(at[1]!, at[2]!, at[3]!);
+      const offset = timeMs - stamp(match[1]!, match[2]!, match[3]!);
       all.push(
-        line(stamp(at[1]!, at[2]!, at[3]!), body.replace(WORD_STAMP, '').trim(), {
-          words: marks.length ? wordsFromRuns(runs) : [],
+        line(timeMs, body.replace(WORD_STAMP, '').trim(), {
+          words: marks.length ? wordsFromRuns(runs.map((run) => ({ ...run, startMs: run.startMs + offset, endMs: run.endMs + offset }))) : [],
           alignment,
         }),
       );
