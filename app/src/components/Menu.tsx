@@ -244,7 +244,7 @@ export function MenuItem({
 }: MenuItemProps) {
   return (
     <button
-      className="flex min-h-9 w-full items-center gap-2.5 rounded-[9px] px-2.5 py-1.5 text-start type-body text-primary transition-colors duration-100 enabled:hover:bg-quinary focus-visible:bg-quinary disabled:text-tertiary data-destructive:text-destructive"
+      className="ciel-menu-item flex min-h-9 w-full items-center gap-2.5 rounded-[9px] px-2.5 py-1.5 text-start type-body text-primary transition-colors duration-100 enabled:hover:bg-quinary focus-visible:bg-quinary disabled:text-tertiary data-destructive:text-destructive"
       role={checked === undefined ? 'menuitem' : 'menuitemradio'}
       aria-checked={checked === undefined ? undefined : !!checked}
       data-destructive={destructive || undefined}
@@ -287,7 +287,7 @@ export function MenuQuickAction({
       role="menuitem"
       disabled={disabled}
       onClick={onSelect}
-      className="flex flex-col items-center justify-center gap-1 rounded-[10px] px-1.5 py-2 text-center transition-colors duration-100 enabled:hover:bg-quinary focus-visible:bg-quinary disabled:opacity-45"
+      className="ciel-menu-quick-action flex flex-col items-center justify-center gap-1 rounded-[10px] px-1.5 py-2 text-center transition-colors duration-100 enabled:hover:bg-quinary focus-visible:bg-quinary disabled:opacity-45"
     >
       <span className={active ? 'text-key' : 'text-primary'}>{icon}</span>
       <span className="max-w-full truncate text-[11px] leading-[14px] font-medium text-primary">{label}</span>
