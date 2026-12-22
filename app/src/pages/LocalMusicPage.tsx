@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { FolderOpen, Music2, Play, Trash2 } from '@/components/icons/UiIcons';
+import { FolderOpen, Music2, Trash2 } from '@/components/icons/UiIcons';
 import { PageHeader } from '@/components/PageHeader';
 import { playList } from '@/components/music/play';
 import { useLocalMusic, type ImportProgress } from '@/state/localMusic';
@@ -41,11 +41,16 @@ export default function LocalMusicPage() {
             <span className="block truncate">{entry.track.title}</span>
             <span className="block truncate text-secondary">{entry.track.artists.map((a) => a.name).join(', ') || entry.name}</span>
           </button>
-          <button aria-label={'Play ' + entry.track.title} onClick={() => play(index)}><Play size={18} /></button>
-          <button aria-label={'Remove ' + entry.track.title} onClick={() => {
-            if (window.confirm('Remove this imported copy from Ciel? Your original file will stay on your device.'))
-              void remove(entry.id).catch(() => setError('Could not remove the imported copy.'));
-          }}><Trash2 size={18} /></button>
+          <button
+            aria-label={'Remove ' + entry.track.title}
+            className="grid size-11 flex-none place-items-center rounded-lg text-secondary transition-colors hover:bg-quinary hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-key"
+            onClick={() => {
+              if (window.confirm('Remove this imported copy from Ciel? Your original file will stay on your device.'))
+                void remove(entry.id).catch(() => setError('Could not remove the imported copy.'));
+            }}
+          >
+            <Trash2 size={18} />
+          </button>
         </li>)}
       </ul>
     </div>
