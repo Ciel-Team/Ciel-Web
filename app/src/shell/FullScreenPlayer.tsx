@@ -117,6 +117,7 @@ function useWindowFullScreen(open: boolean): { maximized: boolean; fullscreen: b
 function Scrubber({ paused = false }: { paused?: boolean }) {
   const { bar, elapsed, remaining, mixLabel, dragging, sliderProps } = useScrubber(paused);
   const { sheenVisible } = useVersionSwitching();
+  const mixing = usePlayer((s) => s.mixing);
   return (
     <div className="group/scrub" data-dragging={dragging || undefined}>
       {/* A taller hit area than the line it carries. */}
@@ -148,15 +149,22 @@ function Scrubber({ paused = false }: { paused?: boolean }) {
         <span
           ref={mixLabel}
           role="button"
-          tabIndex={-1}
+          tabIndex={mixing ? 0 : -1}
+          aria-hidden={!mixing}
+          aria-label="Open Automix overview"
           onClick={(e) => {
             if (!usePlayer.getState().mixing) return;
             e.stopPropagation();
             useUi.getState().setAutomixOverviewOpen(true);
           }}
-          className="pointer-events-none absolute inset-x-0 text-center text-secondary opacity-0 data-active:pointer-events-auto data-active:cursor-pointer"
-          data-active={usePlayer((s) => s.mixing) || undefined}
-          aria-hidden="true"
+          onKeyDown={(e) => {
+            if (!usePlayer.getState().mixing || (e.key !== 'Enter' && e.key !== ' ')) return;
+            e.preventDefault();
+            e.stopPropagation();
+            useUi.getState().setAutomixOverviewOpen(true);
+          }}
+          className="pointer-events-none absolute inset-x-0 text-center text-secondary opacity-0 data-active:pointer-events-auto data-active:cursor-pointer focus-visible:pointer-events-auto focus-visible:opacity-100 focus-visible:outline-none"
+          data-active={mixing || undefined}
         >
           Mixing
         </span>
