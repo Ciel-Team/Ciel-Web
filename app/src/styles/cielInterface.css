@@ -147,3 +147,11 @@
 @media (prefers-contrast: more) {
   .ciel-settings-group, .ciel-dialog { border-color: var(--systemSecondary); }
 }
+
+
+@media (any-pointer: coarse) {
+  .ciel-menu-item,
+  .ciel-menu-quick-action {
+    min-block-size: 44px;
+  }
+}
