@@ -1,3 +1,4 @@
+import { motionPreference } from '@/lib/motion';
 import { create } from 'zustand';
 import { brandIconUrl, themeBrandIcon } from '@ciel/shared/brand-icons';
 
@@ -97,7 +98,7 @@ function applyTheme(pref: ThemePreference, animate: boolean) {
   const commit = () => {
     commitTheme(resolved);
   };
-  if (animate && typeof document.startViewTransition === 'function' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  if (animate && typeof document.startViewTransition === 'function' && !motionPreference.matches) {
     document.startViewTransition(commit);
   } else {
     commit();

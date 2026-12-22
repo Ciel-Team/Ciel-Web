@@ -1,4 +1,5 @@
 ﻿import { ChevronDown, Film, Image as ImageIcon, Maximize, Minimize } from '@/components/icons/UiIcons';
+import { motionPreference } from '@/lib/motion';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
 import {
@@ -439,7 +440,7 @@ export function FullScreenPlayer() {
       animsRef.current = [];
     };
 
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reducedMotion = motionPreference.matches;
 
     const launchOpen = (fromClip: string, fromArt: string | null, fromOpacity = 1) => {
       hasOpenedRef.current = true;
@@ -615,7 +616,7 @@ export function FullScreenPlayer() {
       settledPlayerLeftRef.current = !video && el ? el.getBoundingClientRect().left : null;
       return;
     }
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (motionPreference.matches) {
       settledPlayerLeftRef.current = el.getBoundingClientRect().left;
       return;
     }

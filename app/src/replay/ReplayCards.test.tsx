@@ -29,7 +29,7 @@ it('renders Android-style credit cards and opens the selected story', async () =
     expect(cards[0]!.textContent).toContain('Minutes of music');
     expect(cards[0]!.textContent).toContain('1 play · All time');
     expect(cards[0]!.textContent).toContain('03/25');
-    expect(cards[0]!.querySelector('animateTransform')).not.toBeNull();
+    expect(cards[0]!.querySelector('div[aria-hidden=true]')).not.toBeNull();
     expect(cards[0]!.querySelector('img')).toBeNull();
     await act(async () => cards[2]!.click());
     expect(host.querySelector('[role=dialog]')?.textContent).toBe('artists');

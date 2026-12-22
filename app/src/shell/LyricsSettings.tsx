@@ -1,3 +1,4 @@
+import { motionPreference } from '@/lib/motion';
 import { ArrowDown, ArrowUp, X } from '@/components/icons/UiIcons';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -38,7 +39,7 @@ export function LyricsSettings({ onClose }: { onClose: () => void }) {
 
     const backdrop = backdropRef.current;
     const card = cardRef.current;
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reducedMotion = motionPreference.matches;
     if (!backdrop || !card || reducedMotion) {
       onClose();
       return;
@@ -66,7 +67,7 @@ export function LyricsSettings({ onClose }: { onClose: () => void }) {
     const backdrop = backdropRef.current;
     const card = cardRef.current;
     if (!backdrop || !card) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (motionPreference.matches) return;
 
     backdrop.style.transition = 'none';
     backdrop.style.opacity = '0';

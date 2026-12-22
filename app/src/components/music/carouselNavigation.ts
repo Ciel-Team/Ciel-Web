@@ -1,3 +1,4 @@
+import { motionPreference } from '@/lib/motion';
 /** Keyboard navigation for a horizontally scrolling card collection. */
 export function carouselTarget(key: string, index: number, count: number): number | null {
   if (count <= 0) return null;
@@ -17,7 +18,7 @@ export function focusCarouselCard(list: HTMLUListElement, index: number): boolea
   control.focus({ preventScroll: true });
   const inset = Number.parseFloat(getComputedStyle(list).paddingInlineStart) || 0;
   const left = list.scrollLeft + card.getBoundingClientRect().left - list.getBoundingClientRect().left - inset;
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduced = motionPreference.matches;
   list.scrollTo({ left, behavior: reduced ? 'auto' : 'smooth' });
   return true;
 }

@@ -120,6 +120,8 @@ export interface ArtistPage {
   heroImage: string | null;
   /** "206M monthly audience" or the subscriber count. */
   audience: string | null;
+  /** Signed in: whether the account follows (subscribes to) the artist. */
+  subscribed?: boolean;
   topSongs: Track[];
   topSongsSeeAll: BrowseLink | null;
   shelves: Shelf[];

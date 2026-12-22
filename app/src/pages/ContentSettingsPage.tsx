@@ -1,5 +1,10 @@
 import { useMemo, useState } from 'react';
-import { Globe2, Music, RotateCcw, Sparkles } from '@/components/icons/UiIcons';
+import { Globe2, LayoutGrid, Music, RotateCcw, Radio, Sparkles } from '@/components/icons/UiIcons';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { useCielAppearance } from '@/state/cielAppearance';
+import { useOwnLibrary } from '@/state/ownLibrary';
+import { useRadioHistory } from '@/state/radioHistory';
+import { toast } from '@/state/toast';
 import { PageHeader } from '@/components/PageHeader';
 import { usePlayer } from '@/state/player';
 import { Toggle } from './IntegrationSettings';
@@ -64,6 +69,17 @@ export default function ContentSettingsPage() {
   const setPreferMusicOnly = usePlayer.getState().setPreferMusicOnly;
   const hideAi = useAiMusic((s) => s.hideAll);
   const setHideAi = useAiMusic((s) => s.setHideAll);
+  const hideTopPicks = useCielAppearance((s) => s.hideTopPicks);
+  const setHideTopPicks = useCielAppearance((s) => s.setHideTopPicks);
+  const hideMoods = useCielAppearance((s) => s.hideMoods);
+  const setHideMoods = useCielAppearance((s) => s.setHideMoods);
+  const [resetting, setResetting] = useState(false);
+  const resetTaste = () => {
+    useOwnLibrary.getState().setPicks([]);
+    useRadioHistory.getState().forget();
+    setResetting(false);
+    toast('Music taste reset');
+  };
 
   return (
     <div className={settingsUi.centered}>
@@ -86,6 +102,24 @@ export default function ContentSettingsPage() {
             onChange={setPreferMusicOnly}
           />
         </section>
+        <section className={`${settingsUi.group} mt-3`}>
+          <Toggle label="Hide Top Picks" detail="Home starts with your shelves." icon={<LayoutGrid size={18} />}
+            checked={hideTopPicks} onChange={setHideTopPicks} />
+          <Toggle label="Hide moods" detail="No mood buttons on Home." icon={<Radio size={18} />}
+            checked={hideMoods} onChange={setHideMoods} />
+          <button type="button" className={`${settingsUi.controlRow} w-full text-start`} onClick={() => setResetting(true)}>
+            <span className={settingsUi.rowIcon} aria-hidden="true"><RotateCcw size={18} /></span>
+            <span className={settingsUi.rowText}>
+              <span>Reset music taste</span>
+              <span className={settingsUi.rowDetail}>Forget the artists you picked and your recent radio stations, so Top picks starts again.</span>
+            </span>
+          </button>
+        </section>
+        {resetting && (
+          <ConfirmDialog title="Reset your music taste?" confirmLabel="Reset" onConfirm={resetTaste} onCancel={() => setResetting(false)}>
+            This can’t be undone. Ciel forgets the artists you picked and your recent radio stations. Your likes, saves and follows stay.
+          </ConfirmDialog>
+        )}
       </div>
     </div>
   );

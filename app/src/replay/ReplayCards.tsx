@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { partySettings } from '@/party/listenTogether';
 import { replayCards, type StoryPage } from './cards';
-import { ReplayFlow } from './ReplayFlow';
+import { RibbonGlow } from '@/components/RibbonGlow';
 import { ReplayStory } from './ReplayStory';
 import { useReplay } from './store';
 import './replay.css';
@@ -48,7 +48,8 @@ export function ReplayCards({ summary, onOpenStory }: {
       {replayCards(summary).map((card) => <button key={card.page} type="button"
         onClick={() => onOpenStory ? onOpenStory(card.page) : setStory(card.page)}
         className="relative isolate flex aspect-[1.586] w-[min(300px,82vw)] flex-none snap-start flex-col overflow-hidden rounded-[20px] px-[18px] py-4 text-left text-white shadow-[0_8px_16px_rgba(0,0,0,.25)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-key">
-        <ReplayFlow />
+        <RibbonGlow className="absolute inset-0" />
+        <span aria-hidden="true" className="absolute inset-0 bg-[linear-gradient(rgba(0,0,0,.18),rgba(0,0,0,.30)_55%,rgba(0,0,0,.55))]" />
         <span className="relative flex items-start justify-between gap-2">
           <span className="text-[11px] font-bold uppercase leading-[13px] tracking-[1.4px] text-white/75">How you listened</span>
           <span aria-hidden="true" className="replay-card-logo h-[22px] w-[34px] flex-none" />

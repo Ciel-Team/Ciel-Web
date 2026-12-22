@@ -12,6 +12,8 @@ import { playList } from '@/components/music/play';
 import { ReplayCards } from '@/replay/ReplayCards';
 import { summarizeReplay } from '@/replay/model';
 import { useReplay } from '@/replay/store';
+import { useYtAuth } from '@/extension/useYtAuth';
+import { recallLibrary, useOwnLibrary } from '@/state/ownLibrary';
 
 const links = [
   { title: 'Playlists', to: '/library/playlists', Icon: ListMusic },
@@ -34,10 +36,17 @@ export default function LibraryHomePage() {
   const sessions = useReplay((s) => s.sessions);
   const replay = useMemo(() => summarizeReplay(sessions, 'all'), [sessions]);
   useEffect(() => { void load().catch(() => {}); void syncDownloadsWithDisk().catch(() => {}); }, [load]);
-  const p = playlists.data?.pages[0]?.data.grid ?? [];
-  const a = albums.data?.pages[0]?.data.grid ?? [];
-  const recent = Array.from({ length: Math.max(p.length, a.length) }, (_, i) => [p[i], a[i]])
-    .flat().filter((item) => !!item).slice(0, 12);
+  const auth = useYtAuth();
+  const owner = auth.state === 'ready' ? auth.auth?.active?.id ?? null : null;
+  const saved = useOwnLibrary((s) => s.saved);
+  const followed = useOwnLibrary((s) => s.followed);
+  // Offline, the lists that last loaded.
+  const p = playlists.data?.pages[0]?.data.grid ?? (owner ? recallLibrary(owner, 'playlists')?.grid : undefined) ?? [];
+  const a = albums.data?.pages[0]?.data.grid ?? (owner ? recallLibrary(owner, 'albums')?.grid : undefined) ?? [];
+  // Signed out, what you saved and followed on this computer.
+  const recent = (signedIn
+    ? Array.from({ length: Math.max(p.length, a.length) }, (_, i) => [p[i], a[i]]).flat().filter((item) => !!item)
+    : [...saved, ...followed]).slice(0, 12);
   const deviceTracks = [...entries.map((entry) => entry.track), ...Object.values(downloads).map((entry) => entry.track)];
   const rows = spotify ? [...links, { title: 'Spotify Playlists', to: '/spotify', Icon: ListMusic }] : links;
   return <>
@@ -56,7 +65,7 @@ export default function LibraryHomePage() {
           <span className="flex-1 type-body">{title}</span><ChevronRight size={17} className="text-secondary" />
         </PrefetchLink>)}
       </nav>
-      {signedIn && recent.length > 0 && <section className="mt-8">
+      {recent.length > 0 && <section className="mt-8">
         <h2 className="mb-4 type-header-emphasized">Recently Added</h2>
         <ul className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
           {recent.map((item) => <li key={item.id}>{item.kind === 'artist' ? <CircleLockup item={item} /> : <SquareLockup item={item} />}</li>)}
@@ -74,7 +83,7 @@ export default function LibraryHomePage() {
           </li>)}
         </ul>
       </section>}
-      {!signedIn && <p className="mt-6 text-secondary">Sign in to see your online library. Downloads and local music are available here anytime.</p>}
+      {!signedIn && !recent.length && <p className="mt-6 text-secondary">Like songs, save albums and playlists, and follow artists: they fill your library, signed in or not. Downloads and local music are here anytime.</p>}
     </div>
   </>;
 }
