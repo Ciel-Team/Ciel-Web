@@ -37,3 +37,16 @@ it.each(['null', '[]', '42', '"text"'])('recovers from a non-object storage root
     expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ volume: 0.5 });
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+
+it('treats prototype-named storage keys as ordinary data', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ciel-storage-prototype-'));
+  try {
+    const file = join(dir, 'storage.json');
+    const storage = new FileStorage(file);
+    await storage.set(JSON.parse('{"__proto__":{"polluted":true},"constructor":"value"}'));
+    expect(Object.hasOwn(await storage.get(), '__proto__')).toBe(true);
+    expect(({} as { polluted?: boolean }).polluted).toBeUndefined();
+    storage.flush();
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ __proto__: { polluted: true }, constructor: 'value' });
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
