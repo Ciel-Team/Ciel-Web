@@ -10,7 +10,7 @@ type Listener = (changes: Changes, area: 'local') => void;
  * id, the Discord account.
  */
 export class FileStorage {
-  private data: Record<string, unknown> = {};
+  private data: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
   private readonly listeners = new Set<Listener>();
   private writing: ReturnType<typeof setTimeout> | undefined;
   private retryDelay = 1000;
@@ -18,7 +18,9 @@ export class FileStorage {
   constructor(private readonly file: string) {
     try {
       const parsed: unknown = JSON.parse(readFileSync(file, 'utf8'));
-      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) this.data = parsed as Record<string, unknown>;
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        this.data = Object.assign(Object.create(null) as Record<string, unknown>, parsed);
+      }
     } catch {
       this.data = {};
     }
