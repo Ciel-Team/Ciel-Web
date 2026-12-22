@@ -128,7 +128,8 @@ export function SearchField({ initial, onSearch, scope = 'music' }: { initial: s
             const playable = item !== null && (item.kind === 'song' || item.kind === 'video');
             return (
               <li
-                key={option.kind === 'query' ? `q-${option.text}` : `i-${option.item.id}`}
+                role="presentation"
+                key={option.kind} === 'query' ? `q-${option.text}` : `i-${option.item.id}`}
                 className={option.kind === 'query'
                   ? hint
                   : `${optionRow} mt-1.5 grid items-center gap-x-2.5 p-1.5 ${playable ? 'grid-cols-[46px_minmax(0,1fr)_auto]' : 'grid-cols-[46px_minmax(0,1fr)]'}`}
