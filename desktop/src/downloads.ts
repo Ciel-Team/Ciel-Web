@@ -1,5 +1,5 @@
 import { shell } from 'electron';
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, lstatSync, readdirSync } from 'node:fs';
 import { lstat, readdir, readFile, stat, unlink, writeFile } from 'node:fs/promises';
 import { basename, extname, isAbsolute, join, normalize, relative, sep } from 'node:path';
 import { fileRangeStream } from './fileRangeStream';
@@ -113,7 +113,7 @@ function isInside(parent: string, target: string, allowed: Set<string>): boolean
       !rel.startsWith('..') &&
       !rel.includes(`..${sep}`) &&
       allowed.has(extname(target).toLowerCase()) &&
-      existsSync(target),
+      (() => { try { return lstatSync(target).isFile(); } catch { return false; } })(),
   );
 }
 
