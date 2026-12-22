@@ -96,6 +96,8 @@ let lastPositionMs = 0;
 let lastTrackId: string | null = null;
 let lastIsPlaying = false;
 let loadingVideoId: string | null = null;
+/** Invalidates completion handlers from party track loads that have since been superseded. */
+let loadingRequestId = 0;
 let locallyPaused = false;
 let driftStrikes = 0;
 let driftCooldownUntil = 0;
@@ -230,6 +232,7 @@ function onLockedTransport(playing: boolean): boolean {
 function reconcile(): void {
   const state = useParty.getState();
   if (!state.code) {
+    loadingRequestId++;
     loadingVideoId = null;
     locallyPaused = false;
     lastAnchorMs = 0;
@@ -322,6 +325,7 @@ function load(state: PartyState): void {
   const track = state.playback.track;
   if (!track || loadingVideoId === track.videoId) return;
   loadingVideoId = track.videoId;
+  const requestId = ++loadingRequestId;
   // A not-found index plays the track alone, never queue[0].
   const at = partyQueueIndexOf(state.queue, state.playback, track.videoId);
   const items = at >= 0 ? state.queue.items : [track];
@@ -330,6 +334,8 @@ function load(state: PartyState): void {
   void partyPlayer
     .load(items.map(fromPartyTrack), items.map(tierOf), Math.max(0, at), startMs / 1000, play)
     .finally(() => {
+      // A previous track's load may settle after a newer party state started loading.
+      if (requestId !== loadingRequestId) return;
       loadingVideoId = null;
       reconcile();
     });
@@ -364,6 +370,7 @@ function onEnteredParty(): void {
 }
 
 function onLeftParty(): void {
+  loadingRequestId++;
   loadingVideoId = null;
   const saved = stash;
   stash = null;
