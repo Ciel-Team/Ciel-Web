@@ -82,6 +82,10 @@ export function pickAsset(assets: unknown, kind: InstallKind, arch: string): Upd
     if (!raw || typeof raw !== 'object') return [];
     const asset = raw as Record<string, unknown>;
     if (typeof asset.name !== 'string' || typeof asset.browser_download_url !== 'string') return [];
+    // Asset names become part of a local filesystem path in updates.ts. GitHub
+    // normally supplies plain filenames, but release metadata must not be able
+    // to smuggle path separators or dot segments into that destination.
+    if (asset.name === '.' || asset.name === '..' || /[\\/\0]/.test(asset.name) || asset.name.includes('..')) return [];
     if (asset.state !== undefined && asset.state !== 'uploaded') return [];
     const digest = typeof asset.digest === 'string' ? asset.digest.replace(/^sha256:/, '') : null;
     return [
