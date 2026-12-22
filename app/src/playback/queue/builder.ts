@@ -89,7 +89,7 @@ export function extendStation(
   const prefs = useAiMusic.getState();
   const visible = candidates.filter((c) => !isAiHidden(c.track, prefs));
   const wanted = visible.filter((c) => c.isVideo === preferVideo && !taken.some((t) => isSameRecording(t, c.track)));
-  const ordered = [...wanted, ...visible.filter((c) => c.isVideo !== preferVideo)].map((c) => c.track);
+  const ordered = (wanted.length ? wanted : visible).map((c) => c.track);
 
   for (const candidate of ordered) {
     if (out.length >= limit) break;
