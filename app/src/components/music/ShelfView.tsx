@@ -1,3 +1,4 @@
+import { motionPreference } from '@/lib/motion';
 import { ChevronLeft, ChevronRight } from '@/components/icons/UiIcons';
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { PrefetchLink } from '@/components/PrefetchLink';
@@ -120,7 +121,7 @@ export function useShelfScroll<T extends HTMLElement>() {
     const el = ref.current;
     if (!el) return;
     const gutter = Number.parseFloat(getComputedStyle(el).paddingInlineStart) || 0;
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reduced = motionPreference.matches;
     el.scrollBy({ left: direction * (el.clientWidth - gutter * 2), behavior: reduced ? 'auto' : 'smooth' });
   }, []);
 

@@ -8,6 +8,7 @@ import { TrackList } from '@/components/music/TrackList';
 import { isLibrarySection, LIBRARY_SECTIONS } from '@/data/music/library';
 import { useLibrary, useSignedIn, useYouTubeReady } from '@/data/music/queries';
 import { useYtAuth } from '@/extension/useYtAuth';
+import { ownSection, recallLibrary, rememberLibrary, useOwnLibrary, type LibraryView } from '@/state/ownLibrary';
 import { PlainSkeleton } from '@/skeletons/PageSkeletons';
 import { seeAllGrid, seeAllTracks } from './pageStyles';
 
@@ -33,6 +34,12 @@ export default function LibraryPage() {
   const auth = useYtAuth();
   const signedIn = useSignedIn();
   const library = useLibrary(isLibrarySection(section) ? section : 'playlists');
+  const kept = useOwnLibrary();
+  const owner = auth.state === 'ready' ? auth.auth?.active?.id ?? null : null;
+  const first = library.data?.pages[0]?.data;
+  useEffect(() => {
+    if (owner && first) rememberLibrary(owner, section, first);
+  }, [owner, section, first]);
   const loadMore = useLoadMore(
     library.hasNextPage && !library.isFetchingNextPage && !library.isFetchNextPageError
       ? () => void library.fetchNextPage()
@@ -54,6 +61,8 @@ export default function LibraryPage() {
         </div>
       );
     }
+    const own = auth.state === 'ready' && !signedIn ? ownSection(kept, section) : null;
+    if (own) return show(own, false, 'Like songs, save albums and playlists, and follow artists: they show here, signed in or not.');
     if (auth.state === 'ready' && !signedIn) {
       return (
         <div className={stateStyles.state}>
@@ -65,14 +74,18 @@ export default function LibraryPage() {
         </div>
       );
     }
-    if (library.isError && !library.data) return <LoadError error={library.error} onRetry={() => void library.refetch()} />;
+    if (library.isError && !library.data) {
+      // Offline: the library that last loaded.
+      const last = owner ? recallLibrary(owner, section) : null;
+      return last ? show(last, false) : <LoadError error={library.error} onRetry={() => void library.refetch()} />;
+    }
     if (!library.data) return <PlainSkeleton />;
-
-    const grid = library.data.pages.flatMap((page) => page.data.grid);
-    const tracks = library.data.pages.flatMap((page) => page.data.tracks);
+    return show({ grid: library.data.pages.flatMap((page) => page.data.grid), tracks: library.data.pages.flatMap((page) => page.data.tracks) }, true);
+  };
+  const show = ({ grid, tracks }: LibraryView, paged: boolean, emptyDetail?: string) => {
     return (
       <>
-        {!grid.length && !tracks.length && <EmptyState title="Nothing here yet" />}
+        {!grid.length && !tracks.length && <EmptyState title="Nothing here yet" detail={emptyDetail} />}
         {grid.length > 0 && (
           <ul className={seeAllGrid} data-wide={grid.every((i) => i.wide) || undefined}>
             {grid.map((item, i) => (
@@ -95,15 +108,15 @@ export default function LibraryPage() {
               variant="playlist"
               source={{ title, type: 'library', id: section }}
               onNearEnd={
-                library.hasNextPage && !library.isFetchingNextPage && !library.isFetchNextPageError
+                paged && library.hasNextPage && !library.isFetchingNextPage && !library.isFetchNextPageError
                   ? () => void library.fetchNextPage()
                   : undefined
               }
             />
           </div>
         )}
-        {grid.length > 0 && <div ref={loadMore} aria-hidden="true" />}
-        {library.isFetchNextPageError && <LoadMoreError onRetry={() => void library.fetchNextPage()} />}
+        {paged && grid.length > 0 && <div ref={loadMore} aria-hidden="true" />}
+        {paged && library.isFetchNextPageError && <LoadMoreError onRetry={() => void library.fetchNextPage()} />}
       </>
     );
   };

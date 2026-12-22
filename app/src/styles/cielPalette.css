@@ -45,15 +45,10 @@
   --genericJoeColor: #e4e4e4;
 }
 
-:root[data-theme='dark'][data-ciel-palette='midnight'] .ciel-app-atmosphere .ciel-backdrop::after {
-  background: linear-gradient(155deg, #18213a99, #050810bd);
-}
-:root[data-theme='dark'][data-ciel-palette='black'] .ciel-app-atmosphere .ciel-backdrop::after {
-  background: #000000d9;
-}
 
 /* Button fills stay dark enough for white button labels. */
-:root[data-ciel-accent='neutral'] {
+/* The welcome takes the dark colours, so it repeats the accent after them. */
+:root[data-ciel-accent='neutral'], :root[data-ciel-accent='neutral'] .ciel-welcome {
   --keyColor: #484852;
   --keyColor-rgb: 72, 72, 82;
   --keyColor-rollover: #36363e;
@@ -61,14 +56,14 @@
   --keyColorBG: #555560;
   --selectionColor: #555560;
 }
-:root[data-theme='dark'][data-ciel-accent='neutral'] {
+:root[data-theme='dark'][data-ciel-accent='neutral'], :root[data-ciel-accent='neutral'] .ciel-welcome {
   --keyColor: #e5e5ea;
   --keyColor-rgb: 229, 229, 234;
   --keyColor-rollover: #ffffff;
   --keyColor-pressed: #c7c7cc;
 }
 /* A colour picked from the twelve or typed as a code; the same in light and dark. */
-:root[data-ciel-accent='custom'] {
+:root[data-ciel-accent='custom'], :root[data-ciel-accent='custom'] .ciel-welcome {
   --keyColor: var(--ciel-key);
   --keyColor-rgb: var(--ciel-key-rgb);
   --keyColor-rollover: color-mix(in srgb, var(--ciel-key) 85%, #000);

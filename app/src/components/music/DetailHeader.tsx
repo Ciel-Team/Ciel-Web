@@ -9,6 +9,7 @@ import { usePlayer } from '@/state/player';
 import { useUi } from '@/state/ui';
 import type { AppleMotion } from '@/data/apple/motionArt';
 import type { HeaderInfo } from '@/data/music/types';
+import { useOwnLibrary } from '@/state/ownLibrary';
 import { HIGHEST_SQUARE_SIZE } from '@/lib/artwork';
 import { Artwork } from './Artwork';
 import { DescriptionText } from './DescriptionText';
@@ -48,7 +49,19 @@ export function DetailHeader({ info, onPlay, onShuffle, canPlay, extra, rightAct
   const [expanded, setExpanded] = useState(false);
   const signedIn = useSignedIn();
   const setSaved = useSetListSaved();
-  const library = signedIn ? info.library : null;
+  // Signed out, albums and playlists are saved in your library on this computer.
+  const ownId = !signedIn && (source?.type === 'album' || source?.type === 'playlist') ? source.id ?? null : null;
+  const ownSaved = useOwnLibrary((s) => !!ownId && s.saved.some((item) => item.id === ownId));
+  const toggleOwn = useOwnLibrary((s) => s.toggleSaved);
+  const library = signedIn ? info.library : ownId ? { playlistId: ownId, saved: ownSaved } : null;
+  const toggleSaved = () => {
+    if (!library) return;
+    if (signedIn) return setSaved.mutate({ playlistId: library.playlistId, saved: !library.saved });
+    toggleOwn({
+      kind: source?.type === 'album' ? 'album' : 'playlist', id: library.playlistId, title: info.title, subtitle: info.subtitle,
+      artists: info.artists, album: null, thumbnail: info.thumbnail, wide: false, durationSec: null, explicit: info.explicit,
+    });
+  };
   // The full-screen player covers the page: its motion artwork holds still under it.
   const covered = useUi((s) => s.fullScreen);
   const isCurrent = usePlayer((s) => {
@@ -137,8 +150,8 @@ export function DetailHeader({ info, onPlay, onShuffle, canPlay, extra, rightAct
               aria-label={library.saved ? 'Remove from Library' : 'Add to Library'}
               aria-pressed={library.saved}
               title={library.saved ? 'In your library' : 'Add to Library'}
-              disabled={setSaved.isPending}
-              onClick={() => setSaved.mutate({ playlistId: library.playlistId, saved: !library.saved })}
+              disabled={signedIn && setSaved.isPending}
+              onClick={toggleSaved}
             >
               {library.saved ? <Check size={18} strokeWidth={2.4} /> : <Plus size={18} strokeWidth={2.4} />}
             </button>

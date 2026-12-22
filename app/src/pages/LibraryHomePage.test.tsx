@@ -8,6 +8,7 @@ vi.mock('@/data/music/queries', () => ({
   useLibrary: () => ({ data: undefined }),
 }));
 vi.mock('@/extension/useSpotifyAuth', () => ({ useSpotifySignedIn: () => false }));
+vi.mock('@/extension/useYtAuth', () => ({ useYtAuth: () => ({ state: 'missing' }) }));
 vi.mock('@/state/localMusic', () => ({
   useLocalMusic: (select: (s: object) => unknown) => select({ entries: [], load: async () => {} }),
 }));
