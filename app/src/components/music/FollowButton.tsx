@@ -25,15 +25,16 @@ export function FollowButton({ artist, subscribed }: { artist: MusicItem; subscr
   const signedIn = useSignedIn();
   const kept = useOwnLibrary((s) => s.followed.some((a) => a.id === artist.id));
   // The page's own answer is from when it loaded: a tap here wins until it loads again.
-  const [tapped, setTapped] = useState<boolean | null>(null);
-  const on = tapped ?? (kept || (signedIn && subscribed));
+  const [tapped, setTapped] = useState<{ artistId: string; value: boolean } | null>(null);
+  // Artist routes reuse this component; an optimistic tap belongs only to the artist it changed.
+  const on = (tapped?.artistId === artist.id ? tapped.value : null) ?? (kept || (signedIn && subscribed));
   return (
     <button
       type="button"
       aria-pressed={on}
       className="flex h-9 items-center gap-1.5 rounded-pill border-[0.75px] border-quaternary bg-quinary px-4 type-callout-emphasized text-primary enabled:hover:bg-quaternary"
       onClick={() => {
-        setTapped(!on);
+        setTapped({ artistId: artist.id, value: !on });
         followArtists([artist], !on, signedIn);
       }}
     >
