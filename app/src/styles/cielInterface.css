@@ -151,6 +151,7 @@
 
 /* Actions revealed by hover must remain discoverable on touch-only devices. */
 @media (any-pointer: coarse) {
+  .ciel-glass-search { min-block-size: 44px; }
   .ciel-search-top-menu,
   .ciel-search-suggestion-menu {
     min-inline-size: 44px;
