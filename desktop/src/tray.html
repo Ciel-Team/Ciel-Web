@@ -512,8 +512,21 @@
       .artist:focus,
       .icon-btn:focus,
       .play-btn:focus,
-      .menu-item:focus {
+      .menu-item:focus,
+      .pl-back:focus {
         outline: none;
+      }
+
+      .art-wrap:focus-visible,
+      .title:focus-visible,
+      .artist:focus-visible,
+      .icon-btn:focus-visible,
+      .play-btn:focus-visible,
+      .menu-item:focus-visible,
+      .pl-back:focus-visible {
+        outline: 2px solid rgba(255, 255, 255, 0.92);
+        outline-offset: 2px;
+        box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.16);
       }
 
       [hidden] {
