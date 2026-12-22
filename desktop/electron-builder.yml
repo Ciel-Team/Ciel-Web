@@ -6,7 +6,7 @@ protocols:
   - name: Ciel links
     schemes: [ciel]
 productName: Ciel
-buildNumber: '6'
+buildNumber: '7'
 copyright: Copyright © haze
 directories:
   output: release

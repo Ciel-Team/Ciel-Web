@@ -40,12 +40,21 @@ describe('Library section navigation', () => {
     expect(html).toContain('Get the Extension');
   });
 
-  it('offers a direct sign-in link when the extension is connected but signed out', () => {
+  it('signed out, shows what is kept on this computer', () => {
     state.missing = false;
     state.auth = 'ready';
     state.signedIn = false;
     const html = renderSection('songs');
     expect(html).toContain('>Songs</h1>');
+    expect(html).toContain('Like songs, save albums and playlists, and follow artists');
+    expect(html).not.toContain('Sign in to see your library');
+  });
+
+  it('offers a direct sign-in link for the sections only an account has', () => {
+    state.missing = false;
+    state.auth = 'ready';
+    state.signedIn = false;
+    const html = renderSection('recent');
     expect(html).toContain('Sign in to see your library');
     expect(html).toContain('href="https://music.youtube.com/"');
   });

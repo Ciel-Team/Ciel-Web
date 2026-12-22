@@ -28,8 +28,13 @@ function read(): RadioStation[] {
 export const useRadioHistory = create<{
   stations: RadioStation[];
   record: (station: RadioStation) => void;
+  forget: () => void;
 }>((set, get) => ({
   stations: read(),
+  forget: () => {
+    try { localStorage.removeItem(KEY); } catch { /* Storage may be unavailable. */ }
+    set({ stations: [] });
+  },
   record: (station) => {
     const stations = recentStations(get().stations, station);
     try { localStorage.setItem(KEY, JSON.stringify(stations)); } catch { /* Storage may be unavailable. */ }

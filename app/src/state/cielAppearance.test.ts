@@ -7,19 +7,11 @@ beforeEach(() => {
 });
 
 describe('Ciel appearance', () => {
-  it('shows welcome and enables the background on first launch', async () => {
+  it('shows welcome on first launch and remembers it once done', async () => {
     const { useCielAppearance } = await import('./cielAppearance');
-    expect(useCielAppearance.getState()).toMatchObject({ liveBackground: true, welcomeComplete: false });
-  });
-
-  it('persists welcome completion and the background preference separately', async () => {
-    const { useCielAppearance } = await import('./cielAppearance');
-    useCielAppearance.getState().setLiveBackground(false);
+    expect(useCielAppearance.getState().welcomeComplete).toBe(false);
     useCielAppearance.getState().completeWelcome();
     vi.resetModules();
-    const restored = (await import('./cielAppearance')).useCielAppearance.getState();
-    expect(restored).toMatchObject({ liveBackground: false, welcomeComplete: true });
-    restored.setLiveBackground(true);
-    expect(window.localStorage.getItem('app.ciel.haze:live-background:v1')).toBe('on');
+    expect((await import('./cielAppearance')).useCielAppearance.getState().welcomeComplete).toBe(true);
   });
 });

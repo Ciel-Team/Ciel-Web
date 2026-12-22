@@ -1,3 +1,4 @@
+import { useCielAppearance } from '@/state/cielAppearance';
 import { useEffect, useRef } from 'react';
 import { PageHeader } from '@/components/PageHeader';
 import { MoodShelf, PickedForYou } from '@/components/music/LivePicks';
@@ -30,6 +31,8 @@ function useRecentlyPlayed(enabled: boolean): Track[] {
 
 /** YouTube Music's home feed, as Apple's Home: shelf after shelf, more as you scroll. */
 export default function HomePage() {
+  const hideTopPicks = useCielAppearance((s) => s.hideTopPicks);
+  const hideMoods = useCielAppearance((s) => s.hideMoods);
   const countries = useFeedCountries((s) => s.countries);
   const { missing } = useYouTubeReady();
   const home = useHome();
@@ -52,8 +55,8 @@ export default function HomePage() {
   }, [home.hasNextPage, home.isFetchingNextPage, home.isFetchNextPageError, home.fetchNextPage]);
 
   if (countries.length) return <><PageHeader title="Home" />
-    {home.data && <PickedForYou shelves={home.data.pages.flatMap((page) => page.data)} history={[]} />}
-    <MoodShelf /><CountryCharts countries={countries} page="home" /></>;
+    {home.data && !hideTopPicks && <PickedForYou shelves={home.data.pages.flatMap((page) => page.data)} history={[]} />}
+    {!hideMoods && <MoodShelf />}<CountryCharts countries={countries} page="home" /></>;
 
   if (missing) {
     return (
@@ -81,10 +84,10 @@ export default function HomePage() {
   return (
     <>
       <PageHeader title="Home" />
-      <PickedForYou shelves={shelves} history={recent} />
+      {!hideTopPicks && <PickedForYou shelves={shelves} history={recent} />}
       {recent.length > 0 && <TrackShelf title={RECENT_TITLE} to="/library/recent" tracks={recent} source={RECENT_SOURCE} />}
       <Shelves shelves={shelves.slice(0, 1)} />
-      <MoodShelf />
+      {!hideMoods && <MoodShelf />}
       <Shelves shelves={shelves.slice(1)} />
       <div ref={sentinel} />
       {home.isFetchingNextPage && <ShelfSkeleton kind="square" />}

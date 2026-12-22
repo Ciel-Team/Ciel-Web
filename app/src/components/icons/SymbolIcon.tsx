@@ -1,3 +1,4 @@
+import { motionPreference } from '@/lib/motion';
 import { useEffect, useId, useRef, useState, type ReactNode, type SVGProps } from 'react';
 import { sfSymbols } from './sfSymbols';
 import { BOUNCE_DURATION, symbolBounceFrames } from './symbolBounce';
@@ -35,7 +36,7 @@ function observeVisible(element: Element, callback: () => void) {
 }
 
 function motionAllowed() {
-  return typeof matchMedia !== 'function' || !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  return typeof matchMedia !== 'function' || !motionPreference.matches;
 }
 
 export function SymbolIcon({ name, size = 24, pulse, ...props }: SymbolIconProps & { name: SymbolName }) {
