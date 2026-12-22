@@ -324,7 +324,7 @@ async function fetchAddonAudio(
   onProgress: (f: number) => void,
 ): Promise<{ bytes: Uint8Array; ext: string }> {
   if (stream.transport === 'dash' || stream.transport === 'hls') {
-    const assembled = await fetchManifestAudio(stream.url, stream.transport, stream.format.codec, onProgress);
+    const assembled = await fetchManifestAudio(stream.url, stream.transport, stream.format.codec, onProgress, signal);
     const ext = probeAudioExtension(assembled.bytes, assembled.ext);
     return { bytes: assembled.bytes, ext };
   }
